@@ -540,6 +540,19 @@ def budget_stellar_mass(agn, field, agn_params, galaxies_params):
     return cen * h, sat * h                     # physical Msun -> Msun/h
 
 
+
+def _slope(p, name, var, lm):
+    r"""The slope ``name`` at :math:`\lg M_{12}` = ``lm`` (DPM Eq. 5), held inside the box of ``name``.
+
+    The mass-dependent slope :math:`\alpha + \alpha_{\rm var}\lg M_{12}` can leave the box the
+    parameter itself is held to at the ends of the mass grid.  A transition sharpness at zero
+    makes the gNFW shape 0/0, so one mass node of the grid gives NaN and every derivative of
+    the observables with it is non-finite.  The clip keeps the slope physical and the
+    derivative finite (zero where the slope sits on the edge).
+    """
+    lo, hi = DpmParams._PARAMS[name].bounds
+    return jnp.clip(getattr(p, name) + getattr(p, var) * lm, lo, hi)
+
 class HotGasDPM:
     """The hot-gas sector: four views of one parameter set."""
 
@@ -650,9 +663,9 @@ class HotGasDPM:
         x = self._x(r, self._r_delta(m, z, cosmo, mdef), conc)
         # DPM Eq. 5 for the density: each slope may depend on mass.
         lm = jnp.log10(self._m12(m, cosmo))
-        a_in = (p.alpha_in_n + p.alpha_in_n_var * lm)[..., None]
-        a_tr = (p.alpha_tr_n + p.alpha_tr_n_var * lm)[..., None]
-        a_out = (p.alpha_out_n + p.alpha_out_n_var * lm)[..., None]
+        a_in = _slope(p, "alpha_in_n", "alpha_in_n_var", lm)[..., None]
+        a_tr = _slope(p, "alpha_tr_n", "alpha_tr_n_var", lm)[..., None]
+        a_out = _slope(p, "alpha_out_n", "alpha_out_n_var", lm)[..., None]
         return (jnp.power(10.0, p.log10_ne_anchor + _lg(amplitude))
                 * self._shape_ratio(x, a_in, a_tr, a_out,
                                     self._per_halo(conc, r))
@@ -670,9 +683,9 @@ class HotGasDPM:
         m12 = self._m12(m, cosmo)
         # DPM Eq. 5: every slope may itself depend on mass.
         lm = jnp.log10(m12)
-        a_in = (p.alpha_in_p + p.alpha_in_p_var * lm)[..., None]
-        a_tr = (p.alpha_tr_p + p.alpha_tr_p_var * lm)[..., None]
-        a_out = p.alpha_out_p + p.alpha_out_var * lm
+        a_in = _slope(p, "alpha_in_p", "alpha_in_p_var", lm)[..., None]
+        a_tr = _slope(p, "alpha_tr_p", "alpha_tr_p_var", lm)[..., None]
+        a_out = _slope(p, "alpha_out_p", "alpha_out_var", lm)
         conc = self._gas_conc(conc, m, cosmo, p)
         x = self._x(r, self._r_delta(m, z, cosmo, mdef), conc)
         return (jnp.power(10.0, p.log10_pe_anchor + _lg(amplitude)) * C.K_B_KEV_PER_K

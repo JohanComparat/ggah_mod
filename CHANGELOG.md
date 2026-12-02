@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.5 (unreleased)
+
+**The mass-dependent slopes of the hot-gas profiles stay inside their boxes.**
+Each density and pressure slope of `HotGasDPM` is $\alpha + \alpha_{\rm var}\lg M_{12}$, which can leave the box of $\alpha$ at the ends of the mass grid.
+A transition sharpness at zero makes the gNFW shape 0/0: one mass node gives NaN, and every derivative of the observables through it is non-finite while the observables themselves may stay finite.
+A fit of the WP3 feasibility study met this at $\alpha_{\rm tr,n} = 0.792 + 0.449\lg M_{12}$, zero at $M = 1.7\times10^{10}\,M_\odot/h$.
+The slopes are now clipped to the box of their parameter, so the profiles and their derivatives are finite at every mass.
+At the shipped defaults the clip acts only on $\alpha_{\rm tr,n}$ below $M = 1.5\times10^{10}\,M_\odot/h$, where it raises the slope from as little as 0.08 to 0.1.
+
 ## 1.7.4 (2026-11-23)
 
 **The documentation, verified page by page.**
