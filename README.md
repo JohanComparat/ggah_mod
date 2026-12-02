@@ -110,7 +110,25 @@ print(d_sigma8(0.31))
 ```
 <!-- quickstart-end -->
 
-## Tutorials
+## Notebooks and tutorials
+
+<!-- notebooks-start -->
+The repository holds two sets of Jupyter notebooks, for two purposes.
+The usage notebooks, in `docs/notebooks/`, show how to call this package: one per layer page, plus worked analyses (a fit to $w_p(r_p)$ and a cobaya likelihood).
+They follow the code, run on `pip install ggah_mod` with `matplotlib`, and are the place to start.
+The Paper I tutorials, in `tutorials/`, reproduce the cosmology and halo sections of Paper I: each derives one section's equations, computes them and redraws its figure, with exercises.
+They follow the paper's sections and equation numbers, and need the `tutorials` extra and a data archive on Zenodo.
+
+| | usage notebooks | Paper I tutorials |
+|---|---|---|
+| purpose | learn the API, layer by layer | reproduce Paper I, section by section |
+| follows | the code and the layer pages | the paper's sections and equations |
+| covers | layers 1–6, fits, likelihoods | layers 1–2, cosmological constraints |
+| needs | `ggah_mod`, `matplotlib` | `ggah_mod[tutorials]`, Zenodo archive |
+| where | `docs/notebooks/` | `tutorials/` |
+<!-- notebooks-end -->
+
+### Running the tutorials
 
 [`tutorials/`](https://github.com/JohanComparat/ggah_mod/tree/main/tutorials) holds fourteen notebooks, one per section and appendix of Paper I, which derive the section's equations, compute them and redraw its figure.
 They are rendered, with their outputs, in the [documentation](https://ggah-mod.readthedocs.io/en/latest/tutorials/README.html).
@@ -184,7 +202,7 @@ The parity budget (`tests/test_parity_budget.py`) measures their disagreement, r
 
 ## Status
 
-The current version is 1.7.4; version 1.0 was the first public release.
+The current version is 1.7.5; version 1.0 was the first public release.
 Layers 1 and 2 are verified and documented; layers 3 to 6 and the interfaces are work in progress.
 Calibrated values of the astrophysical parameters are not yet released.
 

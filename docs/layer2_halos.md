@@ -379,4 +379,5 @@ print(b_eff(0.31), jax.grad(b_eff)(0.31))
 ## Related pages
 
 - {doc}`notebooks/layer2_halos`: the material above, executed, with figures.
+- Paper I tutorials {doc}`04 <tutorials/04_halo_variance>`, {doc}`05 <tutorials/05_halo_abundance_bias>` and {doc}`06 <tutorials/06_concentration_profiles>`: the equations of this layer derived step by step, with the paper's figures.
 - {doc}`api/halos`: every function and its arguments.

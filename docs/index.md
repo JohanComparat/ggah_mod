@@ -24,6 +24,13 @@ to call it, and each has a notebook to run.
 :end-before: <!-- quickstart-end -->
 ```
 
+## Notebooks and tutorials
+
+```{include} ../README.md
+:start-after: <!-- notebooks-start -->
+:end-before: <!-- notebooks-end -->
+```
+
 ```{toctree}
 :caption: Guide
 :maxdepth: 2
@@ -38,10 +45,11 @@ closure_options
 layer4_spectra
 layer5_observables
 layer6_covariance
+today_fit_figures
 ```
 
 ```{toctree}
-:caption: Notebooks
+:caption: Usage notebooks, by layer
 :maxdepth: 1
 
 notebooks/layer1_cosmology
@@ -52,8 +60,17 @@ notebooks/layer3_hot_gas
 notebooks/layer4_spectra
 notebooks/layer5_observables
 notebooks/layer6_covariance
+```
+
+```{toctree}
+:caption: Usage notebooks, worked analyses
+:maxdepth: 1
+
 notebooks/fit_wp
 notebooks/cobaya_bao
+notebooks/differentiability
+notebooks/layer2_lensing_profiles
+notebooks/layer6_nongaussian_covariance
 ```
 
 ```{toctree}

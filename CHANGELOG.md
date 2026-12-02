@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.5 (unreleased)
+## 1.7.5 (2026-12-02)
 
 **The mass-dependent slopes of the hot-gas profiles stay inside their boxes.**
 Each density and pressure slope of `HotGasDPM` is $\alpha + \alpha_{\rm var}\lg M_{12}$, which can leave the box of $\alpha$ at the ends of the mass grid.

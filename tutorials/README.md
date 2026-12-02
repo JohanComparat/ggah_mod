@@ -3,6 +3,7 @@
 These notebooks reproduce each section and each figure of Paper I, the cosmology and halo layers of `ggah_mod` and the cosmological constraints they give.
 They are written for Master and PhD students.
 Each notebook follows one section: the equations, the calls that compute them step by step, the figure of the paper, and exercises.
+They complement the usage notebooks of the documentation, which show how to call each of the six layers and follow the code rather than the paper; tutorials 01–03 match the layer 1 notebook and 04–06 the layer 2 notebook.
 
 ## Running them
 

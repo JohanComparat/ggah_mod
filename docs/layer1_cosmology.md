@@ -528,5 +528,6 @@ ratio to CLASS at the fiducial cosmology when `classy` is installed.
 ## Related pages
 
 - {doc}`notebooks/layer1_cosmology`: the same material, executed, with figures.
+- Paper I tutorials {doc}`01 <tutorials/01_cosmology_background>`, {doc}`02 <tutorials/02_power_spectrum>` and {doc}`03 <tutorials/03_amplitude_growth>`: the equations of this layer derived step by step, with the paper's figures.
 - {doc}`layer2_halos`: what the halo layer builds on these quantities.
 - {doc}`api/cosmology`: every function and its arguments.
