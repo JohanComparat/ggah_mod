@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.6 (unreleased)
+
+**The metallicity of the hot gas depends on halo mass, and its priors are measurements.**
+The metallicity amplitude of `HotGasDPM` is now $Z_{0.3}/[1 + (M_Z/M_{12})^{\beta_Z}]$, with two new parameters of `DpmParams`, `log10_m_z` ($\log_{10}M_Z$, in units of $10^{12}\,M_\odot$) and `beta_z`.
+At the shipped `log10_m_z = -3` and `beta_z = 1` the drop changes $Z$ by less than 1 per cent above $10^{11}\,M_\odot$, so the defaults give the profiles of 1.7.5.
+The metallicity parameters carry Gaussian priors from measurements, in Anders & Grevesse (1989) units, those of the cooling tables: `z_anchor` $\mathcal{N}(0.22, 0.05)$ (was $\mathcal{N}(0.2508, 0.084)$), the Fe at $0.6R_{500\rm c}$ of X-COP, the CHEERS clusters and groups and Lovisari & Reiprich (2019); `alpha_in_z` $\mathcal{N}(0.30, 0.15)$ and `alpha_out_z` $\mathcal{N}(0.10, 0.20)$ (both flat before), the slopes of the same profiles; `log10_m_z` $\mathcal{N}(0.65, 0.4)$ and `beta_z` $\mathcal{N}(1.0, 0.5)$, which put the Milky Way's hot halo at $Z_{0.3} = 0.04$ (Ponti et al. 2023: 0.052–0.072 in Lodders 2003 units, 0.03–0.06 in Anders & Grevesse units).
+The prior centres give $Z_{0.3} = 0.04$, 0.15 and 0.21 at $10^{12}$, $10^{13}$ and $10^{14}\,M_\odot$.
+A fit of the WP3 feasibility study had driven $Z_{0.3}$ to 0.05 and the inner metallicity profile to rise outwards, against every measured Fe profile.
+
 ## 1.7.5 (2026-12-02)
 
 **The mass-dependent slopes of the hot-gas profiles stay inside their boxes.**

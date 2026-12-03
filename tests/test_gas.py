@@ -408,6 +408,56 @@ class TestNothingIsFixedByHardCoding:
         assert "c_gas" not in G.DpmParams._PARAMS
 
 
+class TestMetallicityMassDependence:
+    r"""The metallicity amplitude falls below :math:`M_Z` as
+    :math:`1/[1 + (M_Z/M_{12})^{\beta_Z}]` (1.7.6)."""
+
+    @staticmethod
+    def _z03(gas, p, m=M):
+        r = (0.3 * gas._r_delta(m, Z, PLANCK18))[:, None]
+        return np.asarray(gas.metallicity(r, m, Z, PLANCK18, p, conc=_c(m)))[:, 0]
+
+    def test_the_defaults_keep_the_profiles_of_1_7_5(self, gas):
+        """At ``log10_m_z = -3`` the drop is below 1e-3 from 1e12 Msun/h up,
+        and the shape ratio at 0.3 R_Delta is 1: Z_0.3 is ``z_anchor``."""
+        p = G.DpmParams()
+        np.testing.assert_allclose(self._z03(gas, p), p.z_anchor, rtol=2e-3)
+        m = jnp.asarray([1.1e11])        # 1e11 Msun at h = 0.67: the docstring's 1 per cent
+        assert self._z03(gas, p, m)[0] == pytest.approx(p.z_anchor, rel=1.1e-2)
+
+    def test_the_prior_centres_reach_the_milky_way_and_the_clusters(self, gas):
+        """The prior centres: 0.04 at 1e12 Msun (Ponti et al. 2023 in
+        Anders & Grevesse units), the cluster plateau 0.22 above 1e14."""
+        p = G.DpmParams().replace(
+            **{n: G.DpmParams._PARAMS[n].prior.mu for n in
+               ("z_anchor", "alpha_in_z", "alpha_out_z", "log10_m_z", "beta_z")})
+        m = jnp.asarray([1e12, 1e13, 1e14, 1e15]) * PLANCK18.h   # Msun -> Msun/h
+        z = self._z03(gas, p, m)
+        np.testing.assert_allclose(z, [0.040, 0.152, 0.211, 0.219], atol=2e-3)
+
+    def test_the_drop_is_half_the_plateau_at_the_transition_mass(self, gas):
+        p = G.DpmParams().replace(log10_m_z=0.5, beta_z=2.0)
+        m = jnp.asarray([10 ** 12.5 * PLANCK18.h])
+        assert self._z03(gas, p, m)[0] == pytest.approx(0.5 * p.z_anchor, rel=1e-12)
+
+    @pytest.mark.x64
+    @pytest.mark.parametrize("key", ["log10_m_z", "beta_z"])
+    def test_gradient_through_the_x_ray_luminosity(self, gas, key):
+        """At M_Z = 4.5e12 Msun, where the drop acts on the masses of ``M``."""
+        p, z = G.DpmParams().replace(log10_m_z=0.65), 0.3
+        c = _c(M, z)
+
+        def f(v):
+            return jnp.sum(gas.x_ray_luminosity(M, z, PLANCK18,
+                                                p.replace(**{key: v}), conc=c))
+        x = float(getattr(p, key))
+        h = 1e-6 * max(abs(x), 1.0)
+        ad = float(jax.grad(f)(x))
+        fd = float((f(x + h) - f(x - h)) / (2 * h))
+        assert np.isfinite(ad) and ad != 0.0, key
+        assert ad == pytest.approx(fd, rel=1e-4), key
+
+
 class TestDifferentiability:
     @pytest.mark.x64
     @pytest.mark.parametrize("key", ["log10_ne_anchor", "beta_n", "alpha_in_n",

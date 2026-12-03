@@ -56,7 +56,7 @@ $$
 \begin{aligned}
 n_{\rm e}(r|M,z) &= n_{\rm e}^{\rm a}\,\frac{f(x|\alpha^n)}{f(0.3c_{\rm gas})}\,E(z)^{\gamma_n}M_{12}^{\beta_n},\\
 P_{\rm e}(r|M,z) &= P_{\rm e}^{\rm a}k_{\rm B}\,\frac{f(x|\alpha^P)}{f(0.3c_{\rm gas})}\,E(z)^{\gamma_P}M_{12}^{\beta_P},\\
-Z(r) &= Z^{\rm a}\,\frac{f(x|\alpha^Z)}{f(0.3c_{\rm gas})},
+Z(r|M) &= \frac{Z^{\rm a}}{1 + (M_Z/M_{12})^{\beta_Z}}\,\frac{f(x|\alpha^Z)}{f(0.3c_{\rm gas})},
 \end{aligned}
 $$ (eq-dpm)
 
@@ -71,6 +71,13 @@ c_{\rm gas} = c(M,z)\,10^{\lambda_c + \lambda_c^{\rm var}\log_{10}M_{12}},
 $$ (eq-dpm-var)
 
 The temperature is their ratio, $kT = P_{\rm e}/n_{\rm e}$ in keV.
+The metallicity amplitude $Z^{\rm a}$ is that of groups and clusters; below the transition mass $M_Z$ (`log10_m_z`, in units of $10^{12}\,{\rm M}_\odot$) it falls as $M^{\beta_Z}$.
+At the shipped `log10_m_z = -3` the drop changes $Z$ by less than 1 per cent above $10^{11}\,{\rm M}_\odot$, so the profiles are those of 1.7.5.
+The priors of the metallicity parameters are measurements, in the solar units of the cooling tables, those of {cite:t}`AndersGrevesse_1989GeCoA..53..197A`.
+The plateau, $Z^{\rm a} \sim \mathcal{N}(0.22, 0.05)$, is the Fe at $0.6R_{500{\rm c}}$ (about $0.3R_{200{\rm m}}$) of the X-COP clusters {cite:p}`GhizzardiMolendivanderBurg_2021A&A...646A..92G`, of the CHEERS clusters and groups {cite:p}`MernierdePlaaKaastra_2017A&A...603A..80M` and of 207 nearby systems {cite:p}`LovisariReiprich_2019MNRAS.483..540L`.
+The inner slope, $\alpha_{\rm in}^Z \sim \mathcal{N}(0.30, 0.15)$, and the outer one, $\alpha_{\rm out}^Z \sim \mathcal{N}(0.10, 0.20)$, follow the same profiles.
+The transition, $\log_{10}M_Z \sim \mathcal{N}(0.65, 0.4)$ and $\beta_Z \sim \mathcal{N}(1.0, 0.5)$, puts the Milky Way at $Z^{\rm a} = 0.04$: {cite:t}`PontiZhengLocatelli_2023A&A...674A.195P` measure 0.052–0.072 in the units of {cite:t}`Lodders_2003ApJ...591.1220L`, 0.03–0.06 in those of the tables.
+At the prior centres $Z^{\rm a}$ is 0.04, 0.15 and 0.21 at $10^{12}$, $10^{13}$ and $10^{14}\,{\rm M}_\odot$.
 Every profile method takes the halo concentration `conc` explicitly, from the halo field, and the radii as an array of shape `(NM, n)`:
 
 ```{include} _generated/params_dpm.md

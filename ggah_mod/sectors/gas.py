@@ -15,7 +15,8 @@ concentration the halo field carries for the dark matter's NFW profile:
                   E(z)^{\gamma_n}\,M_{12}^{\beta_n} \\
     P_e(r|M,z) &= P_{0.3}\,\frac{f(x|\alpha^{P})}{f(0.3c)}\,
                   E(z)^{\gamma_P}\,M_{12}^{\beta_P} \\
-    Z(r)       &= Z_{0.3}\,f(x|\alpha^{Z})/f(0.3c)
+    Z(r|M)     &= \frac{Z_{0.3}}{1 + (M_Z/M_{12})^{\beta_Z}}\,
+                  \frac{f(x|\alpha^{Z})}{f(0.3c)}
 
 with :math:`x = r/R_s`, :math:`c = c(M,z)` and :math:`f` the gNFW shape.
 Everything else follows:
@@ -76,12 +77,36 @@ At Planck 2018 and :math:`z = 0` the halo value runs from 11.3 at
 :math:`10^{14}`); at :math:`0.3R_\Delta` each profile equals its anchor
 whatever :math:`c` is.
 
+**Metallicity.** :math:`Z_{0.3}` is the metallicity at :math:`0.3R_\Delta`
+of groups and clusters, where it no longer depends on mass; below the
+transition mass :math:`M_Z` it falls as :math:`M^{\beta_Z}`.
+The transition is not in Oppenheimer et al.: it lets the profile reach both
+the iron of clusters and the oxygen-dominated hot halo of the Milky Way.
+At the shipped defaults (:math:`M_Z = 10^9\,M_\odot`) it changes
+:math:`Z` by less than 1 per cent above :math:`10^{11}\,M_\odot`, so the
+defaults reproduce the profiles of 1.7.5.
+The priors of the five metallicity parameters come from measurements, in
+Anders & Grevesse (1989) solar units, those of the cooling tables (``soxs``'
+default ``angr``):
+the Fe profiles of X-COP (Ghizzardi et al. 2021), of the CHEERS clusters and
+groups (Mernier et al. 2017) and of 207 nearby systems (Lovisari & Reiprich
+2019), 0.16--0.25 at :math:`0.6R_{500{\rm c}}` (about :math:`0.3R_{200{\rm m}}`)
+for clusters and 0.20 for groups, with inner logarithmic slopes of
+:math:`-0.25` to :math:`-0.3` and flat outskirts; and the hot halo of the
+Milky Way, :math:`Z = 0.052`--:math:`0.072` in Lodders (2003) units (Ponti et
+al. 2023), 0.03--0.06 in Anders & Grevesse units.
+The prior centres give :math:`Z_{0.3} = 0.04` at :math:`10^{12}`, 0.15 at
+:math:`10^{13}` and 0.21 at :math:`10^{14}\,M_\odot`.
+The median profiles of the CAMELS haloes (TNG, SIMBA, SWIFT-EAGLE) lie within
+the widths: 0.08--0.28 at :math:`0.3R_{200{\rm c}}`, with inner slopes of
+:math:`-0.45` to :math:`-0.9`.
+
 Free parameters
 ---------------
 
 :math:`\gamma_n`, :math:`\gamma_P`, :math:`\alpha_{\rm out}^{\rm var}`,
-:math:`\sigma_{\rm scatter}`, :math:`n_H/n_e`, and the six metallicity shape
-parameters (for which the predecessor's class took no constructor arguments)
+:math:`\sigma_{\rm scatter}`, :math:`n_H/n_e`, and the metallicity parameters
+(for which the predecessor's class took no constructor arguments)
 are each a :class:`~ggah_mod.sectors.params.Param` with a bound and a reason.
 
 Default parameters
@@ -256,6 +281,10 @@ class DpmParams(SectorParams):
     alpha_in_z: float = 0.2269
     alpha_tr_z: float = 10.0
     alpha_out_z: float = 0.5697
+    # Not fitted: at these two the mass dependence is off (see the module
+    # docstring, *Metallicity*), so the profiles are those of 1.7.5.
+    log10_m_z: float = -3.0
+    beta_z: float = 1.0
     # -- shared --------------------------------------------------------------
     # No concentration: the three profiles sit on the halo's own scale radius,
     # r_delta / c(M,z), read from the field and scaled by the ratio below.
@@ -406,18 +435,23 @@ class DpmParams(SectorParams):
                          "redshift scaling; 8/3 is self-similar. The "
                          "ceiling is 8 because the final hot-gas fit, with "
                          "a N(8/3, 1) prior, places it at 6.0", "prior"),
-        "z_anchor": Param(0.1796, (0.017, 2.5), Gaussian(0.2508, 0.084),
+        "z_anchor": Param(0.1796, (0.017, 2.5), Gaussian(0.22, 0.05),
                       "Z_sun",
-                      "metallicity at 0.3 R_Delta.  The cooling table is built "
+                      "metallicity at 0.3 R_Delta of haloes above the transition "
+                      "mass M_Z.  The cooling table is built "
                       "over 0.02-3 Z_sun in *absolute* metallicity and clamps "
                       "outside it, so that bound moves with the anchor while "
                       "the table does not -- the numbers here are the table's "
-                      "range expressed at the new radius.  The prior is "
-                      "Oppenheimer et al.'s 0.3 +- 0.1 carried through the "
-                      "same shift", "validity"),
-        "alpha_in_z": Param(0.2269, (-1.0, 1.5), Flat(), "",
+                      "range expressed at the new radius.  The prior is the Fe "
+                      "of clusters and groups at 0.6 R500c: X-COP 0.25, CHEERS "
+                      "0.16 (clusters) and 0.20 (groups), Lovisari & Reiprich "
+                      "(2019) 0.17, in Anders & Grevesse (1989) units", "validity"),
+        "alpha_in_z": Param(0.2269, (-1.0, 1.5), Gaussian(0.30, 0.15), "",
                             "metallicity profiles are flat or mildly cored in "
-                            "the centre", "physical"),
+                            "the centre.  The prior is the inner logarithmic "
+                            "slope of the Fe profiles, 0.29 (X-COP) and 0.25 "
+                            "(CHEERS), widened towards the CAMELS haloes "
+                            "(0.45-0.9)", "physical"),
         "alpha_tr_z": Param(10.0, (0.1, 10.0), Flat(), "",
                             "transition sharpness of the metallicity profile; "
                             "below 0.1 the inner and outer power laws never "
@@ -427,10 +461,29 @@ class DpmParams(SectorParams):
                             "fit's MAP on that ceiling is a step, not a "
                             "measurement",
                             "definitional"),
-        "alpha_out_z": Param(0.5697, (0.0, 5.0), Flat(), "",
+        "alpha_out_z": Param(0.5697, (0.0, 5.0), Gaussian(0.10, 0.20), "",
                              "metallicity declines outward; 0 is a flat "
-                             "profile, which is the no-gradient limit",
+                             "profile, which is the no-gradient limit.  The "
+                             "prior is the flat Fe of X-COP and CHEERS between "
+                             "0.3 and 1 R500c",
                              "physical"),
+        "log10_m_z": Param(
+            -3.0, (-3.0, 2.0), Gaussian(0.65, 0.4), "log10 (1e12 Msun)",
+            "the halo mass below which the metallicity falls, M_Z in units of "
+            "1e12 Msun (physical, at the field's mass definition).  The floor, "
+            "1e9 Msun, switches the mass dependence off above 1e11 Msun (less "
+            "than 1 per cent for beta_z = 1); above 1e14 Msun the drop would "
+            "reach the clusters, whose Fe is flat in mass from 1e13.5 Msun up.  "
+            "The prior puts the Milky Way (1e12 Msun) at Z = 0.04 and the "
+            "groups (3e13 Msun) on the cluster value: Ponti et al. (2023) "
+            "measure 0.052-0.072 Z_sun in Lodders (2003) units, 0.03-0.06 in "
+            "Anders & Grevesse (1989) units", "prior"),
+        "beta_z": Param(
+            1.0, (0.1, 3.0), Gaussian(1.0, 0.5), "",
+            "the logarithmic slope of the metallicity with mass below M_Z.  "
+            "Below 0.1 the drop spans more than ten decades of mass and is "
+            "degenerate with z_anchor; above 3 it is a step narrower than the "
+            "half decade between the Milky Way and the groups", "prior"),
         "r_max_over_rdelta": Param(
             2.5368, (0.6, 3.6), Flat(), "R_Delta",
             "outer truncation. Below 1 the profile is cut inside the halo; "
@@ -696,12 +749,17 @@ class HotGasDPM:
 
     def metallicity(self, r, m, z, cosmo, p: DpmParams, mdef=None, *, conc,
                    amplitude=None):
-        r""":math:`Z(r)` [:math:`Z_\odot`].  No mass or redshift dependence in
-        the amplitude; the halo's concentration sets the radius."""
+        r""":math:`Z(r|M)` [:math:`Z_\odot`].
+
+        The amplitude falls below the transition mass :math:`M_Z` as
+        :math:`1/[1 + (M_Z/M_{12})^{\beta_Z}]` and has no redshift dependence;
+        the halo's concentration sets the radius."""
         conc = self._gas_conc(conc, m, cosmo, p)
         x = self._x(r, self._r_delta(m, z, cosmo, mdef), conc)
-        return p.z_anchor * self._shape_ratio(x, p.alpha_in_z, p.alpha_tr_z,
-                                          p.alpha_out_z, self._per_halo(conc, r))
+        lm = jnp.log10(self._m12(m, cosmo))
+        drop = 1.0 / (1.0 + jnp.power(10.0, p.beta_z * (p.log10_m_z - lm)))
+        return p.z_anchor * drop[..., None] * self._shape_ratio(
+            x, p.alpha_in_z, p.alpha_tr_z, p.alpha_out_z, self._per_halo(conc, r))
 
     def temperature(self, r, m, z, cosmo, p: DpmParams, mdef=None, *, conc,
                     amplitude=None):
