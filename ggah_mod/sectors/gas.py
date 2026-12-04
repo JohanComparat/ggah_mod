@@ -515,15 +515,15 @@ class DpmParams(SectorParams):
             "change of log10_conc_ratio per dex in M_Delta; feedback flattens "
             "low-mass haloes' gas more", "prior"),
         "sigma_scatter": Param(
-            0.0, (0.0, 1.0), LogGaussian(-0.82, 0.20), "dex",
+            0.0, (0.0, 1.0), LogGaussian(-0.62, 0.11), "dex",
             "DPM Eq. 6, log-normal scatter in n_e boosting <n_e^2>. Exactly "
             "degenerate with log10_ne_anchor in the "
             "X-ray amplitude alone, so freeing both needs a second observable. "
             "The clumping factor is C = <n_e^2>/<n_e>^2 = exp[(sigma ln 10)^2]. "
-            "The prior, log10 sigma ~ N(-0.82, 0.20), spans sigma = 0.10-0.24 "
-            "dex, sqrt(C) = 1.02-1.17 at 1 sigma, centred on sqrt(C) = 1.06: "
-            "from the clumping within R500 to the sqrt(C) = 1.1-1.25 measured "
-            "beyond it (Eckert et al. 2015) and simulated (Nagai & Lau 2011). "
+            "The prior, log10 sigma ~ N(-0.62, 0.11), spans sigma = 0.19-0.31 "
+            "dex, sqrt(C) = 1.10-1.29 at 1 sigma, centred on sqrt(C) = 1.17: "
+            "the sqrt(C) = 1.1-1.25 measured beyond R500 (Eckert et al. 2015) "
+            "and simulated (Nagai & Lau 2011). "
             "The default 0 is the unclumped gas of 1.7.6",
             "prior"),
         "nh_over_ne": Param(

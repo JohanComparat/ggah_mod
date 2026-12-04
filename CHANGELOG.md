@@ -12,10 +12,9 @@ The changes reach the bounds and priors that `SectorParams.bounds`, `within_boun
   The ceiling holds that value with 0.3 dex to spare.
   In a fit of the WP3 feasibility study, 28 per cent of the Laplace draws lay above 3.3; the anchor and $\beta_p$ correlate at $-0.998$, and none of the draws with $\beta_p$ inside its box lay above 5.0.
 - `gamma_n` and `gamma_p`, the redshift exponents of the density and the pressure, $E(z)^{\gamma}$: Gaussian priors centred on self-similar evolution, $\mathcal N(2, 1)$ and $\mathcal N(8/3, 1)$ (both flat before), and the box $(-3, 8)$ for both (was $(-3, 7)$ and $(0, 8)$), which admits a density or a pressure falling with redshift.
-- `sigma_scatter`, the log-normal scatter of $n_e$ in dex: the prior $\log_{10}\sigma \sim \mathcal N(-0.82, 0.20)$ (`LogGaussian`, flat before).
+- `sigma_scatter`, the log-normal scatter of $n_e$ in dex: the prior $\log_{10}\sigma \sim \mathcal N(-0.62, 0.11)$ (`LogGaussian`, flat before).
   The clumping factor is $C = \langle n_e^2\rangle/\langle n_e\rangle^2 = \exp[(\sigma\ln 10)^2]$.
-  The prior spans $\sigma = 0.10$--$0.24$ dex at $1\sigma$, $\sqrt C = 1.02$--$1.17$, centred on $\sqrt C = 1.06$.
-  This range runs from the clumping within $R_{500}$ to the $\sqrt C = 1.1$--$1.25$ that Eckert et al. (2015) measure beyond it and that Nagai & Lau (2011) simulate ($\sigma = 0.19$--$0.29$ dex).
+  The prior spans $\sigma = 0.19$--$0.31$ dex at $1\sigma$, $\sqrt C = 1.10$--$1.29$, centred on $\sqrt C = 1.17$: the $\sqrt C = 1.1$--$1.25$ that Eckert et al. (2015) measure beyond $R_{500}$ and that Nagai & Lau (2011) simulate.
   The default stays 0.
 - `mu_bh`, the $M_{\rm BH}$--$M_\star$ normalisation at $\log_{10}M_\star = 11$: the prior is $\mathcal N(8.27, 0.20)$, was $\mathcal N(7.76, 0.30)$.
   This is the dynamical black-hole masses against the total stellar mass of Greene et al. (2020), their sample "All", $7.43 + 1.61\log_{10}(M_\star/3\times10^{10}\,M_\odot)$, at $10^{11}\,M_\odot$.
