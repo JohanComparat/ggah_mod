@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.7 (unreleased)
+## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**
 `AgnSector(erdf_window="absolute")` normalises $\xi(\lambda\,|\,M_\star)$ over the absolute range $-3 \le \log\lambda \le 1.5$ at every $M_\star$, with the break at `lstar_of_mstar`.
@@ -40,7 +40,9 @@ Bins of a calling code use `separable_env_fractions` and `colour_bin_occupation`
 `EnergeticsParams.binding` (default `"point"`, the binding energy of earlier releases) takes `"nfw_shell"`, the gas moved from $R_\Delta$ to $\eta_{\rm ej}R_\Delta$ in the potential of the untruncated NFW halo, or `"nfw"`, the gas removed from the NFW density within $R_\Delta$ (Oppenheimer et al. 2020); `binding_bracket` gives the closed forms.
 At $c = 7.7$ and $\eta_{\rm ej} = 2.59$ the binding energy is 1.26 (`"nfw_shell"`) and 3.39 (`"nfw"`) times that of the point mass.
 
-## 1.7.6 (unreleased)
+## 1.7.6 (not released separately)
+
+Version 1.7.6 was never tagged or published; its changes reach users with 1.7.7.
 
 **The metallicity of the hot gas depends on halo mass, and its priors are measurements.**
 The metallicity amplitude of `HotGasDPM` is now $Z_{0.3}/[1 + (M_Z/M_{12})^{\beta_Z}]$, with two new parameters of `DpmParams`, `log10_m_z` ($\log_{10}M_Z$, in units of $10^{12}\,M_\odot$) and `beta_z`.

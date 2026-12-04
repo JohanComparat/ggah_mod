@@ -11,8 +11,8 @@ repository-code: "https://github.com/JohanComparat/ggah_mod"
 url: "https://ggah-mod.readthedocs.io"
 license: MIT
 doi: 10.5281/zenodo.24469941
-version: 1.7.5
-date-released: "2026-12-02"
+version: 1.7.7
+date-released: "2026-12-04"
 keywords:
   - cosmology
   - halo model

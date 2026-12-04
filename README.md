@@ -202,7 +202,7 @@ The parity budget (`tests/test_parity_budget.py`) measures their disagreement, r
 
 ## Status
 
-The current version is 1.7.5; version 1.0 was the first public release.
+The current version is 1.7.7; version 1.0 was the first public release.
 Layers 1 and 2 are verified and documented; layers 3 to 6 and the interfaces are work in progress.
 Calibrated values of the astrophysical parameters are not yet released.
 
