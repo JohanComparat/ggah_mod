@@ -100,6 +100,9 @@ __all__ = [
     "quenched_fraction_guo19", "n_cen_guo19", "n_sat_guo19",
     "quenched_fraction_zu16", "n_cen_zu16_red", "n_cen_zu16_blue",
     "n_sat_zu16_red", "n_sat_zu16_blue",
+    "QUENCHING_FORMS", "SEPARABLE_QUENCHING_PARAMS", "SEPARABLE_QUENCHING_DEFAULTS",
+    "SEPARABLE_DLG", "SEPARABLE_SPAN", "quenched_fraction_mstar", "separable_red_fraction",
+    "separable_env_fractions", "colour_bin_occupation", "separable_threshold_occupation",
     "n_cen_zu15", "n_sat_zu15",
     "n_cen_leauthaud12", "n_sat_leauthaud12",
     "n_cen_zacharegkas25", "n_sat_zacharegkas25",
@@ -506,6 +509,167 @@ def n_sat_zu16_blue(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
                       delta, gamma, sigma_lnmstar, eta, fc, bsat, beta_sat,
                       bcut, beta_cut, alpha_sat) * \
         (1.0 - quenched_fraction_zu16(log10m, lg_mh_qs, mu_s))
+
+
+# =========================================================================
+# Separable quenching (Peng et al. 2010) -- an option, off by default
+# =========================================================================
+#
+# Peng et al. (2010) find the red fraction of SDSS galaxies separable in stellar
+# mass and environment, 1 - f_red = [1 - eps_m(M*)] [1 - eps_rho], with a mass
+# quenching that depends on M* alone and, for satellites, an environmental
+# quenching efficiency that is nearly constant in M* (Peng et al. 2012).
+# Zu & Mandelbaum (2016) test the same idea on the halo side: their "hybrid"
+# model quenches centrals on stellar mass.  Here both are written in the
+# terms of the zu16 halo quenching above, so that every form is one of a
+# family and the halo-quenching default is the member with no mass term:
+#
+#     f_red = 1 - [1 - f_env] [1 - a_mq f_m(M*)],
+#     f_m(M*) = 1 - exp[-(M*/M*_q)^mu_ms],
+#
+# with the environmental term f_env chosen by ``quenching``:
+#
+# ``"halo"``       f_env^cen = f_zu16(M_h; qc, mu_c), f_env^sat = f_zu16(M_h; qs, mu_s), a_mq = 0
+#                  (the zu16 model; never routed through these functions);
+# ``"hybrid"``     the halo terms of both, times the mass term (nested in "halo" at a_mq = 0);
+# ``"separable"``  centrals as "hybrid", satellites with a constant efficiency eps_s
+#                  (the M7 form: lg_mh_qs and mu_s replaced by eps_s);
+# ``"mstar"``      centrals on stellar mass alone (f_env^cen = 0), satellites as
+#                  "separable" (Zu & Mandelbaum's stellar-mass quenching).
+#
+# Because f_m depends on M*, the red fraction no longer factors out of the
+# difference of two stellar-mass thresholds: a bin [M1, M2) is integrated over
+# sub-bins of at most SEPARABLE_DLG dex, each with f_m at its centre in log M*.
+
+#: The forms of :func:`separable_env_fractions`; "halo" is the zu16 default.
+QUENCHING_FORMS = ("halo", "hybrid", "separable", "mstar")
+
+#: The parameters the separable forms add to the zu16 set.
+SEPARABLE_QUENCHING_PARAMS = ("lg_ms_q", "mu_ms", "eps_s", "a_mq")
+
+#: Their defaults: the 24_nbar_model refit of the LS11 v3 densities for the
+#: mass term, the zu16 satellite red fraction near its LS11 value (0.7) for
+#: eps_s, and the full mass term (a_mq = 1).  None of them is read by "halo".
+SEPARABLE_QUENCHING_DEFAULTS = dict(lg_ms_q=11.57, mu_ms=1.42, eps_s=0.7, a_mq=1.0)
+
+#: The widest sub-bin of a stellar-mass bin, in dex.
+SEPARABLE_DLG = 0.05
+
+#: How far above a threshold the threshold forms integrate before taking the
+#: rest at the top sub-bin's red fraction, in dex.
+SEPARABLE_SPAN = 2.5
+
+
+def quenched_fraction_mstar(log10m_star, lg_ms_q, mu_ms):
+    r"""Mass quenching: :math:`f_m = 1 - \exp[-(M_*/M_*^q)^{\mu_*}]`.
+
+    The zu16 form with stellar mass in place of halo mass, in the units of the
+    stellar masses passed (the occupation's own).
+    """
+    x = jnp.power(10.0, jnp.asarray(log10m_star) - jnp.asarray(lg_ms_q))
+    return -jnp.expm1(-jnp.power(x, jnp.asarray(mu_ms)))
+
+
+def separable_red_fraction(f_env, f_mass, a_mq=1.0):
+    r""":math:`f_{\rm red} = 1 - (1 - f_{\rm env})(1 - a_{mq} f_m)`, Peng et al. (2010) Eq. 9."""
+    return 1.0 - (1.0 - f_env) * (1.0 - a_mq * f_mass)
+
+
+def separable_env_fractions(log10m, p, quenching: str):
+    r"""``(f_env^cen, f_env^sat)`` on the halo-mass grid ``log10m`` for one form.
+
+    ``p`` is a mapping holding the zu16 quenching parameters and, for
+    "separable" and "mstar", ``eps_s``.
+    """
+    if quenching not in QUENCHING_FORMS:
+        raise ValueError(f"unknown quenching {quenching!r}; expected one of {QUENCHING_FORMS}")
+    lm = jnp.asarray(log10m)
+    if quenching == "mstar":
+        f_c = jnp.zeros_like(lm)
+    else:
+        f_c = quenched_fraction_zu16(lm, p["lg_mh_qc"], p["mu_c"])
+    if quenching in ("halo", "hybrid"):
+        f_s = quenched_fraction_zu16(lm, p["lg_mh_qs"], p["mu_s"])
+    else:
+        f_s = jnp.full_like(lm, 1.0) * jnp.asarray(p["eps_s"])
+    return f_c, f_s
+
+
+def _n_sub(width, dlg):
+    """The number of sub-bins of at most ``dlg`` dex in ``width`` dex (exact for multiples)."""
+    n = max(1, int(round(float(width) / float(dlg))))
+    return n + 1 if float(width) / n > float(dlg) * (1.0 + 1e-9) else n
+
+
+def colour_bin_occupation(n_cen_above, n_sat_above, lo, hi, f_cen_env, f_sat_env, *,
+                          colour, lg_ms_q, mu_ms, a_mq=1.0, dlg=SEPARABLE_DLG, top=None):
+    r"""``(N_cen, N_sat)`` of one colour in the stellar-mass bin ``[lo, hi)``.
+
+    Parameters
+    ----------
+    n_cen_above, n_sat_above : callable
+        ``t -> <N(>t)>`` on the halo-mass grid, for a stellar-mass threshold
+        ``t`` (the occupation's units).
+    lo, hi : float
+        The bin; ``hi=None`` is a threshold sample, integrated to
+        ``lo + SEPARABLE_SPAN`` (or ``top``) with the rest at the top sub-bin's
+        red fraction.
+    f_cen_env, f_sat_env : array
+        The environmental red fractions on the halo-mass grid
+        (:func:`separable_env_fractions`).
+    colour : {"red", "blue"}
+    lg_ms_q, mu_ms, a_mq : float
+        The mass term (:func:`quenched_fraction_mstar`) and its weight.
+    dlg : float
+        The widest sub-bin, in dex.
+
+    With ``a_mq = 0`` the result is the environmental fraction times the bin,
+    which for the halo terms is zu16's own (to the round-off of the sub-bin sum).
+    """
+    if colour not in ("red", "blue"):
+        raise ValueError(f"colour must be 'red' or 'blue', not {colour!r}")
+    width = (SEPARABLE_SPAN if top is None else float(top) - float(lo)) if hi is None \
+        else float(hi) - float(lo)
+    n = _n_sub(width, dlg)
+    G = lo + width * jnp.arange(n + 1) / n          # lo may be traced (a threshold parameter)
+    Nc = jnp.stack([n_cen_above(t) for t in G])
+    Ns = jnp.stack([n_sat_above(t) for t in G])
+    dNc = jnp.clip(Nc[:-1] - Nc[1:], 0.0, None)
+    dNs = jnp.clip(Ns[:-1] - Ns[1:], 0.0, None)
+    mid = 0.5 * (G[:-1] + G[1:])
+    if hi is None:                      # the tail above the last edge, at the top red fraction
+        dNc = jnp.concatenate([dNc, Nc[-1:]], axis=0)
+        dNs = jnp.concatenate([dNs, Ns[-1:]], axis=0)
+        mid = jnp.concatenate([mid, mid[-1:]])
+    fm = quenched_fraction_mstar(mid, lg_ms_q, mu_ms)
+    fm = jnp.reshape(fm, fm.shape + (1,) * (dNc.ndim - 1))
+    rc = separable_red_fraction(jnp.asarray(f_cen_env)[None], fm, a_mq)
+    rs = separable_red_fraction(jnp.asarray(f_sat_env)[None], fm, a_mq)
+    if colour == "blue":
+        rc, rs = 1.0 - rc, 1.0 - rs
+    return jnp.sum(dNc * rc, axis=0), jnp.sum(dNs * rs, axis=0)
+
+
+def _zu15_args(p):
+    return {k: p[k] for k in ("lg_m1h", "lg_m0star", "beta", "delta", "gamma",
+                              "sigma_lnmstar", "eta", "fc")}
+
+
+def separable_threshold_occupation(log10m, log10m_star_thresh, p, *, colour,
+                                   quenching="separable", dlg=SEPARABLE_DLG):
+    r"""``(N_cen, N_sat)`` of one colour above a stellar-mass threshold, zu15 iHOD.
+
+    The threshold counterpart of :func:`colour_bin_occupation` for
+    ``GalaxySector(..., quenching=...)``; ``p`` holds the zu15, zu16 and
+    separable parameters.
+    """
+    sat = {k: p[k] for k in ("bsat", "beta_sat", "bcut", "beta_cut", "alpha_sat")}
+    f_c, f_s = separable_env_fractions(log10m, p, quenching)
+    return colour_bin_occupation(
+        lambda t: n_cen_zu15(log10m, t, **_zu15_args(p)),
+        lambda t: n_sat_zu15(log10m, t, **_zu15_args(p), **sat),
+        log10m_star_thresh, None, f_c, f_s, colour=colour, lg_ms_q=p["lg_ms_q"],
+        mu_ms=p["mu_ms"], a_mq=p.get("a_mq", 1.0), dlg=dlg)
 
 
 # =========================================================================

@@ -26,6 +26,16 @@ The changes reach the bounds and priors that `SectorParams.bounds`, `within_boun
 - `mu_bh`, the $M_{\rm BH}$--$M_\star$ normalisation at $\log_{10}M_\star = 11$: the prior is $\mathcal N(8.27, 0.20)$, was $\mathcal N(7.76, 0.30)$.
   This is the dynamical black-hole masses against the total stellar mass of Greene et al. (2020), their sample "All", $7.43 + 1.61\log_{10}(M_\star/3\times10^{10}\,M_\odot)$, at $10^{11}\,M_\odot$.
 
+**Separable quenching of the galaxy colours, off by default.**
+`GalaxySector("zumandelbaum16_red" | "zumandelbaum16_blue", quenching=...)` takes the red fraction $f_{\rm red} = 1 - (1 - f_{\rm env})[1 - a_{mq} f_m(M_*)]$ of Peng et al. (2010, Eq. 9), with the mass quenching $f_m = 1 - \exp[-(M_*/M_*^q)^{\mu_*}]$.
+The default, `quenching="halo"`, is the halo quenching of Zu & Mandelbaum (2016) through the registry's occupation, unchanged.
+`"hybrid"` keeps both halo terms and multiplies them by the mass term, so that it reduces to `"halo"` at $a_{mq} = 0$.
+`"separable"` gives the satellites a constant environmental efficiency `eps_s` in place of `lg_mh_qs` and `mu_s`.
+`"mstar"` quenches the centrals on stellar mass alone.
+The new parameters are `lg_ms_q`, `mu_ms`, `eps_s` and `a_mq` (`SEPARABLE_QUENCHING_DEFAULTS`: 11.57, 1.42, 0.7, 1).
+A stellar-mass bin is summed over sub-bins of at most 0.05 dex (`colour_bin_occupation`), since the red fraction no longer factors out of the difference of two thresholds.
+Bins of a calling code use `separable_env_fractions` and `colour_bin_occupation` directly.
+
 ## 1.7.6 (unreleased)
 
 **The metallicity of the hot gas depends on halo mass, and its priors are measurements.**
