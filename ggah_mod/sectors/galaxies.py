@@ -52,7 +52,9 @@ from ..halos.profiles import satellite_uk
 from .calibration import check_sector_calibration
 from .clf import CLF, CLF_CALIBRATION, clf_defaults
 from .miscentering import P_OFF, R_OFF
-from .occupation import OCCUPATION, OCC_CALIBRATION, occupation_defaults
+from .occupation import (OCCUPATION, OCC_CALIBRATION, QUENCHING_FORMS,
+                         SEPARABLE_QUENCHING_DEFAULTS, SEPARABLE_QUENCHING_PARAMS,
+                         occupation_defaults, separable_threshold_occupation)
 from .params import Flat, Param, SectorParams, sector_params
 from .protocol import TracerWeights
 from .sham import (SHMR, SHMR_CALIBRATION, SHMR_MASS_UNITS,
@@ -482,14 +484,34 @@ class GalaxySector:
         :func:`~ggah_mod.sectors.calibration.check_sector_calibration` when
         the field's redshift lies outside the range the model was fitted over;
         checked in :meth:`weights`.
+    quenching : {"halo", "hybrid", "separable", "mstar"}, optional
+        The red fraction of the ``zumandelbaum16`` colours.
+        ``"halo"`` (the default) is Zu and Mandelbaum's halo quenching, the
+        registry's own occupation, unchanged.
+        The other three multiply the environmental term by the stellar-mass
+        quenching of Peng et al. (2010) and need its parameters
+        (:data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_PARAMS`, with
+        :data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_DEFAULTS` for
+        any not given); see
+        :func:`~ggah_mod.sectors.occupation.separable_env_fractions`.
+        Only the two colours accept a form other than ``"halo"``.
     """
 
     name = "galaxies"
     differentiable = True
 
     def __init__(self, model: str = "zumandelbaum15", *, shmr: str | None = None,
-                 backend=None, calibration: str = "warn"):
+                 backend=None, calibration: str = "warn", quenching: str = "halo"):
         key = str(model).lower()
+        quenching = str(quenching).lower()
+        if quenching not in QUENCHING_FORMS:
+            raise ValueError(f"unknown quenching {quenching!r}; expected one of "
+                             f"{QUENCHING_FORMS}")
+        if quenching != "halo" and key not in ("zumandelbaum16_red", "zumandelbaum16_blue"):
+            raise ValueError(f"quenching={quenching!r} applies to the zumandelbaum16 colours "
+                             f"only, not to {model!r}")
+        #: The red-fraction form of the zumandelbaum16 colours ("halo": the registry's).
+        self.quenching = quenching
         if key not in GALAXY_MODELS:
             raise ValueError(f"unknown galaxy model {model!r}; expected one of "
                              f"{sorted(GALAXY_MODELS)}")
@@ -515,7 +537,8 @@ class GalaxySector:
         self.calibration = str(calibration)
 
     def __repr__(self) -> str:                           # pragma: no cover
-        return f"GalaxySector(model={self.model!r}, shmr={self.shmr!r})"
+        q = "" if self.quenching == "halo" else f", quenching={self.quenching!r}"
+        return f"GalaxySector(model={self.model!r}, shmr={self.shmr!r}{q})"
 
     def _check_calibration(self, field):
         """Check the field's z against both registries this sector draws from.
@@ -562,6 +585,12 @@ class GalaxySector:
         def _kw(req, opt):
             return {n: p[n] for n in req} | {n: p[n] for n in opt if n in p}
 
+        if self.quenching != "halo":
+            q = dict(SEPARABLE_QUENCHING_DEFAULTS)
+            q.update({k: p[k] for k in SEPARABLE_QUENCHING_PARAMS if k in p})
+            return separable_threshold_occupation(
+                log10m, p["log10m_star_thresh"], {**p, **q},
+                colour=self.model.rsplit("_", 1)[1], quenching=self.quenching)
         n_cen = self._cen(log10m, **_kw(self._cen_req, self._cen_opt))
         n_sat = self._sat(log10m, **_kw(self._sat_req, self._sat_opt))
         return n_cen, n_sat

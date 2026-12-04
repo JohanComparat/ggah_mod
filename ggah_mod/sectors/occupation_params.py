@@ -176,11 +176,18 @@ VOCABULARY: dict[str, dict] = {
     # stellar-mass pivots and selections
     **{n: _STELLAR_MASS for n in (
         "log10m_star0", "log10m_star_min_cen", "log10m_star_min_sat",
-        "lg_m0star", "log10l0", "log10l_lim")},
+        "lg_m0star", "log10l0", "log10l_lim", "lg_ms_q")},
     **{n: _THRESHOLD for n in (
         "log10m_star_thresh", "log10m_star_lo", "log10m_star_hi")},
     # fractions
-    **{n: _FRACTION for n in ("f_cen", "f_inc", "f_sat", "fc")},
+    **{n: _FRACTION for n in ("f_cen", "f_inc", "f_sat", "fc", "eps_s", "a_mq")},
+    "mu_ms": _p(
+        (0.1, 8.0), "",
+        "the index of the stellar-mass quenching of the separable forms "
+        "(Peng et al. 2010), f_m = 1 - exp[-(M*/M*_q)^mu_ms]: positive, so that "
+        "the quenched fraction rises with stellar mass; 8 makes the transition a "
+        "step narrower than the 0.05-dex sub-bins it is integrated over. Not any "
+        "paper's prior", "physical"),
     "f_gamma": _p(
         (0.5, 1.0), "",
         "Lange et al. (2025) central completeness: the fraction of haloes "
