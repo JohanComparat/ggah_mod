@@ -112,7 +112,8 @@ __all__ = [
     "gas_concentration_factor", "wind_mass_loading",
     "F_GAS", "make_f_gas", "F_GAS_CALIBRATION",
     "C2_KMS2", "RETURN_FRACTION", "EnergeticsParams",
-    "e_agn_soltan", "e_supernova", "binding_energy",
+    "e_agn_soltan", "e_supernova", "binding_energy", "binding_bracket",
+    "BINDING_PROFILES",
 ]
 
 
@@ -466,7 +467,8 @@ def e_supernova(m_star, eps_sn=0.1, return_fraction=RETURN_FRACTION):
             * E_SN_PER_MSUN_KMS2)
 
 
-def binding_energy(m, z, cosmo, delta_f_b=1.0, eta_ej=None, mdef=None):
+def binding_energy(m, z, cosmo, delta_f_b=1.0, eta_ej=None, mdef=None, *,
+                   profile="point", conc=None):
     r"""Energy to move :math:`\Delta f_b M` out to :math:`r_{\rm ej}` [Msun (km/s)^2].
 
     .. math::
@@ -497,10 +499,87 @@ def binding_energy(m, z, cosmo, delta_f_b=1.0, eta_ej=None, mdef=None):
     :math:`f_{\rm ejected}` and :math:`r_{\rm ej}` become one prediction.
     The point mass is an approximation: the real potential is the halo's, and
     its logarithmic tail makes the true bracket approach 1 more slowly.
+    ``profile`` replaces the bracket by :func:`binding_bracket` of an NFW halo
+    of concentration ``conc``.
+
+    Parameters
+    ----------
+    profile : {"point", "nfw_shell", "nfw"}
+        ``"point"`` (the default) is the equation above.
+        ``"nfw_shell"`` moves the gas from :math:`R_\Delta` in the potential
+        of the untruncated NFW halo, and ``"nfw"`` moves it from where it sits
+        on the NFW density within :math:`R_\Delta`, as Oppenheimer et al.
+        (2020) integrate over the gas profile.
+    conc : array (NM,), optional
+        :math:`c = R_\Delta/r_{\rm s}` in the mass definition ``mdef``;
+        required unless ``profile="point"``.
     """
     v2 = v_delta_squared(m, z, cosmo, mdef)
-    reach = 1.0 if eta_ej is None else (1.0 - 1.0 / jnp.asarray(eta_ej))
+    if profile == "point":
+        reach = 1.0 if eta_ej is None else (1.0 - 1.0 / jnp.asarray(eta_ej))
+    else:
+        if conc is None:
+            raise ValueError(f"binding_energy(profile={profile!r}) needs conc, "
+                             "the halo concentration R_Delta/r_s")
+        reach = binding_bracket(conc, eta_ej, profile)
     return jnp.asarray(delta_f_b) * jnp.asarray(m) * v2 * reach
+
+
+#: The binding-energy forms of :func:`binding_bracket`
+#: (``EnergeticsParams.binding``).
+BINDING_PROFILES = ("point", "nfw_shell", "nfw")
+
+
+def binding_bracket(conc, eta_ej=None, profile="nfw"):
+    r"""The work per unit mass to move gas out to :math:`\eta_{\rm ej}R_\Delta`,
+    in units of :math:`v_\Delta^2 = GM_\Delta/R_\Delta`.
+
+    With :math:`x = r/r_{\rm s}`, :math:`c = R_\Delta/r_{\rm s}` and
+    :math:`\mu(c) = \ln(1+c) - c/(1+c)`, the potential of the untruncated
+    NFW halo is
+    :math:`\Phi(x)/v_\Delta^2 = -c\ln(1+x)/[x\,\mu(c)]`, and
+
+    .. math::
+
+        B_{\rm point} &= 1 - \eta_{\rm ej}^{-1} \\
+        B_{\rm nfw\_shell} &= \frac{\ln(1+c)}{\mu(c)}
+            - \frac{\ln(1+\eta_{\rm ej}c)}{\eta_{\rm ej}\,\mu(c)} \\
+        B_{\rm nfw} &= \frac{c}{\mu(c)^2}
+            \left[1 - \frac{1+\ln(1+c)}{1+c}\right]
+            - \frac{\ln(1+\eta_{\rm ej}c)}{\eta_{\rm ej}\,\mu(c)}
+
+    The first is a point mass with the gas at :math:`R_\Delta`
+    (:func:`binding_energy`).
+    The second keeps the gas at :math:`R_\Delta` and adds the mass beyond it
+    to the potential.
+    The third also removes the gas from where it sits, on the NFW density
+    within :math:`R_\Delta`: its first term is the mass-weighted mean of
+    :math:`-\Phi/v_\Delta^2` over that gas (Oppenheimer et al. 2020, MNRAS
+    491, 2939, integrate the binding energy over the gas profile).
+
+    Parameters
+    ----------
+    conc : array (NM,) or float
+        :math:`c = R_\Delta/r_{\rm s}` of the halo.
+    eta_ej : float or None
+        :math:`r_{\rm ej}/R_\Delta`; ``None`` is ejection to infinity (the
+        second terms vanish).
+    profile : {"point", "nfw_shell", "nfw"}
+    """
+    if profile not in BINDING_PROFILES:
+        raise ValueError(f"profile {profile!r} is not one of {BINDING_PROFILES}")
+    if profile == "point":
+        return 1.0 if eta_ej is None else 1.0 - 1.0 / jnp.asarray(eta_ej)
+    c = jnp.asarray(conc)
+    mu = jnp.log1p(c) - c / (1.0 + c)
+    if profile == "nfw_shell":
+        inner = jnp.log1p(c) / mu
+    else:
+        inner = c / mu ** 2 * (1.0 - (1.0 + jnp.log1p(c)) / (1.0 + c))
+    if eta_ej is None:
+        return inner
+    eta = jnp.asarray(eta_ej)
+    return inner - jnp.log1p(eta * c) / (eta * mu)
 
 
 def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
@@ -510,7 +589,8 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
                       eps_sn=_UNSET,
                       return_fraction=_UNSET, eta_ej=_UNSET,
                       f_retained_min=_UNSET, mdef=None,
-                      return_expelled=False, m_cold=None, return_ratio=False):
+                      return_expelled=False, m_cold=None, return_ratio=False,
+                      conc=None):
     r"""The baryon fraction a halo kept, predicted from the feedback budget.
 
     This balances the energy to displace baryons against the binding energy,
@@ -602,6 +682,9 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
         energy released against the binding energy of the halo's cosmic share
         of baryons, which :meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_shape`
         reads.
+    conc : array (NM,), optional
+        The halo concentration :math:`R_\Delta/r_{\rm s}`, read when
+        ``params.binding`` is not ``"point"`` (:func:`binding_bracket`).
     return_expelled : bool
         When true, return ``(f_retained, f_expelled)`` instead of just the
         first.
@@ -668,7 +751,8 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
     # `binding_energy` at unit `delta_f_b`: the ratio below is the fraction it
     # can displace, so the quantity wanted is the energy *per unit* expelled
     # fraction rather than the energy for a given one.
-    e_per_fraction = binding_energy(m, z, cosmo, 1.0, eta_ej, mdef)
+    e_per_fraction = binding_energy(m, z, cosmo, 1.0, eta_ej, mdef,
+                                    profile=p.binding, conc=conc)
     # Stars cannot be expelled: the budget displaces gas, so what it can remove
     # is capped by the baryons that are not already stars.  With the cap at
     # f_b - f_min alone, a small halo's retained fraction fell to the floor,
@@ -851,8 +935,10 @@ class EnergeticsParams(SectorParams):
     # -- the shape of the hot gas against the energy released -----------------
     log10_q_shape: float = -2.5
     agn_energy: str = "eps_dpl"
+    # -- the binding energy: a point mass, or the NFW halo (binding_bracket) --
+    binding: str = "point"
 
-    _STATIC = ("agn_energy",)
+    _STATIC = ("agn_energy", "binding")
 
     _PARAMS = {
         "log10_eps_agn": Param(
