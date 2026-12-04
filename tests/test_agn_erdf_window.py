@@ -64,3 +64,18 @@ def test_shifted_window_admits_more(sectors):
 def test_bh_mass_methods_refuse(sectors):
     with pytest.raises(NotImplementedError):
         sectors[1].joint_mbh_lx(10.5, A.AgnParams())
+
+
+def test_absolute_kernel_reads_the_evolving_bright_end(sectors):
+    """``delta2_zslope`` moves the absolute-window kernel as the evolved
+    ``delta2`` does, and leaves it unchanged at z = 0."""
+    s, z = sectors[1], 0.5
+    ms, sig = np.array([9.5, 10.5, 11.5]), np.full(3, 0.3)
+    p = A.AgnParams(**IT8, delta2_zslope=-0.6)
+    d2 = IT8["delta2"] - 0.6 * np.log10(1.0 + z)
+    moved = np.asarray(s._kernel_absolute(p, sig, ms, z=z)[1])
+    direct = np.asarray(s._kernel_absolute(
+        A.AgnParams(**dict(IT8, delta2=d2)), sig, ms, z=z)[1])
+    np.testing.assert_allclose(moved, direct, rtol=1e-12, atol=1e-14 * direct.max())
+    assert np.all(np.asarray(s._kernel_absolute(p, sig, ms, z=0.0)[1])
+                  == np.asarray(s._kernel_absolute(A.AgnParams(**IT8), sig, ms, z=0.0)[1]))

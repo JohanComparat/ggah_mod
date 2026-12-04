@@ -110,11 +110,11 @@ The relation is extrapolated linearly below the stellar masses it was fitted on,
 The Eddington ratios follow a broken power law {cite:p}`AnannaWeigelTrakhtenbrot_2022ApJS..261....9A`,
 
 $$
-\xi(\lambda) = \frac{{\rm d}P}{{\rm d}\log\lambda} \propto \frac{1}{x^{\delta_1} + x^{\delta_2}},
+\xi(\lambda) = \frac{{\rm d}P}{{\rm d}\log\lambda} \propto \frac{1}{x^{\delta_1} + x^{\delta_2(z)}},
 \qquad x = \frac{\lambda}{\lambda_\star(M_\star, z)},
 $$ (eq-erdf)
 
-normalised to one over $-3 \le \log\lambda \le 1.5$, with the break
+normalised to one over the grid $-3 \le \log\lambda \le 1.5$ (`loglam_min`, `loglam_max`), with the break
 
 $$
 \log\lambda_\star(M_\star, z) = \log\lambda_\star + \beta_\lambda\left(\lg M_\star - 10.5\right)
@@ -124,15 +124,29 @@ $$ (eq-lstar)
 
 $x = (1+z_\lambda)/(1+z)$ and $x_0 = 1+z_\lambda$.
 The normalisation is at $z = 0$, so $\lambda_\star$ is the local break that Ananna et al. measure; $\gamma_\lambda = \gamma_\lambda^{\rm hi} = 0$, the default, is no evolution.
+The bright-end slope may also evolve, linearly in $\log_{10}(1+z)$:
+
+$$
+\delta_2(z) = \delta_2 + \delta_{2,z}\log_{10}(1+z),
+$$ (eq-delta2-z)
+
+with $\delta_{2,z}$ = `delta2_zslope`, kept inside the box of $\delta_2$ ({py:func}`~ggah_mod.sectors.agn.evolve_in_redshift`); zero, the default, is no evolution, and $\delta_2$ stays the local slope.
 Every luminosity reads $\alpha_{\rm BH}$ and $\beta_\lambda$ only through $\alpha_{\rm BH} + \beta_\lambda$, while $\Omega_{\rm BH}$ and the black-hole mass function read $\alpha_{\rm BH}$ alone, so the prior on $\alpha_{\rm BH}$ separates the two.
 
 The distribution is normalised down to a lower cut-off, and the fraction of black holes that are active is a separate duty cycle, a power law in stellar mass capped smoothly at one:
 
 $$
-f_{\rm ERDF}(M_\star) = \mathcal S_{64}\!\left(10^{\log_{10}f_{\rm ERDF} + \beta_f(\lg M_\star - 10.5)}\right),
+f_{\rm ERDF}(M_\star, z) = \mathcal S_{64}\!\left(10^{\log_{10}f_{\rm ERDF} + f_z\log_{10}(1+z) + \beta_f(\lg M_\star - 10.5)}\right),
 \qquad
-\mathcal S_k(f) = -\frac{1}{k}\ln\left(e^{-kf} + e^{-k}\right).
+\mathcal S_k(f) = -\frac{1}{k}\ln\left(e^{-kf} + e^{-k}\right),
 $$ (eq-agn-duty)
+
+with $f_z$ = `log10_ferdf_zslope`, zero by default, and $\log_{10}f_{\rm ERDF} + f_z\log_{10}(1+z)$ kept inside the box of `log10_ferdf`.
+The two redshift terms are motivated by the X-ray luminosity functions of {cite:t}`AirdCoilGeorgakakis_2015MNRAS.451.1892A` at $z$ = 0.1–3 fitted with the type-1 ultraviolet function of {cite:t}`KulkarniWorseckHennawi_2019MNRAS.488.1035K` and the WISE counts of {cite:t}`SternAssefBenford_2012ApJ...753...30S`: with the other twelve parameters of the black-hole relation, the distribution and the duty cycle free, they lower the $\chi^2$ of the 88 points by 13.1 ($\delta_{2,z}$ alone), 11.4 ($f_z$ alone) and 27.9 (both).
+
+The sector drops the distribution above the top of its grid, $\log\tilde\lambda = 1.5$ in the units of the pivot stellar mass, so every luminosity function ends near the luminosity of a black hole of the mean mass accreting there ({py:meth}`~ggah_mod.sectors.agn.AgnSector.log10_lx_grid_top`), smoothed by the scatter of the kernel of Eq. {eq}`eq-agn-kernel`.
+At the defaults this top is $L_X = 10^{45.55}$, $10^{44.99}$ and $10^{44.36}$ erg s$^{-1}$ at $M_\star = 10^{9.5}$, $10^{10.5}$ and $10^{11.5}\,{\rm M}_\odot$, and the scatter of $0.31$ dex carries the function above it: extending the grid moves the luminosity function by less than $0.01$ dex below $10^{46}$ erg s$^{-1}$.
+A fit with $\sigma_{\rm BH}$ at its floor of $0.02$ dex and $\alpha_{\rm BH} + \beta_\lambda$ near zero puts the top at $10^{45.0}$–$10^{45.1}$ erg s$^{-1}$ at every stellar mass, and its luminosity function falls by 26 dex between $10^{45.0}$ and $10^{45.5}$ erg s$^{-1}$; such a fit needs a wider grid at the same spacing, e.g. `AgnSector(gal, loglam_max=4.004, n_lam=373)`.
 
 ## The luminosity at fixed stellar mass
 

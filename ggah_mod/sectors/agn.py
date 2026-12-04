@@ -172,7 +172,7 @@ __all__ = ["AgnParams", "AgnSector", "LG_MSTAR_MIN", "LG_MSTAR_DUTY_PIVOT",
            "XLF", "make_xlf", "obscured_fraction", "compton_thick_fraction",
            "photoabs_cross_section", "photoabs_tau", "absorbed_band_energy",
            "band_energy",
-           "lstar_of_z", "lstar_of_mstar",
+           "lstar_of_z", "lstar_of_mstar", "evolve_in_redshift",
            "AGN_CALIBRATION",
            "LBOL_COEF", "K_BOL_HARD", "K_BOL", "HARD_TO_SOFT", "GAMMA_X",
            "band_energy_ratio",
@@ -1130,6 +1130,33 @@ def lstar_of_z(z, log10_lstar, gam_lam, gam_lam_hi, z_lam):
     return log10_lstar - jnp.log10(f(x) / f(x0))
 
 
+def evolve_in_redshift(value, zslope, z, bounds):
+    r"""A parameter linear in :math:`\log_{10}(1+z)`, kept inside its box.
+
+    .. math::
+
+        v(z) = {\rm clip}\big(v + s\log_{10}(1+z),\ \min(v_{\rm lo}, v),\
+                                \max(v_{\rm hi}, v)\big),
+
+    with :math:`[v_{\rm lo}, v_{\rm hi}]` = ``bounds``, the box of the
+    parameter.  The bright-end slope of the ERDF (``delta2``,
+    ``delta2_zslope``, :meth:`AgnSector._erdf_pivot`) and the active fraction
+    (``log10_ferdf``, ``log10_ferdf_zslope``, :func:`duty`) evolve this way.
+
+    **Exact at zero.**  At ``zslope`` = 0, or at :math:`z = 0`, the sum is
+    :math:`v + 0` and the clip leaves it unchanged, so the value is ``value``
+    to the last bit, inside the box or not: the box of the clip is widened to
+    hold ``value`` itself.  ``value`` keeps meaning the local, :math:`z = 0`
+    one, which is what its prior constrains, as for :func:`lstar_of_z`.
+    The clip stops the term from carrying the slope or the fraction out of
+    their boxes at high redshift (a fraction above one, a bright end that no
+    longer breaks), where its gradient is zero.
+    """
+    lo, hi = bounds
+    v = value + zslope * jnp.log10(1.0 + jnp.asarray(z))
+    return jnp.clip(v, jnp.minimum(lo, value), jnp.maximum(hi, value))
+
+
 
 #: The bolometric correction to the hard (2--10 keV) band at
 #: ``AgnSector(kbol="constant")``; ``kbol="duras20"`` does not read it, and its
@@ -1211,6 +1238,8 @@ class AgnParams(SectorParams):
     lx_sel_width: float = 0.05
     log10_flux_min: float = -13.3
     f_duty_sat: float = 0.046
+    delta2_zslope: float = 0.0
+    log10_ferdf_zslope: float = 0.0
 
     # No annotation: an annotated assignment in a dataclass body declares a
     # *field*, so `_STATIC: tuple = ()` would make the classification list
@@ -1394,6 +1423,31 @@ class AgnParams(SectorParams):
             "because an enhancement is a claim the data may yet make and a "
             "ceiling at 1 would refuse it by construction. PLAN.md item T7-7, "
             "step S3", "physical"),
+        "delta2_zslope": Param(
+            0.0, (-8.0, 8.0), Flat(), "per dex of 1+z",
+            "how the bright-end ERDF slope changes with redshift, "
+            "delta2(z) = delta2 + delta2_zslope log10(1+z), kept inside the box "
+            "of delta2 (`evolve_in_redshift`). ZERO REPRODUCES THE "
+            "REDSHIFT-INDEPENDENT SLOPE EXACTLY, bit for bit, and delta2 keeps "
+            "meaning the local slope, which its prior constrains. Motivated by "
+            "the X-ray luminosity functions of Aird et al. (2015) at z = 0.1-3 "
+            "with the optical function of Kulkarni et al. (2019) and the WISE "
+            "counts of Stern et al. (2012): a fit of the twelve other ERDF, "
+            "black-hole and duty-cycle parameters to them gains Delta chi2 = "
+            "13.1 with this term (-0.51, the bright end flatter at high "
+            "redshift). The box, +-8 per dex of 1+z, moves delta2 by up to "
+            "5.4 at z = 3, the width of its own box", "physical"),
+        "log10_ferdf_zslope": Param(
+            0.0, (-8.0, 8.0), Flat(), "per dex of 1+z",
+            "how the active fraction changes with redshift, log10 f_ERDF(z) = "
+            "log10_ferdf + log10_ferdf_zslope log10(1+z) at the pivot stellar "
+            "mass, kept inside the box of log10_ferdf (`evolve_in_redshift`) "
+            "and then tilted with stellar mass and capped at one as before "
+            "(`duty`). ZERO REPRODUCES THE REDSHIFT-INDEPENDENT DUTY CYCLE "
+            "EXACTLY, bit for bit. Motivated as delta2_zslope: the same fit "
+            "gains Delta chi2 = 11.4 with this term (+0.38), 27.9 with both. "
+            "The box, +-8 per dex of 1+z, moves the fraction by up to 4.8 dex "
+            "at z = 3, the width of the box of log10_ferdf", "physical"),
     }
 
     @property
@@ -1427,7 +1481,7 @@ def _duty_tilt(log10_mstar, p):
     return slope * (jnp.asarray(log10_mstar) - LG_MSTAR_DUTY_PIVOT)
 
 
-def log10_duty(log10_mstar, p):
+def log10_duty(log10_mstar, p, z=0.0):
     r""":math:`\log_{10}f_{\rm ERDF}(M_*)`, the active fraction of black holes
     in galaxies of stellar mass ``log10_mstar`` (physical
     :math:`\log_{10}M_\odot`): the logarithm of :func:`duty`,
@@ -1453,12 +1507,18 @@ def log10_duty(log10_mstar, p):
     ``log10_ferdf`` below :math:`\log_{10}0.469 = -0.33` the fraction is the
     constant, bit for bit.
     """
-    return jnp.log10(duty(log10_mstar, p))
+    return jnp.log10(duty(log10_mstar, p, z))
 
 
-def duty(log10_mstar, p):
-    r""":math:`f_{\rm ERDF}(M_*)`, the active fraction of :func:`log10_duty`
+def duty(log10_mstar, p, z=0.0):
+    r""":math:`f_{\rm ERDF}(M_*, z)`, the active fraction of :func:`log10_duty`
     in linear form, broadcast to ``log10_mstar``'s shape.
+
+    At redshift ``z`` the fraction at the pivot is
+    :math:`\log_{10}f_{\rm ERDF}(z) = {\tt log10\_ferdf} +
+    {\tt log10\_ferdf\_zslope}\,\log_{10}(1+z)`, inside the box of
+    ``log10_ferdf`` (:func:`evolve_in_redshift`); at the default slope of zero
+    it is ``log10_ferdf`` at every redshift, bit for bit.
 
     The uncapped fraction is formed as :math:`10^{\tt log10\_ferdf}\times
     10^{s(\log M_* - 10.5)}` rather than as one power, so that at :math:`s = 0`
@@ -1472,7 +1532,11 @@ def duty(log10_mstar, p):
     -0.937, :math:`s` = 2.120) above :math:`\log M_* = 10.94`.  The cap is
     smooth so that the gradient reaches both parameters through it.
     """
-    raw = (jnp.power(10.0, p.log10_ferdf)
+    lf = evolve_in_redshift(
+        p.log10_ferdf,
+        getattr(p, "log10_ferdf_zslope", AgnParams.log10_ferdf_zslope), z,
+        AgnParams._PARAMS["log10_ferdf"].bounds)
+    raw = (jnp.power(10.0, lf)
            * jnp.power(10.0, _duty_tilt(log10_mstar, p)))
     return _smooth_min(raw, 1.0, DUTY_CEILING_SHARPNESS)
 
@@ -2097,10 +2161,7 @@ class AgnSector:
         r"""The Eddington-ratio distribution at the pivot stellar mass on the
         :math:`\log\lambda` grid, per dex, normalised so that its sum times the
         grid spacing is one: the first factor of :meth:`_kernel`."""
-        e = erdf(self.loglam,
-                 lstar_of_z(z, p.log10_lstar, p.gam_lam,
-                            p.gam_lam_hi, p.z_lam),
-                 p.delta1, p.delta2)
+        e = erdf(self.loglam, *self._erdf_shape(p, z))
         return e / (jnp.sum(e) * self.dlam)
 
     def _kernel_absolute(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
@@ -2113,11 +2174,13 @@ class AgnSector:
         sector's absolute grid ``loglam_min`` to ``loglam_max`` (Paper II,
         Eq. 17), convolved with the Gaussian of width ``sig[i]``.  The shift
         invariance of :meth:`_kernel` is lost, so it costs one convolution per
-        row; :meth:`_shift` then places it with ``tilt=False``.
+        row; :meth:`_shift` then places it with ``tilt=False``.  The slopes
+        are those of :meth:`_erdf_shape` at ``z``.
         """
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         ls = lstar_of_mstar(ms, p, z)
-        e = erdf(self.loglam[None, :], ls[:, None], p.delta1, p.delta2)
+        _, d1, d2 = self._erdf_shape(p, z)
+        e = erdf(self.loglam[None, :], ls[:, None], d1, d2)
         e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
         _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
         k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g)
@@ -2132,6 +2195,54 @@ class AgnSector:
             raise NotImplementedError(
                 f"{what} reads the pivot Eddington-ratio distribution and "
                 f"supports erdf_window='shifted' only.")
+
+    def _erdf_shape(self, p: AgnParams, z=0.0):
+        r"""``(log10_lstar, delta1, delta2)`` of the ERDF at the pivot stellar
+        mass and redshift ``z``: the break of :func:`lstar_of_z` and the
+        bright-end slope :math:`\delta_2(z) = \delta_2 + {\tt
+        delta2\_zslope}\,\log_{10}(1+z)` of :func:`evolve_in_redshift`."""
+        d2 = evolve_in_redshift(
+            p.delta2, getattr(p, "delta2_zslope", AgnParams.delta2_zslope), z,
+            AgnParams._PARAMS["delta2"].bounds)
+        return (lstar_of_z(z, p.log10_lstar, p.gam_lam, p.gam_lam_hi, p.z_lam),
+                p.delta1, d2)
+
+    def log10_lx_grid_top(self, log10_mstar, p: AgnParams, *, z=0.0):
+        r""":math:`\log_{10}L_X` [erg/s] of a black hole of the mean mass at
+        stellar mass ``log10_mstar`` (physical :math:`\log_{10}M_\odot`)
+        accreting at the top of the :math:`\log\tilde\lambda` grid,
+        ``loglam_max``, at redshift ``z``:
+
+        .. math::
+
+            \log L_{\rm bol}^{\rm top} = \log(1.26\times10^{38})
+                + \langle\log M_{\rm BH}\rangle(M_*) + \log\tilde\lambda_{\max}
+                + \beta_\lambda(\lg M_* - 10.5),
+
+        carried to the 2--10 keV band by the sector's bolometric correction.
+
+        The sector normalises the ERDF on its grid and drops what lies above
+        it, so every luminosity distribution of a galaxy of that stellar mass
+        ends at this luminosity, smoothed only by the black-hole scatter at
+        fixed stellar mass (``sig_bh``) and, for centrals, by the stellar-mass
+        scatter at fixed halo mass (:meth:`_sigma_lx`).  At the defaults it is
+        :math:`10^{45.55}`, :math:`10^{44.99}` and :math:`10^{44.36}` erg/s at
+        :math:`10^{9.5}`, :math:`10^{10.5}` and :math:`10^{11.5}\,M_\odot`,
+        and the scatter of 0.31 dex carries the luminosity function above it:
+        extending the grid to ``loglam_max`` = 4 moves the function at
+        :math:`10^{45.5}` erg/s and :math:`z = 0.1` by 0.003 dex.
+        With ``sig_bh`` = 0.02 dex and :math:`\alpha_{\rm BH} +
+        \beta_\lambda` near zero the top is the same at every stellar mass,
+        :math:`10^{45.0}`--:math:`10^{45.1}` erg/s for a fit of the X-ray,
+        optical and mid-infrared luminosity functions, and the function falls
+        by 26 dex between :math:`10^{45.0}` and :math:`10^{45.5}` erg/s.
+        Such a fit needs the grid extended at the same spacing, e.g.
+        ``AgnSector(loglam_max=4.004, n_lam=373)``, which puts the top at
+        :math:`10^{46.2}`--:math:`10^{46.3}` erg/s.
+        """
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        y = self.loglam[-1] + self._mbh(ms, p, z) + _lstar_tilt(ms, p)
+        return self._log10_lx_at(y, p)
 
     def _gauss_nodes(self, sig):
         r"""``(x, g)``: the offsets :math:`x_k = k\,\Delta\log\lambda`,
@@ -2182,7 +2293,7 @@ class AgnSector:
         (:meth:`_sigma_lx`), not integrated over, so there is no distribution
         of :math:`M_*` at fixed :math:`M_h` here to average the fraction on.
         """
-        return duty(self.log10_mstar(log10m, galaxy_params, h=h, z=z), p)
+        return duty(self.log10_mstar(log10m, galaxy_params, h=h, z=z), p, z)
 
     def p_active_loglx_given_m(self, log10m, p: AgnParams, galaxy_params, *,
                                h, z=0.0):
@@ -2231,12 +2342,13 @@ class AgnSector:
         black holes that are shining (on the luminosity grid)."""
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         return (self.p_loglx_given_mstar(ms, p, z=z)
-                * self._duty_above_cut(ms, p)[:, None])
+                * self._duty_above_cut(ms, p, z)[:, None])
 
-    def _duty_above_cut(self, log10_mstar, p: AgnParams):
-        r""":func:`duty` at ``log10_mstar``, and zero below ``lg_mstar_min``."""
+    def _duty_above_cut(self, log10_mstar, p: AgnParams, z=0.0):
+        r""":func:`duty` at ``log10_mstar`` and redshift ``z``, and zero below
+        ``lg_mstar_min``."""
         return jnp.where(log10_mstar >= self.lg_mstar_min,
-                         duty(log10_mstar, p), 0.0)
+                         duty(log10_mstar, p, z), 0.0)
 
     def central_fraction(self, log10m, p: AgnParams, galaxy_params, *, h,
                          z=0.0):
@@ -3711,7 +3823,7 @@ class AgnSector:
         phi = self._shift(lam, e_pad, p, (mean[:, None] + u).reshape(-1),
                           jnp.repeat(ms, n_u)).reshape(ms.size, n_u, -1)
         out = jnp.where(inside[:, None, :], dens[:, :, None] * phi, 0.0)
-        out = out * self._duty_above_cut(ms, p)[:, None, None]
+        out = out * self._duty_above_cut(ms, p, z)[:, None, None]
         out = out * self._sample_weight(
             self.loglx, p, z=z, type1=type1, obsc=obsc, lx_min=lx_min,
             flux_limit=flux_limit, cosmo=cosmo, band=band)
@@ -3747,7 +3859,7 @@ class AgnSector:
         lx = self._log10_lx_at(y, p)
         w = (g[None, :, None] * (e * self.dlam)[None, None, :]
              * self._sample_weight(lx, p, z=z, **sample))
-        return ms, mean, tilt, x, w * duty(ms, p)[:, None, None]
+        return ms, mean, tilt, x, w * duty(ms, p, z)[:, None, None]
 
     def selected_mbh_moments(self, log10_mstar, lx_lo, lx_hi, p: AgnParams, *,
                              z=0.0, type1=True, obsc: "ObscurationParams" = None,
@@ -4009,7 +4121,7 @@ class AgnSector:
                                   log10m), batch_size=batch_size)  # (NM, N_b)
         weight_c = field.dndm * frac
         if with_duty:
-            weight_c = weight_c * duty(ms_c, p)
+            weight_c = weight_c * duty(ms_c, p, z)
         phi_cen = field.integrate(
             weight_c[None, :] * gauss(mean_c, sig_lm) * a_c.T, axis=-1)
 
@@ -4027,7 +4139,7 @@ class AgnSector:
                           batch_size=batch_size)                  # (N_*, N_b)
         weight_s = smf_sat
         if with_duty:
-            weight_s = weight_s * duty(lg_ms, p) * self._satellite_duty(p)
+            weight_s = weight_s * duty(lg_ms, p, z) * self._satellite_duty(p)
         g_sat = gauss(self._mbh(lg_ms, p, z), self._sigma_bh_at_fixed_mstar(p))
         phi_sat = jnp.trapezoid(g_sat * a_s.T * weight_s[None, :], lg_ms,
                                 axis=-1)

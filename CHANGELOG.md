@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.2 (unreleased)
+
+**The bright end of the Eddington-ratio distribution and the AGN duty cycle may evolve with redshift.**
+Two new parameters of `AgnParams`, `delta2_zslope` and `log10_ferdf_zslope`, make the bright-end slope $\delta_2(z) = \delta_2 + \delta_{2,z}\log_{10}(1+z)$ and the active fraction at the pivot $\log_{10}f_{\rm ERDF}(z) = \log_{10}f_{\rm ERDF} + f_z\log_{10}(1+z)$, each kept inside the box of the parameter it moves by the new `evolve_in_redshift`.
+Both default to zero, which gives the outputs of 1.8.1 bit for bit.
+`duty`, `log10_duty` and `AgnSector._duty_above_cut` take the redshift as a new argument, `z=0.0` by default, and every method of `AgnSector` passes its own, the absolute window of `erdf_window="absolute"` included.
+With the twelve other parameters of the black-hole relation, the Eddington-ratio distribution and the duty cycle free, a fit to the X-ray luminosity functions of Aird et al. (2015) at $z$ = 0.1–3, the type-1 ultraviolet function of Kulkarni et al. (2019) and the WISE counts of Stern et al. (2012) gains $\Delta\chi^2$ = 13.1, 11.4 and 27.9 for 88 points with $\delta_{2,z}$, $f_z$ and both (WP2 feasibility study).
+
+**The luminosity at the top of the Eddington-ratio grid.**
+`AgnSector.log10_lx_grid_top` gives the 2–10 keV luminosity of a black hole of the mean mass accreting at `loglam_max`, the top of the grid on which the sector normalises the Eddington-ratio distribution and above which it drops it.
+At the defaults it is $10^{44.99}$ erg/s at $10^{10.5}\,M_\odot$, and the black-hole scatter of 0.31 dex carries the luminosity function above it.
+At `sig_bh` = 0.02 dex, the floor of its box, a fit of the X-ray, optical and mid-infrared luminosity functions puts it at $10^{45.0}$–$10^{45.1}$ erg/s at every stellar mass, and its luminosity function falls by 26 dex between $10^{45.0}$ and $10^{45.5}$ erg/s; `AgnSector(loglam_max=4.004, n_lam=373)`, the same spacing, removes the cut.
+The defaults of the grid are unchanged.
+
 ## 1.8.1 (2026-12-15)
 
 **The AGN laws of halo mass read $M_{200{\rm m}}$ in every mass definition.**
