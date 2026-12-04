@@ -1717,7 +1717,8 @@ class AgnSector:
                  catalogue_nh_nodes: int = 16,
                  catalogue_nh_classes=None,
                  catalogue_scatter=None,
-                 kbol: str = "duras20"):
+                 kbol: str = "duras20",
+                 erdf_window: str = "shifted"):
         r"""
         Parameters
         ----------
@@ -1746,6 +1747,21 @@ class AgnSector:
             massive centrals near 40.6.
         bh_chain : str
             A key of :data:`BH_CHAINS`.
+        erdf_window : {"shifted", "absolute"}
+            Where the Eddington-ratio distribution is normalised.
+            ``"shifted"``, the default and the behaviour up to 1.7.6, normalises
+            it at the pivot stellar mass over ``loglam_min`` to ``loglam_max``
+            and moves it whole with the break, so the window at :math:`M_*` is
+            shifted by ``log10_lstar_mslope`` :math:`(\log M_* - 10.5)`.
+            ``"absolute"`` normalises it over the absolute range
+            ``loglam_min`` :math:`\le \log\lambda \le` ``loglam_max`` at every
+            stellar mass, with the break at :func:`lstar_of_mstar` (Paper II,
+            Eq. 17).  It reaches the central and satellite luminosity
+            distributions (:meth:`p_loglx_given_m`,
+            :meth:`p_loglx_given_mstar`) and everything built on them; the
+            black-hole-mass methods that read the pivot distribution directly
+            (:meth:`joint_mbh_lx`, :meth:`selected_mbh_moments`,
+            :meth:`type1_erdf`, :meth:`active_bhmf`) refuse it.
         lg_mstar_min : float
             The stellar-mass cut, :data:`LG_MSTAR_MIN` by default, in physical
             :math:`\log_{10}(M_*/M_\odot)`.  Static: it sets the satellite grid.
@@ -1932,6 +1948,10 @@ class AgnSector:
             raise ValueError(f"unknown kbol {kbol!r}; expected one of "
                              f"{KBOL_MODES}")
         self.kbol = str(kbol)
+        if str(erdf_window) not in ("shifted", "absolute"):
+            raise ValueError(f"unknown erdf_window {erdf_window!r}; expected "
+                             f"'shifted' or 'absolute'")
+        self.erdf_window = str(erdf_window)
         if self.kbol == "duras20":
             # Constants of the sector: Duras et al.'s coefficients are not
             # parameters, so the inverse is taken once, on the static grid.
@@ -2083,6 +2103,36 @@ class AgnSector:
                  p.delta1, p.delta2)
         return e / (jnp.sum(e) * self.dlam)
 
+    def _kernel_absolute(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
+        r"""The kernel of :meth:`_kernel` at ``erdf_window="absolute"``, one
+        row per stellar mass, on the absolute :math:`\log\lambda` frame:
+        ``(t, k)`` with ``k`` of shape ``(N, N_t)``.
+
+        Row :math:`i` is the ERDF with its break at
+        :func:`lstar_of_mstar` of ``log10_mstar[i]``, normalised over the
+        sector's absolute grid ``loglam_min`` to ``loglam_max`` (Paper II,
+        Eq. 17), convolved with the Gaussian of width ``sig[i]``.  The shift
+        invariance of :meth:`_kernel` is lost, so it costs one convolution per
+        row; :meth:`_shift` then places it with ``tilt=False``.
+        """
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        ls = lstar_of_mstar(ms, p, z)
+        e = erdf(self.loglam[None, :], ls[:, None], p.delta1, p.delta2)
+        e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
+        _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
+        k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g)
+        k = k / self.dlam
+        half = self.loglam.size // 2
+        t = (self.loglam[0] - half * self.dlam
+             + jnp.arange(k.shape[-1]) * self.dlam)
+        return t, k
+
+    def _require_shifted(self, what: str):
+        if self.erdf_window != "shifted":
+            raise NotImplementedError(
+                f"{what} reads the pivot Eddington-ratio distribution and "
+                f"supports erdf_window='shifted' only.")
+
     def _gauss_nodes(self, sig):
         r"""``(x, g)``: the offsets :math:`x_k = k\,\Delta\log\lambda`,
         :math:`|k| \le N_\lambda/2`, and the Gaussian of width ``sig`` [dex] at
@@ -2102,12 +2152,17 @@ class AgnSector:
         Eddington-ratio break of the mean stellar mass :math:`M_*^{\rm c}(M_h)`
         that relation reads (:meth:`_shift`)."""
         sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h)
-        t_grid, k = self._kernel(p, self._sigma_lx(p, sig_ms), z=z)
         # mean_log10_mbh, with the stellar mass it reads kept for the break:
         # the inversion behind log10_mstar is the costly step of this method.
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
         mean_bh = self._mbh(ms, p, z)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
+        if self.erdf_window == "absolute":
+            t_grid, k = self._kernel_absolute(p, self._sigma_lx(p, sig_ms),
+                                              ms, z=z)
+            return self._shift(t_grid, k, p, mean_bh, ms,
+                               tilt=False) * frac[:, None]
+        t_grid, k = self._kernel(p, self._sigma_lx(p, sig_ms), z=z)
         return self._shift(t_grid, k, p, mean_bh, ms) * frac[:, None]
 
     #: :func:`log10_duty` and :func:`duty`, the active fraction at a stellar
@@ -2159,8 +2214,12 @@ class AgnSector:
         same one.
         """
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
-        t_grid, k = self._kernel(p, self._sigma_bh_at_fixed_mstar(p), z=z)
         mean_bh = self._mbh(ms, p, z)
+        if self.erdf_window == "absolute":
+            sig = jnp.broadcast_to(self._sigma_bh_at_fixed_mstar(p), ms.shape)
+            t_grid, k = self._kernel_absolute(p, sig, ms, z=z)
+            return self._shift(t_grid, k, p, mean_bh, ms, tilt=False)
+        t_grid, k = self._kernel(p, self._sigma_bh_at_fixed_mstar(p), z=z)
         return self._shift(t_grid, k, p, mean_bh, ms)
 
     def p_active_loglx_given_mstar(self, log10_mstar, p: AgnParams, *, z=0.0):
@@ -2207,7 +2266,8 @@ class AgnSector:
         return self.galaxies.satellite_csmf_msun(field, galaxy_params,
                                                  lg_ms_msun=self.lg_ms_sat)
 
-    def _shift(self, t_grid, k, p: AgnParams, mean_log10_mbh, log10_mstar):
+    def _shift(self, t_grid, k, p: AgnParams, mean_log10_mbh, log10_mstar,
+               *, tilt=True):
         r"""The luminosity kernel placed at each mean black-hole mass and at the
         Eddington-ratio break of each stellar mass, on the :math:`\log L_X`
         grid: shape ``(len(mean_log10_mbh), N_lx)``.
@@ -2221,7 +2281,9 @@ class AgnSector:
         with :math:`K` of :meth:`_kernel`, ``log10_mstar`` (physical
         :math:`\log_{10}M_\odot`, broadcast against ``mean_log10_mbh``) the
         stellar mass the black-hole mass was read at, and :math:`s` =
-        ``log10_lstar_mslope`` (:func:`lstar_of_mstar`).
+        ``log10_lstar_mslope`` (:func:`lstar_of_mstar`).  ``tilt=False``
+        drops the :math:`s` term, for a kernel already on the absolute
+        :math:`\log\lambda` frame (:meth:`_kernel_absolute`).
         At ``kbol="constant"``, :math:`\log L_{\rm bol} = \log L_X +
         \log k_{\rm bol}` and the Jacobian is one, so it is not formed; at
         ``"duras20"``, :math:`L_{\rm bol}(L_X)` is
@@ -2239,9 +2301,9 @@ class AgnSector:
         else:
             y = self.loglx[None, :] - jnp.log10(LBOL_COEF / p.k_bol)
             jac = None
-        t = (y
-             - jnp.atleast_1d(mean_log10_mbh)[:, None]
-             - jnp.atleast_1d(_lstar_tilt(log10_mstar, p))[:, None])
+        t = y - jnp.atleast_1d(mean_log10_mbh)[:, None]
+        if tilt:
+            t = t - jnp.atleast_1d(_lstar_tilt(log10_mstar, p))[:, None]
         if k.ndim == 1:
             out = jnp.interp(t.ravel(), t_grid, k, left=0.0,
                              right=0.0).reshape(t.shape)
@@ -3618,6 +3680,7 @@ class AgnSector:
         mean = self._mbh(ms, p, z)
         sig = self._sigma_bh_at_fixed_mstar(p)
         x, g = self._gauss_nodes(sig)
+        self._require_shifted("joint_mbh_lx")
         e = self._erdf_pivot(p, z)
         # Where the kernel itself is non-zero: `_shift` interpolates it on its
         # own t-grid with zeros outside, so the joint is zero there too.
@@ -3673,6 +3736,7 @@ class AgnSector:
         node's own luminosity, so every moment taken here is a sum over the
         nodes, exactly normalised, and smooth in the parameters.
         """
+        self._require_shifted("selected_mbh_moments")
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         mean = self._mbh(ms, p, z)
         tilt = _lstar_tilt(ms, p)
@@ -3913,6 +3977,7 @@ class AgnSector:
         """
         if type1:
             self._require_split("a type-1 selection")
+        self._require_shifted("active_bhmf")
         z, h = field.z, field.cosmo.h
         mb = jnp.asarray(log10_mbh, dtype=float)
         sample = dict(type1=type1, obsc=obsc, lx_min=lx_min,

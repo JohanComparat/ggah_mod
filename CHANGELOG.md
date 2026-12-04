@@ -2,6 +2,13 @@
 
 ## 1.7.7 (unreleased)
 
+**The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**
+`AgnSector(erdf_window="absolute")` normalises $\xi(\lambda\,|\,M_\star)$ over the absolute range $-3 \le \log\lambda \le 1.5$ at every $M_\star$, with the break at `lstar_of_mstar`.
+The default, `erdf_window="shifted"`, keeps the 1.7.6 sector bit for bit: the distribution is normalised at the pivot $10^{10.5}\,M_\odot$ and moved whole with the break, so the window at $M_\star$ is shifted by `log10_lstar_mslope` $(\log M_\star - 10.5)$.
+At a slope of $-2.32$ that window is $[0.48, 4.98]$ at $10^{9}\,M_\odot$, and 0.49 of the active black holes at $10^{9.5}\,M_\odot$ lie above $\lambda = 1$; with the absolute window 0.055 do.
+The option reaches the central and satellite luminosity distributions (`p_loglx_given_m`, `p_loglx_given_mstar`) and everything built on them, at the cost of one convolution per mass row (`_kernel_absolute`).
+`joint_mbh_lx`, `selected_mbh_moments`, `type1_erdf` and `active_bhmf` raise `NotImplementedError` with it.
+
 **Boxes and priors of four hot-gas parameters and of the black-hole mass.**
 No default changes, and no box or prior enters a prediction, so every model output is that of 1.7.6.
 The changes reach the bounds and priors that `SectorParams.bounds`, `within_bounds` and the cobaya interface read.
