@@ -36,6 +36,10 @@ The new parameters are `lg_ms_q`, `mu_ms`, `eps_s` and `a_mq` (`SEPARABLE_QUENCH
 A stellar-mass bin is summed over sub-bins of at most 0.05 dex (`colour_bin_occupation`), since the red fraction no longer factors out of the difference of two thresholds.
 Bins of a calling code use `separable_env_fractions` and `colour_bin_occupation` directly.
 
+**The closure's binding energy can be that of an NFW halo.**
+`EnergeticsParams.binding` (default `"point"`, the binding energy of earlier releases) takes `"nfw_shell"`, the gas moved from $R_\Delta$ to $\eta_{\rm ej}R_\Delta$ in the potential of the untruncated NFW halo, or `"nfw"`, the gas removed from the NFW density within $R_\Delta$ (Oppenheimer et al. 2020); `binding_bracket` gives the closed forms.
+At $c = 7.7$ and $\eta_{\rm ej} = 2.59$ the binding energy is 1.26 (`"nfw_shell"`) and 3.39 (`"nfw"`) times that of the point mass.
+
 ## 1.7.6 (unreleased)
 
 **The metallicity of the hot gas depends on halo mass, and its priors are measurements.**
@@ -44,10 +48,6 @@ At the shipped `log10_m_z = -3` and `beta_z = 1` the drop changes $Z$ by less th
 The metallicity parameters carry Gaussian priors from measurements, in Anders & Grevesse (1989) units, those of the cooling tables: `z_anchor` $\mathcal{N}(0.22, 0.05)$ (was $\mathcal{N}(0.2508, 0.084)$), the Fe at $0.6R_{500\rm c}$ of X-COP, the CHEERS clusters and groups and Lovisari & Reiprich (2019); `alpha_in_z` $\mathcal{N}(0.30, 0.15)$ and `alpha_out_z` $\mathcal{N}(0.10, 0.20)$ (both flat before), the slopes of the same profiles; `log10_m_z` $\mathcal{N}(0.65, 0.4)$ and `beta_z` $\mathcal{N}(1.0, 0.5)$, which put the Milky Way's hot halo at $Z_{0.3} = 0.04$ (Ponti et al. 2023: 0.052–0.072 in Lodders 2003 units, 0.03–0.06 in Anders & Grevesse units).
 The prior centres give $Z_{0.3} = 0.04$, 0.15 and 0.21 at $10^{12}$, $10^{13}$ and $10^{14}\,M_\odot$.
 A fit of the WP3 feasibility study had driven $Z_{0.3}$ to 0.05 and the inner metallicity profile to rise outwards, against every measured Fe profile.
-
-**The closure's binding energy can be that of an NFW halo.**
-`EnergeticsParams.binding` (default `"point"`, the binding energy of earlier releases) takes `"nfw_shell"`, the gas moved from $R_\Delta$ to $\eta_{\rm ej}R_\Delta$ in the potential of the untruncated NFW halo, or `"nfw"`, the gas removed from the NFW density within $R_\Delta$ (Oppenheimer et al. 2020); `binding_bracket` gives the closed forms.
-At $c = 7.7$ and $\eta_{\rm ej} = 2.59$ the binding energy is 1.26 (`"nfw_shell"`) and 3.39 (`"nfw"`) times that of the point mass.
 
 ## 1.7.5 (2026-12-02)
 
