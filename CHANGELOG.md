@@ -45,6 +45,10 @@ The metallicity parameters carry Gaussian priors from measurements, in Anders & 
 The prior centres give $Z_{0.3} = 0.04$, 0.15 and 0.21 at $10^{12}$, $10^{13}$ and $10^{14}\,M_\odot$.
 A fit of the WP3 feasibility study had driven $Z_{0.3}$ to 0.05 and the inner metallicity profile to rise outwards, against every measured Fe profile.
 
+**The closure's binding energy can be that of an NFW halo.**
+`EnergeticsParams.binding` (default `"point"`, the binding energy of earlier releases) takes `"nfw_shell"`, the gas moved from $R_\Delta$ to $\eta_{\rm ej}R_\Delta$ in the potential of the untruncated NFW halo, or `"nfw"`, the gas removed from the NFW density within $R_\Delta$ (Oppenheimer et al. 2020); `binding_bracket` gives the closed forms.
+At $c = 7.7$ and $\eta_{\rm ej} = 2.59$ the binding energy is 1.26 (`"nfw_shell"`) and 3.39 (`"nfw"`) times that of the point mass.
+
 ## 1.7.5 (2026-12-02)
 
 **The mass-dependent slopes of the hot-gas profiles stay inside their boxes.**

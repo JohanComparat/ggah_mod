@@ -1273,7 +1273,9 @@ class HotGasDPM:
         f_ret, q = E.f_retained_energy(field.m, field.z, field.cosmo, m_star, f_b,
                                        m_bh=m_bh, params=self.energetics,
                                        mdef=field.mdef, m_cold=m_cold,
-                                       return_ratio=True)
+                                       return_ratio=True,
+                                       conc=(None if self.energetics.binding == "point"
+                                             else field.conc))
         return f_ret, m_star, m_cold, q
 
     #: The density shape the hot gas takes where no energy displaced it in
