@@ -168,7 +168,7 @@ import numpy as np
 from ..cosmology import constants as C
 from ..cosmology.background import hubble_e
 from ..halos.profiles import gnfw_shape, profile_uk_gl
-from .params import Gaussian, Flat, Param, SectorParams, sector_params
+from .params import Gaussian, Flat, LogGaussian, Param, SectorParams, sector_params
 
 #: Whether the gas amplitudes carry an energy-predicted baryon budget.
 #:
@@ -360,16 +360,25 @@ class DpmParams(SectorParams):
         "beta_n": Param(0.2201, (-0.4, 1.2), Flat(), "",
                         "mass scaling; 0 is self-similar, and the measured "
                         "range brackets it generously", "prior"),
-        "gamma_n": Param(4.9065, (-3.0, 7.0), Flat(), "",
-                         "redshift scaling; 2 is self-similar. The box is "
-                         "the final hot-gas fit's, as no measurement bounds it",
+        "gamma_n": Param(4.9065, (-3.0, 8.0), Gaussian(2.0, 1.0), "",
+                         "redshift scaling of the density, E(z)^gamma_n; 2 is "
+                         "self-similar, and the prior N(2, 1) is centred on "
+                         "it, as no measurement at z < 0.3 bounds it. The box "
+                         "holds the prior's centre 5 sigma from the floor and "
+                         "6 from the ceiling, and admits a density falling "
+                         "with redshift",
                          "prior"),
         "log10_pe_anchor": Param(
-            1.9961, (-0.7, 3.3), Flat(), "log10 K cm^-3",
+            1.9961, (-0.7, 5.0), Flat(), "log10 K cm^-3",
             "log10 of P_0.3/k_B in cm^-3 K, the form's own unit, converted to "
-            "keV cm^-3 once in HotGasDPM.pressure. The window is four decades "
-            "around group and cluster pressures at 0.3 R_Delta, not around "
-            "the value the 1e-6 misconversion produced", "prior"),
+            "keV cm^-3 once in HotGasDPM.pressure, at M_Delta = 1e12 Msun "
+            "(physical) and z = 0. With beta_p at its floor 0 it is the "
+            "pressure at 0.3 R_Delta of every halo, so it cannot exceed that "
+            "of the most massive clusters: 10^4.7 K cm^-3 for M500c = 1e15 "
+            "Msun on the universal profile of Arnaud et al. (2010), at "
+            "0.5 R500c, about 0.3 R_200m. The ceiling 5.0 holds that value "
+            "with 0.3 dex to spare. The floor keeps the four decades below "
+            "group pressures of the earlier window", "physical"),
         "alpha_in_p": Param(0.0, (-3.0, 2.5), Flat(), "",
                             "the box allows negative values, a pressure "
                             "rising outward in the core, which hydrostatic "
@@ -431,10 +440,13 @@ class DpmParams(SectorParams):
         "beta_p": Param(0.5923, (0.0, 1.8), Flat(), "",
                         "mass scaling; 2/3 is self-similar",
                         "prior"),
-        "gamma_p": Param(6.0452, (0.0, 8.0), Flat(), "",
-                         "redshift scaling; 8/3 is self-similar. The "
-                         "ceiling is 8 because the final hot-gas fit, with "
-                         "a N(8/3, 1) prior, places it at 6.0", "prior"),
+        "gamma_p": Param(6.0452, (-3.0, 8.0), Gaussian(8.0 / 3.0, 1.0), "",
+                         "redshift scaling of the pressure, E(z)^gamma_p; 8/3 "
+                         "is self-similar, and the prior N(8/3, 1) is the one "
+                         "the final hot-gas fit used, which placed it at 6.0. "
+                         "The ceiling 8 holds that fit; the floor -3 admits a "
+                         "pressure falling with redshift, as for gamma_n",
+                         "prior"),
         "z_anchor": Param(0.1796, (0.017, 2.5), Gaussian(0.22, 0.05),
                       "Z_sun",
                       "metallicity at 0.3 R_Delta of haloes above the transition "
@@ -503,10 +515,16 @@ class DpmParams(SectorParams):
             "change of log10_conc_ratio per dex in M_Delta; feedback flattens "
             "low-mass haloes' gas more", "prior"),
         "sigma_scatter": Param(
-            0.0, (0.0, 1.0), Flat(), "dex",
+            0.0, (0.0, 1.0), LogGaussian(-0.82, 0.20), "dex",
             "DPM Eq. 6, log-normal scatter in n_e boosting <n_e^2>. Exactly "
             "degenerate with log10_ne_anchor in the "
-            "X-ray amplitude alone, so freeing both needs a second observable",
+            "X-ray amplitude alone, so freeing both needs a second observable. "
+            "The clumping factor is C = <n_e^2>/<n_e>^2 = exp[(sigma ln 10)^2]. "
+            "The prior, log10 sigma ~ N(-0.82, 0.20), spans sigma = 0.10-0.24 "
+            "dex, sqrt(C) = 1.02-1.17 at 1 sigma, centred on sqrt(C) = 1.06: "
+            "from the clumping within R500 to the sqrt(C) = 1.1-1.25 measured "
+            "beyond it (Eckert et al. 2015) and simulated (Nagai & Lau 2011). "
+            "The default 0 is the unclumped gas of 1.7.6",
             "prior"),
         "nh_over_ne": Param(
             0.8372, (0.7, 1.0), Gaussian(0.83, 0.02), "",

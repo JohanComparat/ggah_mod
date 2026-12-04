@@ -1219,9 +1219,12 @@ class AgnParams(SectorParams):
 
     _PARAMS = {
         "mu_bh": Param(
-            7.893, (6.5, 9.0), Gaussian(7.76, 0.30), "log10 Msun",
-            "M_BH-M_* normalisation at log10 M_* = 11; the prior is the "
-            "published measurement, the default the eROSITA x DESI YR3 MAP "
+            7.893, (6.5, 9.0), Gaussian(8.27, 0.20), "log10 Msun",
+            "M_BH-M_* normalisation at log10 M_* = 11. The prior is the "
+            "dynamical black-hole masses against total stellar mass, "
+            "Greene et al. (2020), sample 'All': 7.43 + 1.61 log10(M_*/3e10) "
+            "at M_* = 1e11, with a width of 0.20 dex; the default is the "
+            "eROSITA x DESI YR3 MAP "
             "(class docstring)", "prior"),
         "al_bh": Param(1.055, (0.0, 2.0), Gaussian(1.05, 0.11), "",
                        "M_BH-M_* slope. The prior is Reines & Volonteri (2015)'s "

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.7.7 (unreleased)
+
+**Boxes and priors of four hot-gas parameters and of the black-hole mass.**
+No default changes, and no box or prior enters a prediction, so every model output is that of 1.7.6.
+The changes reach the bounds and priors that `SectorParams.bounds`, `within_bounds` and the cobaya interface read.
+
+- `log10_pe_anchor`: the box is $(-0.7, 5.0)$, was $(-0.7, 3.3)$, and its kind is `physical`.
+  The parameter is $P/k_B$ at $0.3R_\Delta$ for $M_\Delta = 10^{12}\,M_\odot$ at $z = 0$, scaled by $(M_\Delta/10^{12}\,M_\odot)^{\beta_p}$.
+  With $\beta_p$ at its floor 0 it is the pressure of every halo, which cannot exceed that of the most massive clusters: $10^{4.7}\,{\rm K\,cm^{-3}}$ at $0.5R_{500\rm c}$ (about $0.3R_{200\rm m}$) for $M_{500\rm c} = 10^{15}\,M_\odot$ on the universal pressure profile of Arnaud et al. (2010).
+  The ceiling holds that value with 0.3 dex to spare.
+  In a fit of the WP3 feasibility study, 28 per cent of the Laplace draws lay above 3.3; the anchor and $\beta_p$ correlate at $-0.998$, and none of the draws with $\beta_p$ inside its box lay above 5.0.
+- `gamma_n` and `gamma_p`, the redshift exponents of the density and the pressure, $E(z)^{\gamma}$: Gaussian priors centred on self-similar evolution, $\mathcal N(2, 1)$ and $\mathcal N(8/3, 1)$ (both flat before), and the box $(-3, 8)$ for both (was $(-3, 7)$ and $(0, 8)$), which admits a density or a pressure falling with redshift.
+- `sigma_scatter`, the log-normal scatter of $n_e$ in dex: the prior $\log_{10}\sigma \sim \mathcal N(-0.82, 0.20)$ (`LogGaussian`, flat before).
+  The clumping factor is $C = \langle n_e^2\rangle/\langle n_e\rangle^2 = \exp[(\sigma\ln 10)^2]$.
+  The prior spans $\sigma = 0.10$--$0.24$ dex at $1\sigma$, $\sqrt C = 1.02$--$1.17$, centred on $\sqrt C = 1.06$.
+  This range runs from the clumping within $R_{500}$ to the $\sqrt C = 1.1$--$1.25$ that Eckert et al. (2015) measure beyond it and that Nagai & Lau (2011) simulate ($\sigma = 0.19$--$0.29$ dex).
+  The default stays 0.
+- `mu_bh`, the $M_{\rm BH}$--$M_\star$ normalisation at $\log_{10}M_\star = 11$: the prior is $\mathcal N(8.27, 0.20)$, was $\mathcal N(7.76, 0.30)$.
+  This is the dynamical black-hole masses against the total stellar mass of Greene et al. (2020), their sample "All", $7.43 + 1.61\log_{10}(M_\star/3\times10^{10}\,M_\odot)$, at $10^{11}\,M_\odot$.
+
 ## 1.7.6 (unreleased)
 
 **The metallicity of the hot gas depends on halo mass, and its priors are measurements.**
