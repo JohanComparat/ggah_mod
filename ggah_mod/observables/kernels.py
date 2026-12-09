@@ -63,18 +63,24 @@ class RadialKernel:
         :math:`(\mathrm{Mpc}/h)^{-1}`, a lensing one likewise.
     name : str
         Static.
+    kind : str
+        Static: ``"number_counts"`` for :func:`number_counts`, ``"generic"``
+        otherwise.  The non-Limber correction of
+        :mod:`~ggah_mod.observables.nonlimber` reads it.
     """
 
     z: jnp.ndarray
     chi: jnp.ndarray
     w: jnp.ndarray
     name: str = "kernel"
+    kind: str = "generic"
 
     def tree_flatten(self):
-        return ((self.z, self.chi, self.w), (self.name,))
+        return ((self.z, self.chi, self.w), (self.name, self.kind))
 
     @classmethod
     def tree_unflatten(cls, aux, children):
+        # A one-element aux is a treedef written before `kind` existed.
         return cls(*children, *aux)
 
 
@@ -118,7 +124,8 @@ def number_counts(z, chi, nz, name: str = "counts") -> RadialKernel:
     """
     nz = jnp.asarray(nz)
     dz_dchi = jnp.gradient(jnp.asarray(z)) / jnp.gradient(jnp.asarray(chi))
-    return RadialKernel(z, chi, _normalised(nz * dz_dchi, chi), name)
+    return RadialKernel(z, chi, _normalised(nz * dz_dchi, chi), name,
+                        "number_counts")
 
 
 def lensing_efficiency(z, chi, nz_source, cosmo,
