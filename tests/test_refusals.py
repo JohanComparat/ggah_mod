@@ -474,10 +474,13 @@ class TestTheCobayaRefusals:
 
         t = _Stub.__new__(_Stub)
         # Both accepted spellings answer, so the refusal below is about the
-        # third one and not about the stub being incomplete.
-        assert float(GgahMod.get_Hubble(t, 0.0)) == pytest.approx(
-            100.0 * PLANCK18.h, rel=1e-12)
-        assert float(GgahMod.get_Hubble(t, 0.0, units="1/Mpc")) > 0.0
+        # third one and not about the stub being incomplete.  A scalar
+        # redshift answers with one value per redshift, as cobaya expects;
+        # NumPy 2 refuses float() of such an array, so the value is indexed.
+        h0 = GgahMod.get_Hubble(t, 0.0)
+        assert np.shape(h0) == (1,)
+        assert h0[0] == pytest.approx(100.0 * PLANCK18.h, rel=1e-12)
+        assert GgahMod.get_Hubble(t, 0.0, units="1/Mpc")[0] > 0.0
         with pytest.raises(ValueError, match="unknown units"):
             GgahMod.get_Hubble(t, 0.0, units="furlongs/fortnight")
 
