@@ -40,7 +40,7 @@ import jax.numpy as jnp
 
 from .spec import Overlap
 
-__all__ = ["normalised_parts", "pair_1h", "shot_noise"]
+__all__ = ["normalised_parts", "pair_1h", "pair_1h_by_velocity", "shot_noise"]
 
 
 def normalised_parts(w, n_k: int):
@@ -154,6 +154,51 @@ def pair_1h(wa, wb, n_k: int, *, overlap):
             "so was wrong: `GalaxySector.weights` normalises each view to that "
             "view's own n_bar, so the sum of the parts is not the sample.")
 
+    raise ValueError(f"unknown overlap {overlap!r}")
+
+
+def pair_1h_by_velocity(wa, wb, n_k: int, *, overlap):
+    r""":func:`pair_1h` split by how the two members of a pair move,
+    ``(point-point, point-extended, extended-extended)``.
+
+    Each entry is ``(Nk, NM)`` or ``None``, and the three add to
+    :func:`pair_1h` under every overlap rule.  The point part sits at the halo
+    centre and moves with the halo, the extended part orbits in it, so the
+    relative line-of-sight velocity of the three kinds of pair has dispersion
+    zero, :math:`\sigma_v` and :math:`\sqrt2\sigma_v`.
+    """
+    pa, ea = normalised_parts(wa, n_k)
+
+    def prod(x, y):
+        return None if (x is None or y is None) else x * y
+
+    def add(*xs):
+        xs = [x for x in xs if x is not None]
+        return None if not xs else sum(xs[1:], xs[0])
+
+    def twice(x):
+        return None if x is None else 2.0 * x
+
+    if isinstance(overlap, Overlap):
+        pb, eb = normalised_parts(wb, n_k)
+        if _total(pa, ea) is None or _total(pb, eb) is None:
+            return None, None, None
+        pp = prod(pa, pb) if overlap.point == "disjoint" else None
+        return pp, add(prod(pa, eb), prod(ea, pb)), prod(ea, eb)
+
+    if overlap == "identical":
+        if not wa.discrete:
+            return prod(pa, pa), twice(prod(pa, ea)), prod(ea, ea)
+        return None, twice(prod(pa, ea)), prod(ea, ea)
+
+    if overlap == "none":
+        pb, eb = normalised_parts(wb, n_k)
+        if _total(pa, ea) is None or _total(pb, eb) is None:
+            return None, None, None
+        return prod(pa, pb), add(prod(pa, eb), prod(ea, pb)), prod(ea, eb)
+
+    # "nested" and unknown rules: the refusal of `pair_1h`, word for word.
+    pair_1h(wa, wb, n_k, overlap=overlap)
     raise ValueError(f"unknown overlap {overlap!r}")
 
 
