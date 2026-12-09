@@ -260,6 +260,11 @@ ratio = (SP.pk_cross(field, w_png, w_png, overlap="identical", options=options).
 print(np.interp([0.001, 0.01, 0.1], k, ratio))                 # f_NL = 10
 ```
 
+## Terms for redshift space
+
+The redshift-space options of layer 5 need more than a spectrum, and {py:func}`~ggah_mod.spectra.redshift_space.redshift_space_terms` builds it for one pair on one field: the large-scale bias of each tracer, $\mathcal I(k_{\min})$, the linear spectra that carry the Kaiser velocity terms, and, for the fingers of God, the one-halo pairs split by {py:func}`~ggah_mod.spectra.pair.pair_1h_by_velocity` into central--satellite and satellite--satellite pairs with the line-of-sight dispersion of {py:func}`~ggah_mod.sectors.kinematics.halo_velocity_dispersion`.
+The growth rate $f$ and the Kaiser model are arguments with no default; {doc}`layer5_observables` gives the equations.
+
 ## One redshift
 
 Every spectrum is at the redshift of its field: no function takes a redshift, and a weight stacked over redshifts raises.
