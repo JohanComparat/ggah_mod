@@ -45,7 +45,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from ..numerics import interp_cubic
-from .transforms import _fftlog_setup, _log_interp_with_tail, _safe_log
+from .transforms import KERNELS, _log_interp_with_tail, _safe_log
 
 __all__ = ["non_limber_correction", "c_ell_linear_nonlimber",
            "c_ell_linear_limber", "transfer", "fine_chi_grid",
@@ -55,10 +55,12 @@ __all__ = ["non_limber_correction", "c_ell_linear_nonlimber",
 NON_LIMBER_ELL_MAX = 1000.0
 
 #: Spacing of the fine grid in :math:`\ln\chi`.  A redshift top hat is not
-#: band-limited in :math:`\ln\chi`, and at this spacing its transfer function
-#: agrees with a direct quadrature to :math:`1.5\times10^{-8}` of its peak at
-#: :math:`\ell = 20`, 300 and 1000; ten times coarser it is off by
-#: :math:`10^{-2}` at :math:`\ell = 300`.
+#: band-limited in :math:`\ln\chi`; at this spacing its transfer functions
+#: agree with a direct quadrature to :math:`9\times10^{-7}` of their peak at
+#: :math:`\ell = 20` and 300, and the :math:`C_\ell` correction changes by less
+#: than :math:`10^{-5}` of :math:`C_\ell` when the spacing is divided by three.
+#: Ten times coarser, a transfer function is off by :math:`10^{-2}` at
+#: :math:`\ell = 300`.
 DLN_CHI_NON_LIMBER = 3.0e-4
 
 
@@ -118,23 +120,24 @@ def _rules(ells: tuple, kind: str, q: float, n: int, delta: float, ln_x0: float)
     r"""FFTLog coefficients for every :math:`\ell` at one bias, stacked:
     ``(y, u, x_fac, y_fac)``.
 
-    ``y`` and ``y_fac`` are ``(Nell, n)``, ``u`` is ``(Nell, n//2+1)``, and
-    ``x_fac`` is ``(n,)``, the same for every :math:`\ell` at one bias.
-    Built in NumPy and memoised.
+    The output grid is the reciprocal one with :math:`\ln(k\chi) = 0`,
+    :math:`y = e^{-\Delta}/x_{n-1-i}`, for every :math:`\ell` and both kernels,
+    rather than the low-ringing offset of
+    :func:`~ggah_mod.observables.transforms._fftlog_setup`, which differs from
+    one :math:`\ell` to the next.  With one grid, the spectrum is interpolated
+    once and the Kaiser term needs no interpolation at all; the kernels vanish
+    over the grid's margins, so the transform does not ring.
+    ``y`` and ``x_fac`` are ``(n,)``, ``y_fac`` is ``(n,)`` and ``u`` is
+    ``(Nell, n//2+1)``.  Built in NumPy and memoised.
     """
-    ys, us, yfs, xf = [], [], [], None
-    for ell in ells:
-        # The uncached setup: these rules have their own cache, and filling
-        # `_fftlog_setup`'s with one entry per multipole would evict the rules
-        # the real-space transforms reuse.
-        y, u, x_fac, y_fac = _fftlog_setup.__wrapped__(float(ell), kind, 1.0, q,
-                                                       n, delta, ln_x0)
-        ys.append(y)
-        us.append(u)
-        yfs.append(y_fac)
-        xf = x_fac
-    return (np.stack(ys), np.stack(us), np.ascontiguousarray(xf),
-            np.stack(yfs))
+    mk = KERNELS[kind]
+    m = np.arange(n // 2 + 1, dtype=np.float64)
+    z = q + 2j * np.pi * m / (n * delta)
+    u = np.stack([mk(float(ell), z) for ell in ells])
+    x = np.exp(ln_x0 + delta * np.arange(n))
+    y = np.exp(-delta) / x[::-1]
+    return (np.ascontiguousarray(y), u, np.ascontiguousarray(x ** (1.0 - q)),
+            np.ascontiguousarray(y ** (-q)))
 
 
 def _grid_params(chi_fine):
@@ -165,7 +168,7 @@ def transfer(ells, chi_fine, weight, kind: str = "spherical"):
     Returns
     -------
     (k, T) : arrays (Nell, n)
-        Each row's wavenumbers [h/Mpc] and transform.
+        Each row's wavenumbers [h/Mpc], the same for every row, and transform.
     """
     ells = tuple(float(e) for e in np.atleast_1d(ells))
     if min(ells) < 1.0:
@@ -173,19 +176,17 @@ def transfer(ells, chi_fine, weight, kind: str = "spherical"):
                          f"got {min(ells)}")
     n, delta, ln_x0 = _grid_params(chi_fine)
     weight = jnp.asarray(weight)
-    rows_k, rows_t, order = [], [], []
+    rows_t, order, y = [], [], None
     for q in sorted({_q(kind, e) for e in ells}):
         group = tuple(e for e in ells if _q(kind, e) == q)
         y, u, x_fac, y_fac = _rules(group, kind, q, n, delta, ln_x0)
         spec = jnp.fft.rfft(weight * x_fac)                         # (m,)
         g = jnp.fft.hfft(spec[None, :] * u, n=n, axis=-1) / n      # (Ng, n)
-        rows_k.append(jnp.asarray(y))
         rows_t.append(jnp.asarray(y_fac) * g)
         order.extend(i for i, e in enumerate(ells) if _q(kind, e) == q)
-    k = jnp.concatenate(rows_k)
     t = jnp.concatenate(rows_t)
     back = np.argsort(np.asarray(order))
-    return k[back], t[back]
+    return jnp.broadcast_to(jnp.asarray(y), t.shape), t[back]
 
 
 def _on_fine(kernel, values, chi_fine):
@@ -213,13 +214,9 @@ def _transfers(ells, chi_fine, kernel, b, d, f):
     k, dens = transfer(ells, chi_fine, w * dd * _on_fine(kernel, b, chi_fine))
     if f is None:
         return k, dens
-    k_r, rsd = transfer(ells, chi_fine, w * dd * _on_fine(kernel, f, chi_fine),
-                        kind="spherical_dd")
-    # Each kernel has its own reciprocal grid; carry the Kaiser term onto the
-    # density term's, cubic in log k.
-    on = jax.vmap(lambda q, x, v: interp_cubic(q, x, v))(
-        jnp.log(k), jnp.log(k_r), rsd)
-    return k, dens - on
+    _, rsd = transfer(ells, chi_fine, w * dd * _on_fine(kernel, f, chi_fine),
+                      kind="spherical_dd")
+    return k, dens - rsd                    # one grid for both kernels
 
 
 def _p_on(k_query, k, p_lin):
@@ -260,8 +257,9 @@ def c_ell_linear_nonlimber(ell, k, p_lin, kern_a, kern_b, *, b_a, b_b, d,
         t_b = t_a
     else:
         _, t_b = _transfers(ell, chi_fine, kern_b, b_b, d, f)
-    integrand = k_a ** 3 * _p_on(k_a, k, p_lin) * t_a * t_b
-    return 2.0 / jnp.pi * jnp.trapezoid(integrand, jnp.log(k_a), axis=-1)
+    k0 = k_a[0]                             # one grid for every multipole
+    integrand = (k0 ** 3 * _p_on(k0, k, p_lin))[None, :] * t_a * t_b
+    return 2.0 / jnp.pi * jnp.trapezoid(integrand, jnp.log(k0), axis=-1)
 
 
 def c_ell_linear_limber(ell, k, p_lin, kern_a, kern_b, *, b_a, b_b, d,
@@ -271,6 +269,7 @@ def c_ell_linear_limber(ell, k, p_lin, kern_a, kern_b, *, b_a, b_b, d,
     ell = np.atleast_1d(np.asarray(ell, dtype=float))
     chi_fine = (fine_chi_grid(kern_a.chi, ell_max=float(np.max(ell)))
                 if chi_grid is None else np.asarray(chi_grid))
+    chi_fine = _within_kernels(chi_fine, kern_a, kern_b)
     chi = jnp.asarray(chi_fine)
     amp = (_on_fine(kern_a, kern_a.w * b_a, chi_fine)
            * _on_fine(kern_b, kern_b.w * b_b, chi_fine)
@@ -278,6 +277,20 @@ def c_ell_linear_limber(ell, k, p_lin, kern_a, kern_b, *, b_a, b_b, d,
     kq = (jnp.asarray(ell)[:, None] + 0.5) / chi[None, :]
     integrand = amp[None, :] * _p_on(kq, k, p_lin) / chi[None, :]   # d chi = chi d ln chi
     return jnp.trapezoid(integrand, jnp.log(chi), axis=-1)
+
+
+def _within_kernels(chi_fine, kern_a, kern_b):
+    r"""The nodes of ``chi_fine`` inside the two kernels' grids, where the
+    Limber integrand can be non-zero; all of them when a grid is traced."""
+    try:
+        lo = max(float(np.min(np.asarray(k.chi))) for k in (kern_a, kern_b))
+        hi = min(float(np.max(np.asarray(k.chi))) for k in (kern_a, kern_b))
+    except (TypeError, jax.errors.TracerArrayConversionError,
+            jax.errors.ConcretizationTypeError):
+        return chi_fine
+    keep = (chi_fine >= lo) & (chi_fine <= hi)
+    i0, i1 = np.flatnonzero(keep)[[0, -1]]
+    return chi_fine[max(i0 - 1, 0): i1 + 2]
 
 
 def non_limber_correction(ell, k, p_lin, kern_a, kern_b, *, b_a, b_b, d,

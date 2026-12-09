@@ -99,6 +99,9 @@ OBSERVABLES_NUMPY_ALLOWED: dict[str, str] = {
         "construction: the static multipoles and the fine grid as NumPy",
     "nonlimber.c_ell_linear_limber":
         "construction: the static multipoles and the fine grid as NumPy",
+    "nonlimber._within_kernels":
+        "construction: which nodes of the static fine grid lie inside the "
+        "kernels' concrete grids; the whole grid when they are traced",
     "nonlimber.non_limber_correction":
         "construction: the static multipoles, and which of them lie below "
         "ell_max",
