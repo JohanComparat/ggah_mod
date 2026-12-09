@@ -1,0 +1,9 @@
+{
+ "commit": "8a3585ec494d80e7a2bdfd8250134e50cc438286",
+ "version": "1.7.7",
+ "jax": "0.10.2",
+ "jaxlib": "0.10.2",
+ "numpy": "2.4.6",
+ "machine": "x86_64",
+ "cpu_flags": "4ed66a08e9e5428527329cb9ae43ff74c2964bf9"
+}
