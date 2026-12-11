@@ -53,6 +53,8 @@ from .background import (
     comoving_volume_element,
     distance_modulus,
     sound_horizon,
+    cosmic_time,
+    dt_dz,
 )
 from .drag import z_drag, r_drag
 
@@ -61,7 +63,7 @@ __all__ = [
     "hubble_e", "nu_density_shape", "comoving_distance",
     "comoving_distance_z1z2", "angular_diameter_distance",
     "luminosity_distance", "comoving_volume_element", "distance_modulus",
-    "sound_horizon", "z_drag", "r_drag",
+    "sound_horizon", "cosmic_time", "dt_dz", "z_drag", "r_drag",
     "sigma8", "s8", "sigma2_tophat", "sigma_tophat", "sigma_v",
     "tophat_window",
     "ln10A_s_for_sigma8", "growth_factor", "growth_scale_spread",

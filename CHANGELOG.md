@@ -26,6 +26,13 @@ It provides `TorusSector.luminosity_function_6um` (every obscuration class, with
 The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the undepleted entropy a $10^{13}\,h^{-1}M_\odot$ halo cannot be as gas-poor as the closure leaves it.
 `solve_hse` returns the profiles themselves, and `hot_fraction` the shock-heated share of the accreting gas.
 
+**The AGN energy along the mean accretion history.**
+`sectors/history.py` follows each halo back along the mean central history of DiffmahPop (Hearin et al. 2021), anchored at its observed mass, and integrates the central AGN's mean bolometric luminosity and jet power along it.
+`BudgetParams.timing` chooses when the budget's AGN energy is released: `"snapshot"` (the default, unchanged), `"history"` (each increment weighted by the binding energy then, Part 5.3 of the review), or `"memory"` (displaced gas returns on `log10_t_ret` dynamical times and heat is radiated on `log10_t_cool`, Part 8.1).
+`cosmology.cosmic_time` and `dt_dz` give the age of the Universe and its derivative.
+`diffmah` is the optional extra `ggah_mod[history]`.
+The cooling time is a parameter of `HistoryParams`; deriving it from the gas profiles is open.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**

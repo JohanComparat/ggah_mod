@@ -70,6 +70,9 @@ class TestTheDefinitionIsDeclaredInOnePlace:
                     "overrides from the flavour",
         "hse.py": "the entropy baseline of Voit, Kay & Bryan (2005) is "
                   "calibrated at 200c, and every halo is translated to it",
+        "history.py": "DiffmahPop's histories are of virial masses, the "
+                      "definition of its calibration, and every halo is "
+                      "translated to it",
     }
 
     def test_no_new_module_hard_codes_a_definition(self):

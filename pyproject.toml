@@ -98,7 +98,7 @@ backends  = ["camb"]
 # that already had it, which is every environment on the machine it was
 # added on -- and none in CI.
 dev = ["pytest", "pytest-cov", "pytest-xdist", "astropy", "colossus", "camb",
-       "emu_hmf >=1.2.0,<2"]
+       "emu_hmf >=1.2.0,<2", "diffmah >=0.7.3,<0.8"]
 # `soxs` regenerates the APEC cooling table (`python -m ggah_mod.sectors.cooling`).
 # Not a runtime dependency: the distilled table ships with the package, and the
 # X-ray view of the gas sector reads it rather than APEC.
@@ -112,6 +112,10 @@ cobaya = ["cobaya"]
 # the halo layer needs.  Floored at 1.2.0 for the conversion of Omega_cb and the
 # Omega_k constants `tests/test_curvature_halos.py` checks.
 hmf = ["emu_hmf >=1.2.0,<2"]
+# `diffmah`: the mean accretion history of `sectors/history.py` (DiffmahPop,
+# Hearin et al. 2021), read by the budget's `timing="history"` and `"memory"`.
+# Not a runtime dependency: the snapshot closure, the default, does not read it.
+history = ["diffmah >=0.7.3,<0.8"]
 # The documentation (`docs/`, built on Read the Docs).  Notebooks are rendered from
 # their committed outputs and never executed by the build, so this needs neither a
 # Boltzmann solver nor a kernel -- `make docs` executes them first, in `$(PY)`.

@@ -143,6 +143,37 @@ def comoving_distance(z, cosmo: Cosmology):
     return cosmo.hubble_distance * integral
 
 
+#: Seconds in a gigayear (Julian years).
+SEC_PER_GYR = 3.15576e16
+#: :math:`1/H_0` at :math:`h = 1`, in Gyr: one Mpc in km over 100 km/s.
+HUBBLE_TIME_GYR = C.MPC_CM / 1.0e5 / 100.0 / SEC_PER_GYR
+
+
+@jax.jit
+def cosmic_time(z, cosmo: Cosmology):
+    r"""The age of the Universe at redshift ``z``, :math:`t(z)` **[Gyr]**.
+
+    .. math::
+
+        t(z) = \frac{1}{H_0}\int_0^{a(z)}\frac{{\rm d}a'}{a'\,E(a')},
+
+    by Gauss-Legendre in :math:`a` on :math:`[0, a]`.
+    The integrand vanishes as :math:`a/\sqrt{\Omega_r}` at early times, so the
+    quadrature needs no change of variable.
+    """
+    a = 1.0 / (1.0 + jnp.atleast_1d(jnp.asarray(z, dtype=float)))
+    nodes = a[:, None] * _GL_X[None, :]
+    integrand = 1.0 / (nodes * hubble_e(1.0 / nodes - 1.0, cosmo))
+    integral = a * jnp.sum(integrand * _GL_W[None, :], axis=1)
+    return HUBBLE_TIME_GYR / cosmo.h * integral
+
+
+def dt_dz(z, cosmo: Cosmology):
+    r""":math:`{\rm d}t/{\rm d}z = -1/[H_0(1+z)E(z)]` **[Gyr]**."""
+    z = jnp.asarray(z, dtype=float)
+    return -HUBBLE_TIME_GYR / cosmo.h / ((1.0 + z) * hubble_e(z, cosmo))
+
+
 #: Upper limit of :func:`sound_horizon`'s quadrature.  Above it matter is less
 #: than 1e-6 of the radiation and the baryon loading :math:`R` is below 1e-7,
 #: so the rest of the integral is added in closed form, as pure radiation.

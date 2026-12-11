@@ -96,6 +96,9 @@ SECTORS_NUMPY_ALLOWED: dict[str, str] = {
     "radio.RadioSector.__init__":
         "construction: the Gauss-Hermite nodes of the radio components' "
         "scatter, computed once per instance and before anything is traced",
+    "history.AccretionHistory.__init__":
+        "construction: the Gauss-Legendre nodes of the time integral, "
+        "computed once per instance and before anything is traced",
     "kinematics._m":
         "construction: the NFW mass profile the Jeans table integrates, called "
         "only by `kinematics._tables` at import",

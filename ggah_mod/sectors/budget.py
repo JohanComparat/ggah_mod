@@ -37,11 +37,19 @@ fixed energy keeps more gas and heats it, raising the energy at fixed
   :math:`E_{\rm kin} = f_{\rm kin}\,\langle P_{\rm kin}\rangle(M, z)\,t_{\rm kin}`,
   the time-averaged jet power of
   :meth:`~ggah_mod.sectors.radio.RadioSector.mean_jet_power` held for an
-  effective time :math:`t_{\rm kin}`.  The time-weighted integral along a mean
-  accretion history (Part 5.3) replaces :math:`t_{\rm kin}` in a later stage.
+  effective time :math:`t_{\rm kin}`.
+
+**Timing** (``timing``). ``"snapshot"`` releases the energy at the observed
+redshift, as above.  ``"history"`` releases both channels as rates along the
+mean accretion history of the halo, each increment weighted by the binding
+energy then (Part 5.3), and ``"memory"`` adds the decays of Part 8.1: displaced
+gas falls back on :math:`t_{\rm ret}` and heat is radiated on
+:math:`t_{\rm cool}`, so :math:`E_{\rm th}` is the heat still held at the
+observation.  Both read :class:`~ggah_mod.sectors.history.AccretionHistory`;
+the supernova energy stays the snapshot one.
 
 **The null setting.** ``qso_coupling="eps_dpl"``, ``kinetic="none"`` and
-``f_th = 0`` (the defaults) is
+``f_th = 0`` and ``timing="snapshot"`` (the defaults) is
 :func:`~ggah_mod.sectors.energetics.f_retained_energy` bit for bit: both call
 :func:`~ggah_mod.sectors.energetics._closure_terms`, and :math:`1 - 0` is an
 exact one.
@@ -59,12 +67,14 @@ from .energetics import (C2_KMS2, ERG_PER_MSUN_KMS2, EnergeticsParams,
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
 
 __all__ = ["BudgetParams", "BudgetTerms", "ChannelBudget", "channel_budget",
-           "QSO_COUPLINGS", "KINETIC_MODES", "SEC_PER_GYR"]
+           "QSO_COUPLINGS", "KINETIC_MODES", "TIMINGS", "SEC_PER_GYR"]
 
 #: Radiative-channel couplings of :class:`BudgetParams`.
 QSO_COUPLINGS = ("eps_dpl", "constant")
 #: Kinetic-channel modes of :class:`BudgetParams`.
 KINETIC_MODES = ("none", "efficiency", "radio")
+#: When the AGN energy is released: :class:`BudgetParams` ``timing``.
+TIMINGS = ("snapshot", "history", "memory")
 #: Seconds in a gigayear (Julian years).
 SEC_PER_GYR = 3.15576e16
 
@@ -81,8 +91,9 @@ class BudgetParams(SectorParams):
     f_kin: float = 1.0
     qso_coupling: str = "eps_dpl"
     kinetic: str = "none"
+    timing: str = "snapshot"
 
-    _STATIC = ("qso_coupling", "kinetic")
+    _STATIC = ("qso_coupling", "kinetic", "timing")
 
     _PARAMS = {
         "f_th": Param(
@@ -152,10 +163,12 @@ def _check_modes(p):
                          f"{QSO_COUPLINGS}")
     if p.kinetic not in KINETIC_MODES:
         raise ValueError(f"kinetic {p.kinetic!r} is not one of {KINETIC_MODES}")
+    if p.timing not in TIMINGS:
+        raise ValueError(f"timing {p.timing!r} is not one of {TIMINGS}")
 
 
 def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
-                   budget: BudgetParams = None,
+                   history=None, budget: BudgetParams = None,
                    energetics: EnergeticsParams = None, mdef=None,
                    m_cold=None, conc=None) -> BudgetTerms:
     r"""The closure with the AGN energy split by channel and heat split off.
@@ -168,7 +181,11 @@ def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
         Every black hole of a halo, central plus satellites.
     p_kin : array (NM,) [erg/s], optional
         :math:`\langle P_{\rm kin}\rangle(M, z)`, required by
-        ``kinetic="radio"``.
+        ``kinetic="radio"`` at ``timing="snapshot"``.
+    history : HistoryTerms, optional
+        The energies along the accretion history
+        (:meth:`~ggah_mod.sectors.history.AccretionHistory.terms`), required
+        by ``timing="history"`` and ``"memory"``.
     budget : BudgetParams
     energetics : EnergeticsParams
         The closure's other coefficients; its ``agn_energy`` must be
@@ -196,7 +213,14 @@ def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
     if b.qso_coupling == "constant":
         e_qso = jnp.power(10.0, b.log10_eps_qso) * e_rad
 
-    if b.kinetic == "none":
+    if b.timing != "snapshot":
+        if history is None:
+            raise ValueError(
+                f"timing={b.timing!r} needs `history`, the energies along the "
+                f"accretion history: AccretionHistory.terms")
+        e_qso, e_kin = history.e_qso, history.e_kin
+        e_agn = e_qso + e_kin
+    elif b.kinetic == "none":
         e_kin = jnp.zeros_like(e_qso)
         e_agn = e_qso
     else:
@@ -213,6 +237,9 @@ def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
         e_agn = e_qso + e_kin
 
     e_inj = e_agn + e_sn
+    e_th = b.f_th * b.f_surv * e_inj
+    if b.timing == "memory":
+        e_th = b.f_th * (history.e_heat + b.f_surv * e_sn)
     x = (1.0 - b.f_th) * (e_inj / e_per_fraction)
     expelled = soft_saturate(x, cap)
     retained = f_b_cosmic - expelled
@@ -220,7 +247,7 @@ def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
         f_retained=retained, f_expelled=expelled,
         q=(1.0 - b.f_th) * (e_inj / (f_b_cosmic * e_per_fraction)),
         e_rad=e_rad, e_qso=e_qso, e_kin=e_kin, e_sn=e_sn, e_inj=e_inj,
-        e_ej=expelled * e_per_fraction, e_th=b.f_th * b.f_surv * e_inj)
+        e_ej=expelled * e_per_fraction, e_th=e_th)
 
 
 class ChannelBudget:
@@ -239,10 +266,14 @@ class ChannelBudget:
         Required by ``kinetic="radio"``.
     radio_params : RadioParams, optional
         The radio sector's parameters; its defaults when ``None``.
+    history : AccretionHistory, optional
+        Required by ``timing="history"`` and ``"memory"``.
+    history_params : HistoryParams, optional
+        Its parameters; its defaults when ``None``.
     """
 
     def __init__(self, params: BudgetParams = None, *, radio=None,
-                 radio_params=None):
+                 radio_params=None, history=None, history_params=None):
         self.params = BudgetParams() if params is None else params
         _check_modes(self.params)
         if self.params.kinetic == "radio" and radio is None:
@@ -253,18 +284,32 @@ class ChannelBudget:
             from .radio import RadioParams
             radio_params = RadioParams()
         self.radio_params = radio_params
+        if self.params.timing != "snapshot" and history is None:
+            raise ValueError(f"timing={self.params.timing!r} needs an "
+                             f"AccretionHistory: ChannelBudget(params, "
+                             f"history=AccretionHistory(agn, radio=...))")
+        self.history = history
+        if history_params is None and history is not None:
+            from .history import HistoryParams
+            history_params = HistoryParams()
+        self.history_params = history_params
 
     def terms(self, field, *, m_star, m_bh, energetics, agn_params,
               galaxies_params, m_cold=None) -> BudgetTerms:
         """:func:`channel_budget` on a halo field."""
         from .matter import cosmic_baryon_fraction
-        p_kin = None
-        if self.params.kinetic == "radio":
+        p_kin = hist = None
+        if self.params.timing != "snapshot":
+            hist = self.history.terms(field, agn_params, galaxies_params,
+                                      energetics, budget=self.params,
+                                      p=self.history_params,
+                                      radio_params=self.radio_params)
+        elif self.params.kinetic == "radio":
             p_kin = self.radio.mean_jet_power(field, self.radio_params,
                                               agn_params, galaxies_params)
         return channel_budget(
             field.m, field.z, field.cosmo, m_star,
             cosmic_baryon_fraction(field.cosmo), m_bh=m_bh, p_kin=p_kin,
-            budget=self.params, energetics=energetics, mdef=field.mdef,
+            history=hist, budget=self.params, energetics=energetics, mdef=field.mdef,
             m_cold=m_cold,
             conc=None if energetics.binding == "point" else field.conc)
