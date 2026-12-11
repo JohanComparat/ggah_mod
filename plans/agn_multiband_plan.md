@@ -26,7 +26,7 @@ All of this from the same black holes that `agn.py` already uses for L_X.
 
 1. **Thermal channel: split before ejection, not leftover heat.**
    The first proposal (Part 3) heats the gas with the energy the closure leaves over, a posteriori, through A_P = (1+q_th)/(1+q_th(M_p)).
-   At the 1.7.7 defaults (z = 0.2) that leftover is only 3–9% of the gas thermal energy. It comes from the curvature of `soft_saturate`, a numerical regulariser, not from physics. It is degenerate with `beta_p`, `gamma_p` and the pressure anchor.
+   At the 1.7.7 defaults (z = 0.2) that leftover is only 6–16% of the gas thermal energy within R_Δ (review doc, rev 17; an earlier 3–9% divided by the energy within 2.54 R_Δ). It comes from the curvature of `soft_saturate`, a numerical regulariser, not from physics. It is degenerate with `beta_p`, `gamma_p` and the pressure anchor.
    **Decision:** split the energy before ejection with f_th, and thermalise the heat as an entropy excess in hydrostatic equilibrium, on a gravitational (Voit+05) baseline.
 2. **Best gas constraints on f_th:**
    - the tSZ/kSZ ratio on the same stacks, which measures temperature independently of f_gas;
@@ -42,7 +42,7 @@ All of this from the same black holes that `agn.py` already uses for L_X.
 4. **ERC framing, and what 2030 data can do.**
    IR- and radio-selected samples extend the data vector.
    By about 2030 the data fix the *shapes* of the budget against mass and redshift, but not its absolute levels. Those are limited by the jet-power calibration (0.7 dex scatter, tens of cavity systems) and by ε_r (the local BH mass density is uncertain by a factor of about 2).
-   A toy Fisher forecast gives σ(f_th) ≈ 0.1–0.2 at 4% per-bin errors. f_th = 0.5 would be a 4–6σ detection, f_th = 0.2 at most 2σ. An upper limit on thermal retention is still a physics result.
+   A toy Fisher forecast gives σ(f_th) = 0.10–0.14 at 4% per-bin errors (review doc, rev 23). f_th = 0.5 would be a 5σ detection, f_th = 0.2 about 1.5σ. An upper limit on thermal retention is still a physics result.
 5. **Samples or maps.**
    Volume-limited radio and IR samples are the backbone: they fix the population shape and the CT fraction, and they are tracers to stack SZ around.
    For radio only, add a LoTSS map × DESI galaxy cross-spectrum per redshift slice, which captures the jet power below the catalogue limit.
@@ -269,6 +269,17 @@ Stage 4 findings (z = 0.2, 200m, default closure):
 - An absolute hydrostatic baseline does not reproduce the fitted DPM. At 0.1 R_Δ its pressure is 3.3 times the DPM's at 10¹³ and 1.4 times at 10¹⁵. The gas sector therefore applies heated/unheated ratios to the DPM, at fixed gas mass. The DPM fits already contain the heat of real haloes, so `log10_pe_anchor` has to be refitted whenever f_th > 0.
 - At f_th = 0.2, Y(<R_Δ) rises by 45, 22, 8 and 3 per cent at 10¹², 10¹³, 10¹⁴ and 10¹⁵ h⁻¹ M⊙, and L_X changes by +1, −34, −37 and −26 per cent, relative to the same budget without `hse=`. The heat leaves the density core, so L_X is the more sensitive of the two above 10¹³.
 
+- **The DPM is not energetically compatible with the budget below 10^13.5 h⁻¹ M⊙ (the test of 9.2).** We take the unheated hydrostatic state at the DPM's gas mass as the reference, and the excess is E_th,0 minus its thermal energy. All of E_SN + E_AGN, before any is spent on ejection, pays for it only above about 10^13.3. The gravitational term ΔW is not included.
+
+| log₁₀ M | E_ref/E_th,0 | excess/E_inj | leftover/E_th,0 |
+| --- | --- | --- | --- |
+| 12 | 0.15 | 2.9 | 0.11 |
+| 13 | 0.37 | 1.3 | 0.14 |
+| 14 | 0.80 | 0.35 | 0.13 |
+| 15 | 1.34 | −0.76 | 0.06 |
+
+  Review doc 9.1 reads the excess as feedback heat. Below 10^13.5 it cannot be, at the 1.7.7 couplings: the DPM pressure is too high there, or the couplings too low. A negative excess at 10¹⁵ means the DPM is cooler than the reference (non-thermal support, or the 1−b = 0.64 of its fit).
+
 Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. 5.6% of those galaxies are above 10²³ W/Hz at 150 MHz; Best+05 suggest 10–30% there.
 
 ## 6. Open questions
@@ -285,3 +296,46 @@ Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² 
 - Does the shipped ε_AGN(M) (0.26–0.76 above 10¹⁴) survive once E_kin comes from radio? Is the needed coupling from time weighting or from ε_kin(M_BH)?
 - How should the AGN-host halo mass be calibrated well enough for the AGN × tSZ route?
 - How to recalibrate jet power against radio luminosity with Chandra/XMM cavities and LoTSS spectral ages (the main ERC risk)?
+
+## 7. References of the review (Parts 1–2)
+
+Copied from the review doc (rev 25). Every arXiv identifier was checked by search there, and the equations and values were read from the papers marked ✓. The journal volumes and pages are from memory and need checking before citing. Parts 1–2 of the doc, the survey of how other codes inject AGN heat, are not copied here; the plan uses only their conclusions.
+
+| Reference | What it provides | Link |
+| --- | --- | --- |
+| Di Matteo, Springel & Hernquist 2005, Nature 433, 604 | Thermal quasar feedback, ε_f = 0.05 | astro-ph/0502199 |
+| Springel, Di Matteo & Hernquist 2005, MNRAS 361, 776 | Bondi accretion with α = 100 in SPH | astro-ph/0411108 |
+| Booth & Schaye 2009, MNRAS 398, 53 ✓ | β boost, ΔT_min = 10⁸ K, E_crit, ε_f = 0.15 | 0904.2572, ADS |
+| Schaye et al. 2015, MNRAS 446, 521 (EAGLE) ✓ | C_visc, ΔT_AGN = 10^8.5 K | 1407.7040 |
+| Rosas-Guevara et al. 2015, MNRAS 454, 1038 | Viscous Bondi accretion | 1312.0598, ADS |
+| Le Brun et al. 2014, MNRAS 441, 1270 (cosmo-OWLS) | ΔT_AGN = 10^8.0–10^8.7 K | 1312.5462 |
+| McCarthy et al. 2017, MNRAS 465, 2936 (BAHAMAS) | ΔT_AGN = 10^7.8 K calibrated on gas fractions | 1603.02702 |
+| Schaye et al. 2023, MNRAS 526, 4978 (FLAMINGO) | Calibrated thermal AGN feedback | 2306.04024 |
+| Kugel et al. 2023, MNRAS 526, 6103 | Emulator calibration of FLAMINGO | 2306.05492 |
+| Sijacki et al. 2007, MNRAS 380, 877 | Quasar heating plus radio bubbles | 0705.2238 |
+| Sijacki et al. 2008, MNRAS 387, 1403 | Cosmic-ray AGN bubbles | 0801.3285 |
+| Dubois et al. 2012, MNRAS 420, 2662 | Dual quasar and jet modes in AMR | 1108.0110 |
+| Weinberger et al. 2017, MNRAS 465, 3291 (IllustrisTNG) ✓ | χ switch, ε_f,high = 0.1, ε_f,kin ≤ 0.2, f_re = 20 | 1607.03486 |
+| Henden et al. 2018, MNRAS 479, 5385 (FABLE) | TNG-like model retuned for groups and clusters | 1804.05064 |
+| Davé et al. 2019, MNRAS 486, 2827 (SIMBA) ✓ | Torque-limited accretion, jets, X-ray heating | 1901.10203, ADS |
+| Croton et al. 2006, MNRAS 365, 11 ✓ | Radio-mode heating against cooling, κ_AGN | astro-ph/0508046, ADS |
+| Bower et al. 2006, MNRAS 370, 645 | α_cool, ε_SMBH switch | astro-ph/0511338 |
+| Somerville et al. 2008, MNRAS 391, 481 ✓ | Cooling-flow Bondi radio mode, κ_radio | 0808.1227 |
+| Henriques et al. 2015, MNRAS 451, 2663 (L-Galaxies) | Radio mode ∝ M_BH M_hot | 1410.0365 |
+| Croton et al. 2016, ApJS 222, 22 (SAGE) ✓ | κ_R, heating radius, quasar winds | 1601.04709 |
+| Fontanot et al. 2020, MNRAS 496, 3943 (GAEA) ✓ | Radio and cold-mode accretion, quasar winds | 2002.10576 |
+| Mead et al. 2021, MNRAS 502, 1401 (HMcode-2020) ✓ | T_AGN in a halo model | 2009.01858 |
+| Ostriker, Bode & Babul 2005, ApJ 634, 964 | Polytropic ICM with feedback energy | astro-ph/0504334 |
+| Bode, Ostriker & Vikhlinin 2009, ApJ 700, 989 | ε_f M_* c² calibrated on X-ray clusters | 0905.3748 |
+| Shaw et al. 2010, ApJ 725, 1452 ✓ | Energy equation for tSZ halo model | 1006.1945 |
+| Sharma et al. 2012, MNRAS 420, 3174 | t_cool/t_ff ≈ 10 thermal instability | 1106.4816 |
+| Voit et al. 2015, Nature 519, 203 | Precipitation-regulated feedback | 1409.1598 |
+| King 2003, ApJ 596, L27 | Momentum-driven winds, M–σ | astro-ph/0308342 |
+| Murray, Quataert & Thompson 2005, ApJ 618, 569 | Radiation-pressure-driven winds | astro-ph/0406070 |
+| Sazonov et al. 2005, MNRAS 358, 168 | Compton and photo-ionisation heating | astro-ph/0411046 |
+| Choi et al. 2012, ApJ 754, 125 | Mechanical plus X-ray feedback | 1205.2082 |
+| Costa et al. 2018, MNRAS 479, 2079 | Trapped IR radiation pressure | 1709.08638 |
+| Pfrommer 2013, ApJ 779, 10 | Cosmic-ray heating in M87 | 1303.5443 |
+| Silk & Rees 1998, A&A 331, L1 | Energy argument for M_BH–σ | astro-ph/9801013 |
+| Fabian 2012, ARA&A 50, 455 | Observational review | 1204.4114 |
+| Somerville & Davé 2015, ARA&A 53, 51 | Review of models | 1412.2712 |
