@@ -259,7 +259,8 @@ A parallel thread is collecting the AGN LFs.
 | 6. f_th: split before ejection | **Done** (stage 1) |
 | 7. HSE thermalisation, `hse.py` | **Done** (stage 4): `solve_hse`, `HydrostaticGas`, `hot_fraction`; `HotGasDPM(hse=...)` heats the fitted DPM. Cooling (r_cool, the derived f_th, f_surv) is open |
 | Time-weighted closure along a MAH (3.4) | **Done** (stage 5): `sectors/history.py` (DiffmahPop mean central history, Hearin+21), `BudgetParams.timing` = snapshot / history / memory, `cosmic_time`. t_cool is a parameter; deriving it from the DPM with a bolometric Λ is open |
-| `agn_optical.py`, quenching, layer-4 tracers | Open. Suggested next: the MAH and the time-weighted closure, then the tracers |
+| Layer-4 tracers `agn_radio`, `agn_ir` | **Done** (stage 6): number tracers; `agn_optical` and the intensity tracers are open |
+| `agn_optical.py`, quenching | Open. Suggested next: the MAH and the time-weighted closure, then the tracers |
 
 Stage 2 finding: the I2 check (Stern 15) gives residuals of +0.5 to +0.7 dex below L_X ≈ 10^43.1 and −0.3 to −0.45 dex above it. The step comes from the 0.05 dex wide obscured-fraction transition of the eROSITA × DESI MAP (`l_blend_width`): the covering factor drops from about 1 to about 0.35 there, and the type-1 torus ratio drops with it. The mid-IR data will therefore constrain the obscuration transition directly. The total 6 µm LF hardly depends on f_thick, because thin and thick AGN both get the type-2 view. f_thick is constrained by comparing it with the observed (absorbed) X-ray LF.
 

@@ -102,6 +102,25 @@ def _agn_emission(sector, component, field, params, galaxy_params,
                                    branch=branch, obsc=obsc)
 
 
+def _radio(sector, component, field, params, agn_params, galaxy_params):
+    """Jet-mode radio AGN above the sector's luminosity limit."""
+    view = component.view or "counts"
+    if view != "counts":
+        raise ValueError(f"unknown radio view {view!r}; expected one of "
+                         f"{SECTOR_VIEWS['radio']}")
+    return sector.weights(field, params, agn_params, galaxy_params)
+
+
+def _torus(sector, component, field, params, agn_params, galaxy_params, *,
+           obsc=None):
+    """WISE-selected AGN, at the sector's colour cut."""
+    view = component.view or "counts"
+    if view != "counts":
+        raise ValueError(f"unknown torus view {view!r}; expected one of "
+                         f"{SECTOR_VIEWS['torus']}")
+    return sector.weights(field, params, agn_params, galaxy_params, obsc=obsc)
+
+
 def _matter(sector, component, field, params, coldgas_params=None,
             galaxies_params=None):
     return sector.weights(field, params, coldgas_params=coldgas_params,
@@ -130,6 +149,8 @@ TRACERS = {
     "galaxies": _galaxies,
     "gas": _gas,
     "agn": _agn,
+    "radio": _radio,
+    "torus": _torus,
     "matter": _matter,
     "alignments": _alignments,
     "ejecta": _ejecta,
@@ -141,6 +162,8 @@ SECTOR_VIEWS = {
     "galaxies": ("total", "cen", "sat"),
     "gas": ("pressure", "xray", "mass", "density"),
     "agn": ("counts", "emission", "emission_unobscured", "emission_obscured"),
+    "radio": ("counts",),
+    "torus": ("counts",),
     "matter": ("",),
     "alignments": ("",),
     "ejecta": ("mass", "density"),
@@ -236,6 +259,10 @@ def _peer_params(component, sector, sectors, params, peer, *,
 #: is asked to carry a feedback budget.
 PEERS = {
     "agn": ("galaxies",),
+    # The radio and mid-IR AGN are built on the AGN sector's black holes, and
+    # through it on the galaxy sector's stellar masses.
+    "radio": ("agn", "galaxies"),
+    "torus": ("agn", "galaxies"),
 }
 
 #: ``sector name -> peer sector names`` its adapter takes **when they are there**.
@@ -280,6 +307,7 @@ OPTIONAL_PEERS = {
 #: the adapters called the sector without it.
 SECTOR_EXTRAS = {
     "agn": {"obscuration": "obsc"},
+    "torus": {"obscuration": "obsc"},
 }
 
 
@@ -329,6 +357,14 @@ _NAMED = {
     "sz": lambda: TracerSpec.one("gas", "pressure", name="sz"),
     "agn": lambda: TracerSpec.one("agn", "counts", population="agn",
                                   name="agn"),
+    # Radio and mid-IR AGN samples.  Their population labels differ from the
+    # X-ray AGN's, so a cross-spectrum treats them as disjoint samples: the
+    # objects two selections share are not subtracted from its shot noise.
+    "agn_radio": lambda: TracerSpec.one("radio", "counts",
+                                        population="agn_radio",
+                                        name="agn_radio"),
+    "agn_ir": lambda: TracerSpec.one("torus", "counts", population="agn_ir",
+                                     name="agn_ir"),
     "xray": lambda: TracerSpec("xray", (
         Component("gas", "xray"),
         Component("agn", "emission", population="agn"),

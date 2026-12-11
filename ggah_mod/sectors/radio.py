@@ -259,14 +259,19 @@ class RadioSector:
         19 to 29 by 0.05 dex by default.
     n_gh : int
         Gauss--Hermite nodes for the Gaussian scatter of every component.
+    log10_l150_min : float
+        The luminosity limit of the radio-AGN sample :meth:`weights` counts
+        [log10 W/Hz at 150 MHz]; 10^23 W/Hz, where jet-mode AGN dominate the
+        150 MHz population over star formation (Sabater et al. 2019).
     """
 
     name = "radio"
     differentiable = True
 
     def __init__(self, agn, *, lg_ms=None, log10_l150=None, n_lamj: int = 801,
-                 n_gh: int = 32):
+                 n_gh: int = 32, log10_l150_min: float = 23.0):
         self.agn = agn
+        self.log10_l150_min = float(log10_l150_min)
         self.lg_ms = (jnp.linspace(8.0, 12.5, 181) if lg_ms is None
                       else jnp.asarray(lg_ms, dtype=float))
         self.log10_l150 = (jnp.linspace(19.0, 29.0, 201) if log10_l150 is None
@@ -532,3 +537,25 @@ class RadioSector:
                                 xp=xp, red_fraction=red_fraction)
         smf = jnp.trapezoid(dn * field.dndm[:, None], field.m, axis=0)
         return jnp.trapezoid(smf[:, None] * pdf, lg, axis=0)
+
+    def weights(self, field, params: RadioParams, agn_params: AgnParams,
+                galaxy_params):
+        r"""Jet-mode radio AGN above ``log10_l150_min`` as a **discrete**
+        tracer: the central's jet at the halo centre, the satellites' on the
+        galaxy sector's satellite profile.
+
+        The weights are :meth:`occupation` split into centrals and satellites;
+        the self-pair term is their sum, so the shot noise is that of number
+        counts.
+        """
+        from .protocol import TracerWeights
+        lmin = self.log10_l150_min
+        n_all = self.occupation(field, params, agn_params, galaxy_params, lmin)
+        n_cen = self.occupation(field, params, agn_params, galaxy_params, lmin,
+                                satellites=False)
+        n_sat = n_all - n_cen
+        w_ext = n_sat[None, :] * self.agn.galaxies.satellite_uk(field,
+                                                                galaxy_params)
+        return TracerWeights(w_point=n_cen, w_extended=w_ext, self_pair=n_all,
+                             norm=field.number_density(n_all), discrete=True,
+                             bias_weight=None, name="agn_radio")

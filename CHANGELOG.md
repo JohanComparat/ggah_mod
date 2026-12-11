@@ -31,6 +31,10 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 `BudgetParams.timing` chooses when the budget's AGN energy is released: `"snapshot"` (the default, unchanged), `"history"` (each increment weighted by the binding energy then, Part 5.3 of the review), or `"memory"` (displaced gas returns on `log10_t_ret` dynamical times and heat is radiated on `log10_t_cool`, Part 8.1).
 `cosmology.cosmic_time` and `dt_dz` give the age of the Universe and its derivative.
 `diffmah` is the optional extra `ggah_mod[history]`.
+
+**Radio and mid-IR AGN as layer-4 tracers.**
+`"agn_radio"` (jet-mode radio AGN above `RadioSector(log10_l150_min=23.0)`) and `"agn_ir"` (AGN with W1 − W2 ≥ `TorusSector(cut=0.8)`) are discrete tracers: centrals at the halo centre, satellites on the galaxy sector's satellite profile, each sector built on the AGN sector's black holes.
+`RadioSector.weights` and `TorusSector.weights` give their weights, and `TorusSector.wise_occupation(satellites=False)` counts the centrals alone; its result now has the shape of the mass grid.
 The cooling time is a parameter of `HistoryParams`; deriving it from the gas profiles is open.
 
 ## 1.7.7 (2026-12-04)

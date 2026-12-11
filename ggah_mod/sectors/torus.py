@@ -200,13 +200,17 @@ class TorusSector:
     agn : AgnSector
         Its luminosity grid, bolometric correction (``kbol``) and the
         luminosity distributions of centrals and satellites.
+    cut : float
+        The W1 - W2 colour cut of the sample :meth:`weights` counts [Vega];
+        0.8, the cut of Stern et al. (2012).
     """
 
     name = "torus"
     differentiable = True
 
-    def __init__(self, agn):
+    def __init__(self, agn, *, cut: float = STERN12_CUT):
         self.agn = agn
+        self.cut = float(cut)
 
     def log10_lbol(self, log10_lx, ap):
         r""":math:`\log L_{\rm bol}` at 2--10 keV ``log10_lx``, with the AGN
@@ -369,14 +373,15 @@ class TorusSector:
         return jnp.where(reachable, frac, 0.0)
 
     def wise_occupation(self, field, ap, galaxy_params, tp: TorusParams = None,
-                        op=None, *, cut=STERN12_CUT, xp=None):
+                        op=None, *, cut=STERN12_CUT, xp=None,
+                        satellites=True):
         r"""Mean number of :math:`W1 - W2 \ge` ``cut`` AGN per halo, shape
         ``(NM,)``: every obscuration class (type-1 view for the unobscured,
         type-2 for the others), the central in a host of the mean stellar
         mass of its halo, the satellites at their own (I3).
 
         The number weight of a volume-limited WISE AGN sample; a flux limit is
-        not applied."""
+        not applied.  ``satellites=False`` counts the centrals only."""
         tp = TorusParams() if tp is None else tp
         agn = self.agn
         log10m, dens, sat = self._branch_densities(field, ap, galaxy_params, op)
@@ -389,7 +394,7 @@ class TorusSector:
                 lx[None, :], ms_c[:, None], field.z, ap, tp, op, view=view,
                 cut=cut, log10m=log10m, xp=xp)
             n = n + jnp.trapezoid(dens[b] * sel, lx, axis=-1)
-            if sat is not None:
+            if sat is not None and satellites:
                 lg_ms, dn, prob_s, f_s = sat
                 sel_s = self.wise_selected_fraction(
                     lx[None, :], lg_ms[:, None], field.z, ap, tp, op,
@@ -398,4 +403,23 @@ class TorusSector:
                                        axis=-1)
                 n = n + agn._satellite_duty(ap) * jnp.trapezoid(
                     dn * per_ms[:, None], lg_ms, axis=0)
-        return n
+        # one value per halo: the selection broadcasts a leading axis
+        return jnp.reshape(n, jnp.shape(log10m))
+
+    def weights(self, field, params: "TorusParams", agn_params, galaxy_params,
+                *, obsc=None):
+        r"""WISE-selected AGN (:math:`W1 - W2 \ge` ``cut``) as a **discrete**
+        tracer: centrals at the halo centre, satellites on the galaxy sector's
+        satellite profile; the weights are :meth:`wise_occupation`."""
+        from .protocol import TracerWeights
+        kw = dict(cut=self.cut)
+        n_all = self.wise_occupation(field, agn_params, galaxy_params, params,
+                                     obsc, **kw)
+        n_cen = self.wise_occupation(field, agn_params, galaxy_params, params,
+                                     obsc, satellites=False, **kw)
+        n_sat = n_all - n_cen
+        w_ext = n_sat[None, :] * self.agn.galaxies.satellite_uk(field,
+                                                                galaxy_params)
+        return TracerWeights(w_point=n_cen, w_extended=w_ext, self_pair=n_all,
+                             norm=field.number_density(n_all), discrete=True,
+                             bias_weight=None, name="agn_ir")
