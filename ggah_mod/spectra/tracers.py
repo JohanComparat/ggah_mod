@@ -121,6 +121,16 @@ def _torus(sector, component, field, params, agn_params, galaxy_params, *,
     return sector.weights(field, params, agn_params, galaxy_params, obsc=obsc)
 
 
+def _optical(sector, component, field, params, agn_params, galaxy_params, *,
+             obsc=None):
+    """Optically selected AGN, at the sector's magnitude limit."""
+    view = component.view or "counts"
+    if view != "counts":
+        raise ValueError(f"unknown agn_optical view {view!r}; expected one "
+                         f"of {SECTOR_VIEWS['agn_optical']}")
+    return sector.weights(field, params, agn_params, galaxy_params, obsc=obsc)
+
+
 def _matter(sector, component, field, params, coldgas_params=None,
             galaxies_params=None):
     return sector.weights(field, params, coldgas_params=coldgas_params,
@@ -151,6 +161,7 @@ TRACERS = {
     "agn": _agn,
     "radio": _radio,
     "torus": _torus,
+    "agn_optical": _optical,
     "matter": _matter,
     "alignments": _alignments,
     "ejecta": _ejecta,
@@ -164,6 +175,7 @@ SECTOR_VIEWS = {
     "agn": ("counts", "emission", "emission_unobscured", "emission_obscured"),
     "radio": ("counts",),
     "torus": ("counts",),
+    "agn_optical": ("counts",),
     "matter": ("",),
     "alignments": ("",),
     "ejecta": ("mass", "density"),
@@ -263,6 +275,7 @@ PEERS = {
     # through it on the galaxy sector's stellar masses.
     "radio": ("agn", "galaxies"),
     "torus": ("agn", "galaxies"),
+    "agn_optical": ("agn", "galaxies"),
 }
 
 #: ``sector name -> peer sector names`` its adapter takes **when they are there**.
@@ -308,6 +321,7 @@ OPTIONAL_PEERS = {
 SECTOR_EXTRAS = {
     "agn": {"obscuration": "obsc"},
     "torus": {"obscuration": "obsc"},
+    "agn_optical": {"obscuration": "obsc"},
 }
 
 
@@ -365,6 +379,9 @@ _NAMED = {
                                         name="agn_radio"),
     "agn_ir": lambda: TracerSpec.one("torus", "counts", population="agn_ir",
                                      name="agn_ir"),
+    "agn_optical": lambda: TracerSpec.one("agn_optical", "counts",
+                                          population="agn_optical",
+                                          name="agn_optical"),
     "xray": lambda: TracerSpec("xray", (
         Component("gas", "xray"),
         Component("agn", "emission", population="agn"),

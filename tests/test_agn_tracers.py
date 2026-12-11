@@ -1,4 +1,5 @@
-r"""Radio and mid-IR AGN as layer-4 tracers (``agn_radio``, ``agn_ir``).
+r"""Radio, mid-IR and optical AGN as layer-4 tracers (``agn_radio``,
+``agn_ir``, ``agn_optical``).
 
 The contract: the weights are the sectors' occupations split into centrals
 and satellites, the spectrum closes on the effective bias at large scales,
@@ -14,7 +15,8 @@ import pytest
 import ggah_mod.spectra as SP
 from ggah_mod import DIFFERENTIABLE
 from ggah_mod.cosmology import PLANCK18
-from ggah_mod.sectors import (AgnParams, AgnSector, RadioParams, RadioSector,
+from ggah_mod.sectors import (AgnParams, AgnSector, OpticalAgnParams,
+                              OpticalAgnSector, RadioParams, RadioSector,
                               TorusParams, TorusSector)
 from ggah_mod.sectors.galaxies import GalaxySector, galaxy_defaults
 
@@ -31,13 +33,14 @@ def setup():
     gal = GalaxySector("zumandelbaum15", backend=DIFFERENTIABLE)
     agn = AgnSector(gal, calibration="off")
     sectors = {"galaxies": gal, "agn": agn, "radio": RadioSector(agn),
-               "torus": TorusSector(agn)}
+               "torus": TorusSector(agn), "agn_optical": OpticalAgnSector(agn)}
     params = {"galaxies": galaxy_defaults("zumandelbaum15"), "agn": AgnParams(),
-              "radio": RadioParams(), "torus": TorusParams()}
+              "radio": RadioParams(), "torus": TorusParams(),
+              "agn_optical": OpticalAgnParams()}
     return field, sectors, params
 
 
-@pytest.mark.parametrize("name", ["agn_radio", "agn_ir"])
+@pytest.mark.parametrize("name", ["agn_radio", "agn_ir", "agn_optical"])
 class TestTheTracers:
 
     def test_the_weights_are_the_occupation(self, setup, name):
@@ -48,17 +51,24 @@ class TestTheTracers:
         if name == "agn_radio":
             r = sectors["radio"]
             occ = r.occupation(field, params["radio"], ap, gp, r.log10_l150_min)
-        else:
+        elif name == "agn_ir":
             occ = sectors["torus"].wise_occupation(field, ap, gp,
                                                    params["torus"])
+        else:
+            o = sectors["agn_optical"]
+            occ = sum(o.occupation(field, ap, gp, params["agn_optical"],
+                                   m1450_max=o.m1450_max))
         assert w.discrete and np.shape(w.w_point) == np.shape(field.m)
         np.testing.assert_allclose(np.asarray(w.self_pair), np.asarray(occ),
                                    rtol=1e-12)
         sat = np.asarray(w.self_pair) - np.asarray(w.w_point)
         assert np.all(sat >= -1e-15)
-        # the satellites' profile is normalised: their weight at k -> 0
+        # The satellites' profile is normalised: their weight at k -> 0.  Where
+        # satellites are 1e-16 of the centrals the difference above cancels,
+        # so the tolerance is set by the occupation, not by the satellites.
         np.testing.assert_allclose(np.asarray(w.w_extended)[0], sat,
-                                   rtol=1e-3, atol=1e-30)
+                                   rtol=1e-3,
+                                   atol=1e-12 * float(np.max(np.asarray(occ))))
 
     def test_large_scales_close_on_the_effective_bias(self, setup, name):
         field, sectors, params = setup
@@ -73,7 +83,7 @@ class TestTheTracers:
 
     def test_the_view_is_counts(self, setup, name):
         field, sectors, params = setup
-        sector = "radio" if name == "agn_radio" else "torus"
+        sector = {"agn_radio": "radio", "agn_ir": "torus"}.get(name, name)
         bad = SP.TracerSpec.one(sector, "emission", population=name, name=name)
         with pytest.raises(ValueError, match="view"):
             SP.build_weights(bad.components[0], field, sectors, params)

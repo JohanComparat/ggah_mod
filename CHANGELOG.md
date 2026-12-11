@@ -43,7 +43,8 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 
 **Radio and mid-IR AGN as layer-4 tracers.**
 `"agn_radio"` (jet-mode radio AGN above `RadioSector(log10_l150_min=23.0)`) and `"agn_ir"` (AGN with W1 − W2 ≥ `TorusSector(cut=0.8)`) are discrete tracers: centrals at the halo centre, satellites on the galaxy sector's satellite profile, each sector built on the AGN sector's black holes.
-`RadioSector.weights` and `TorusSector.weights` give their weights, and `TorusSector.wise_occupation(satellites=False)` counts the centrals alone; its result now has the shape of the mass grid.
+`"agn_optical"` counts type-1 AGN brighter than `OpticalAgnSector(m1450_max=-22.0)`.
+`RadioSector.weights`, `TorusSector.weights` and `OpticalAgnSector.weights` give their weights, and `TorusSector.wise_occupation(satellites=False)` counts the centrals alone; its result now has the shape of the mass grid.
 The cooling time is a parameter of `HistoryParams`; deriving it from the gas profiles is open.
 
 ## 1.7.7 (2026-12-04)

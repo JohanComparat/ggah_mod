@@ -264,13 +264,22 @@ class OpticalAgnSector:
     agn : AgnSector
         Its luminosity grid, bolometric correction (``kbol``), stellar masses
         and the luminosity distributions of centrals and satellites.
+    m1450_max : float
+        The magnitude limit of the type-1 sample :meth:`weights` counts
+        [AB, :math:`M_{1450}`]; :math:`-22`, the faint end of the quasar
+        luminosity function of Kulkarni et al. (2019) at :math:`z \lesssim 1`.
+    population : str
+        The obscuration class :meth:`weights` counts, ``"type1"`` by default.
     """
 
     name = "agn_optical"
     differentiable = True
 
-    def __init__(self, agn):
+    def __init__(self, agn, *, m1450_max: float = -22.0,
+                 population: str = "type1"):
         self.agn = agn
+        self.m1450_max = float(m1450_max)
+        self.population = str(population)
 
     # -- O1: bands --------------------------------------------------------
     def log10_lbol(self, log10_lx, ap):
@@ -534,3 +543,19 @@ class OpticalAgnSector:
             return jnp.trapezoid(dn_dlog10m * per_m, log10m)
 
         return total(True) / total(False)
+
+    def weights(self, field, params: OpticalAgnParams, agn_params,
+                galaxy_params, *, obsc=None):
+        r"""Optically selected AGN brighter than ``m1450_max`` as a
+        **discrete** tracer: centrals at the halo centre, satellites on the
+        galaxy sector's satellite profile; the weights are :meth:`occupation`."""
+        from .protocol import TracerWeights
+        n_cen, n_sat = self.occupation(field, agn_params, galaxy_params,
+                                       params, obsc, m1450_max=self.m1450_max,
+                                       population=self.population)
+        n_all = n_cen + n_sat
+        w_ext = n_sat[None, :] * self.agn.galaxies.satellite_uk(field,
+                                                                galaxy_params)
+        return TracerWeights(w_point=n_cen, w_extended=w_ext, self_pair=n_all,
+                             norm=field.number_density(n_all), discrete=True,
+                             bias_weight=None, name="agn_optical")
