@@ -109,6 +109,10 @@ from .clusters import ClusterParams, ClusterSector
 from .kinematics import (KinematicsParams, dispersion_factor, halo_velocity_dispersion,
                          satellite_velocity_dispersion)
 from .xrb import XrbParams, lx_xrb, mean_sfr, stacked_lx
+from .radio import RadioParams, RadioSector
+from .budget import BudgetParams, ChannelBudget, channel_budget
+from .hse import HseParams, HydrostaticGas, hot_fraction, solve_hse
+from .torus import TorusParams, TorusSector
 
 __all__ = [
     # the contract
@@ -132,6 +136,11 @@ __all__ = [
     "AgnSector", "AgnParams", "XLF", "make_xlf", "obscured_fraction",
     # galaxy X-ray binaries
     "XrbParams", "lx_xrb", "mean_sfr", "stacked_lx",
+    # radio emission and the channel-split feedback budget
+    "RadioSector", "RadioParams", "BudgetParams", "ChannelBudget",
+    "channel_budget", "TorusSector", "TorusParams",
+    # heated gas in hydrostatic equilibrium
+    "HydrostaticGas", "HseParams", "solve_hse", "hot_fraction",
     # satellite kinematics and richness-selected clusters
     "KinematicsParams", "dispersion_factor", "halo_velocity_dispersion",
     "satellite_velocity_dispersion", "ClusterParams", "ClusterSector",

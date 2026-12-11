@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased (feature/agn-multiband-budget)
+
+**The AGN feedback budget split by channel, with heat split off before ejection. Off by default; every 1.7.7 number is unchanged bit for bit.**
+`sectors/budget.py` writes the closure as $E_{\rm AGN} = \epsilon_{\rm qso}E_{\rm rad} + E_{\rm kin}$ and keeps a share $f_{\rm th}$ of the injected energy as heat before any gas is ejected: $x = (1-f_{\rm th})(E_{\rm AGN}+E_{\rm SN})/E_{\rm bind}$, $E_{\rm th} = f_{\rm th}f_{\rm surv}(E_{\rm AGN}+E_{\rm SN})$.
+`BudgetParams` holds `f_th`, `f_surv`, `log10_eps_qso`, `log10_eps_kin`, `log10_t_kin` and `f_kin`, with the static modes `qso_coupling` (`"eps_dpl"`, the shipped coupling, or `"constant"`) and `kinetic` (`"none"`, `"efficiency"` or `"radio"`).
+`channel_budget` returns the energies injected, spent on ejection and kept as heat (`BudgetTerms`).
+`HotGasDPM(feedback="closure", budget=ChannelBudget(...))` uses it, and `HotGasDPM.feedback_terms` reports it; at the default `BudgetParams` the gas sector is the 1.7.7 one bit for bit (`tests/test_budget.py`, against goldens from the 1.7.7 tag).
+`energetics._closure_terms` is the closure up to its saturation, extracted from `f_retained_energy` without changing an operation, so both closures share one arithmetic.
+
+**A radio sector.**
+`sectors/radio.py` predicts the 150 MHz emission of galaxies from the AGN sector's black holes: jets (a radio-loud duty cycle, a jet Eddington-ratio distribution and the inverted cavity calibration of Cavagnolo et al. 2010), cores (the fundamental plane of Merloni et al. 2003) and star formation (Smith et al. 2021 on the `xrb` main sequence).
+`RadioSector.mean_jet_power` gives the time-averaged jet power per halo, the input of the `"radio"` kinetic channel; `occupation`, `luminosity_function` and `jet_fraction_above` give the observables.
+The jet-mode defaults are provisional, to be fitted to the LoTSS radio-loud fraction and luminosity function.
+
+**A mid-IR torus sector, and a free Compton-thick fraction.**
+`sectors/torus.py` gives the 6 micron torus luminosity of an AGN from its covering factor, which is the obscured fraction: $L_{\rm torus} = R_v(f_{\rm obs})L_{\rm bol}$, with $R_v$ the inverse of Stalevski et al. (2016) Eq. 8 (Table 1, $\tau_{9.7}$ = 3, 5 or 10, type-1 or type-2 view).
+It provides `TorusSector.luminosity_function_6um` (every obscuration class, with a scatter `sig_l6`) and `stern15_residual` (the check against Stern 2015).
+`ObscurationParams.f_thick` (default 0.3, `F_THICK`) frees the Compton-thick fraction of Comparat et al. (2019), and `compton_thick_fraction` takes it as an argument; at the default every output is unchanged.
+`TorusSector.wise_selected_fraction` and `wise_occupation` model the WISE $W1 - W2 \ge 0.8$ selection (Stern et al. 2012) against the host's starlight and star-formation dust: the number weight of a volume-limited mid-IR AGN sample.
+
+**The heat of the budget reaches the gas profiles.**
+`sectors/hse.py` solves the hot gas of each halo in hydrostatic equilibrium within $R_\Delta$, on the gravitational entropy baseline of Voit et al. (2005) plus an excess $\Delta K$ that holds $E_{\rm th}$, at the gas mass the closure leaves.
+`HotGasDPM(feedback="closure", budget=ChannelBudget(...), hse=HydrostaticGas())` multiplies the fitted density and pressure by the heated solution over the unheated one, at fixed gas mass; without `hse=`, or at `f_th = 0`, every number is unchanged bit for bit.
+The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the undepleted entropy a $10^{13}\,h^{-1}M_\odot$ halo cannot be as gas-poor as the closure leaves it.
+`solve_hse` returns the profiles themselves, and `hot_fraction` the shock-heated share of the accreting gas.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**

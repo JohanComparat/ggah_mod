@@ -68,6 +68,8 @@ class TestTheDefinitionIsDeclaredInOnePlace:
         "mass_function.py": "CALIBRATION does the same for the abundance",
         "field.py": "HaloField's dataclass default, which make_field always "
                     "overrides from the flavour",
+        "hse.py": "the entropy baseline of Voit, Kay & Bryan (2005) is "
+                  "calibrated at 200c, and every halo is translated to it",
     }
 
     def test_no_new_module_hard_codes_a_definition(self):
