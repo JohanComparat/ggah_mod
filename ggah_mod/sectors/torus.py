@@ -318,25 +318,30 @@ class TorusSector:
         r"""``(L_nu(W1), L_nu(W2))`` [erg/s/Hz] of a host of stellar mass
         ``log10_mstar`` (physical) at redshift ``z``: stars plus
         star-formation dust, on the mean SFR of
-        :func:`~ggah_mod.sectors.xrb.mean_sfr`."""
+        :func:`~ggah_mod.sectors.xrb.mean_sfr`.
+
+        Formed in logarithms: the luminosities, 1e43--1e45 erg/s, exceed the
+        largest single-precision number, while the densities do not.
+        """
         from .xrb import XrbParams, mean_sfr
         tp = TorusParams() if tp is None else tp
         xp = XrbParams() if xp is None else xp
         ms = jnp.asarray(log10_mstar)
         nu1, nu2 = self._nu(WISE_W1_UM), self._nu(WISE_W2_UM)
-        star1 = jnp.power(10.0, tp.log10_l34_per_msun + ms) / nu1
+        star1 = jnp.power(10.0, tp.log10_l34_per_msun + ms - jnp.log10(nu1))
         star2 = star1 * (nu2 / nu1) ** 2
-        l_tir = mean_sfr(ms, z, xp, red_fraction) * 10.0 ** 43.41
-        dust2 = jnp.power(10.0, tp.log10_f46_sf) * l_tir / nu2
+        log10_l_tir = jnp.log10(mean_sfr(ms, z, xp, red_fraction)) + 43.41
+        dust2 = jnp.power(10.0, tp.log10_f46_sf + log10_l_tir - jnp.log10(nu2))
         dust1 = dust2 * jnp.power(nu1 / nu2, -tp.alpha_sf)
         return star1 + dust1, star2 + dust2
 
     def agn_lnu(self, log10_l6, tp: TorusParams = None):
         r"""``(L_nu(W1), L_nu(W2))`` [erg/s/Hz] of an AGN of
-        :math:`\log\nu L_\nu(6\,\mu{\rm m})` = ``log10_l6``."""
+        :math:`\log\nu L_\nu(6\,\mu{\rm m})` = ``log10_l6``, formed in
+        logarithms for single precision (:meth:`host_lnu`)."""
         tp = TorusParams() if tp is None else tp
         nu6 = self._nu(6.0)
-        lnu6 = jnp.power(10.0, jnp.asarray(log10_l6)) / nu6
+        lnu6 = jnp.power(10.0, jnp.asarray(log10_l6) - jnp.log10(nu6))
         a1 = lnu6 * jnp.power(self._nu(WISE_W1_UM) / nu6, -tp.alpha_mir)
         a2 = lnu6 * jnp.power(self._nu(WISE_W2_UM) / nu6, -tp.alpha_mir)
         return a1, a2
