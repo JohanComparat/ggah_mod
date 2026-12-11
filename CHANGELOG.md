@@ -20,6 +20,15 @@ It provides `TorusSector.luminosity_function_6um` (every obscuration class, with
 `ObscurationParams.f_thick` (default 0.3, `F_THICK`) frees the Compton-thick fraction of Comparat et al. (2019), and `compton_thick_fraction` takes it as an argument; at the default every output is unchanged.
 `TorusSector.wise_selected_fraction` and `wise_occupation` model the WISE $W1 - W2 \ge 0.8$ selection (Stern et al. 2012) against the host's starlight and star-formation dust: the number weight of a volume-limited mid-IR AGN sample.
 
+**An optical AGN sector.**
+`sectors/agn_optical.py` gives the rest-frame 1450 Å and B-band $\nu L_\nu$ of the AGN of the X-ray chain from the sector's own $L_{\rm bol}(L_X)$ and the bolometric corrections of Shen et al. (2020, Table 1); the r, K, 3.4 and 4.6 µm bands scale from B with the mean quasar SED of Richards et al. (2006, Table 3, "All").
+Type 1 is the unobscured class of `obscured_fraction`; type 2 ($N_{\rm H} \ge 10^{22}$ cm$^{-2}$, $A_V \ge 4.5$ mag by Güver & Özel 2009) is removed from the ultraviolet and optical.
+Every AGN carries [O III] 5007 Å with $L_{\rm bol} = 3500\,L_{\rm [O\,III]}$ (Heckman et al. 2004), its normalisation and log-normal scatter free.
+The host's r-band light, from the stellar mass and the $M/L_r$ of Bell et al. (2003, Table 7), decides which AGN outshine their host.
+`OpticalAgnSector` provides `luminosity_function_1450`, `luminosity_function_oiii` and `occupation` (central and satellite numbers above an $M_{1450}$ or [O III] cut), with `OpticalAgnParams`.
+Nothing else in the package reads it, so every other number is unchanged.
+At the defaults the type-1 function is 0.90 dex above Kulkarni et al. (2019) Model 3 at $M_{1450} = -26$ and $z = 0.5$, and 0.87 and 0.33 dex below it at $-24$ and $-26$ at $z = 1$.
+
 **The heat of the budget reaches the gas profiles.**
 `sectors/hse.py` solves the hot gas of each halo in hydrostatic equilibrium within $R_\Delta$, on the gravitational entropy baseline of Voit et al. (2005) plus an excess $\Delta K$ that holds $E_{\rm th}$, at the gas mass the closure leaves.
 `HotGasDPM(feedback="closure", budget=ChannelBudget(...), hse=HydrostaticGas())` multiplies the fitted density and pressure by the heated solution over the unheated one, at fixed gas mass; without `hse=`, or at `f_th = 0`, every number is unchanged bit for bit.
