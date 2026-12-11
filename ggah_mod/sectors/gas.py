@@ -633,7 +633,8 @@ class HotGasDPM:
     def __init__(self, cooling=None, n_gl: int | None = None, backend=None,
                  *, feedback: str = "none", feedback_pivot: float = 1e14,
                  agn=None, galaxies=None, energetics=None, coldgas=None,
-                 scatter: str = "constant", n_scatter: int = 12):
+                 scatter: str = "constant", n_scatter: int = 12,
+                 budget=None):
         """``n_gl`` comes from the backend unless it is given explicitly.
 
         :attr:`~ggah_mod.backend.Backend.n_gl` is 200 under ``ACCURATE`` and 64
@@ -666,6 +667,12 @@ class HotGasDPM:
         self.coldgas = coldgas
         from .energetics import EnergeticsParams
         self.energetics = EnergeticsParams() if energetics is None else energetics
+        #: Optional :class:`~ggah_mod.sectors.budget.ChannelBudget`: the closure
+        #: with the AGN energy split by channel and a thermal share split off
+        #: before ejection.  ``None`` is the closure of
+        #: :func:`~ggah_mod.sectors.energetics.f_retained_energy`; so is a
+        #: budget at its default parameters, bit for bit.
+        self.budget = budget
         if str(scatter) not in SCATTER_MODES:
             raise ValueError(f"unknown scatter mode {scatter!r}; expected "
                              f"one of {sorted(SCATTER_MODES)}")
@@ -1270,6 +1277,12 @@ class HotGasDPM:
                              h=field.cosmo.h, z=field.z)
                 + agn.mean_mbh_satellites(field, agn_params, everyone))
         m_cold = self._neutral_gas(field, coldgas_params, everyone)
+        if self.budget is not None:
+            t = self.budget.terms(field, m_star=m_star, m_bh=m_bh,
+                                  energetics=self.energetics,
+                                  agn_params=agn_params,
+                                  galaxies_params=everyone, m_cold=m_cold)
+            return t.f_retained, m_star, m_cold, t.q
         f_ret, q = E.f_retained_energy(field.m, field.z, field.cosmo, m_star, f_b,
                                        m_bh=m_bh, params=self.energetics,
                                        mdef=field.mdef, m_cold=m_cold,
@@ -1277,6 +1290,30 @@ class HotGasDPM:
                                        conc=(None if self.energetics.binding == "point"
                                              else field.conc))
         return f_ret, m_star, m_cold, q
+
+    def feedback_terms(self, field, agn_params, galaxies_params,
+                       coldgas_params=None):
+        r"""The channel energies of the closure on the mass grid,
+        :class:`~ggah_mod.sectors.budget.BudgetTerms`: injected, spent on
+        ejection and kept as heat, radiative and kinetic.
+
+        Needs a :class:`~ggah_mod.sectors.budget.ChannelBudget` peer
+        (``budget=``); a closure without one has no channel split to report.
+        """
+        if self.budget is None:
+            raise ValueError("feedback_terms needs the sector built with "
+                             "budget=ChannelBudget(...)")
+        agn, _ = self._peer_sectors()
+        everyone = _every_star(galaxies_params)
+        m_star = sum(budget_stellar_mass(agn, field, agn_params, everyone))
+        m_bh = (agn.mean_mbh(jnp.log10(field.m), agn_params, everyone,
+                             h=field.cosmo.h, z=field.z)
+                + agn.mean_mbh_satellites(field, agn_params, everyone))
+        m_cold = self._neutral_gas(field, coldgas_params, everyone)
+        return self.budget.terms(field, m_star=m_star, m_bh=m_bh,
+                                 energetics=self.energetics,
+                                 agn_params=agn_params,
+                                 galaxies_params=everyone, m_cold=m_cold)
 
     #: The density shape the hot gas takes where no energy displaced it in
     #: :meth:`closure_shape`: the dark matter's NFW, on its scale radius (cut at

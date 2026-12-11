@@ -93,6 +93,9 @@ SECTORS_NUMPY_ALLOWED: dict[str, str] = {
         "construction: the Gauss-Hermite nodes of the isobaric phase sum, "
         "computed once per instance and kept numpy so nothing traced is "
         "cached on it",
+    "radio.RadioSector.__init__":
+        "construction: the Gauss-Hermite nodes of the radio components' "
+        "scatter, computed once per instance and before anything is traced",
     "kinematics._m":
         "construction: the NFW mass profile the Jeans table integrates, called "
         "only by `kinematics._tables` at import",

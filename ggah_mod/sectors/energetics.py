@@ -582,6 +582,82 @@ def binding_bracket(conc, eta_ej=None, profile="nfw"):
     return inner - jnp.log1p(eta * c) / (eta * mu)
 
 
+def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
+                   params: "EnergeticsParams" = None,
+                   log10_eps_agn=_UNSET, eps_radiative=_UNSET, eps_sn=_UNSET,
+                   return_fraction=_UNSET, eta_ej=_UNSET,
+                   f_retained_min=_UNSET, mdef=None, m_cold=None, conc=None):
+    r"""``(e_agn, e_sn, e_per_fraction, cap)``: the four inputs of the closure's
+    soft saturation, :func:`f_retained_energy` up to the saturation itself.
+
+    Shared with :mod:`~ggah_mod.sectors.budget`, which splits the same energy
+    by channel, so that at its null setting the two closures are one
+    arithmetic and agree bit for bit.  Keywords as :func:`f_retained_energy`.
+    """
+    p = EnergeticsParams() if params is None else params
+    log10_eps_agn = p.log10_eps_agn if log10_eps_agn is _UNSET else log10_eps_agn
+    eps_radiative = p.eps_radiative if eps_radiative is _UNSET else eps_radiative
+    eps_sn = p.eps_sn if eps_sn is _UNSET else eps_sn
+    return_fraction = (p.return_fraction if return_fraction is _UNSET
+                       else return_fraction)
+    eta_ej = p.eta_ej if eta_ej is _UNSET else eta_ej
+    f_retained_min = (p.f_retained_min if f_retained_min is _UNSET
+                      else f_retained_min)
+    m = jnp.asarray(m)
+
+    if p.agn_energy not in AGN_ENERGY_MODES:
+        raise ValueError(f"agn_energy {p.agn_energy!r} is not one of "
+                         f"{AGN_ENERGY_MODES}")
+    if p.agn_energy == "eps_dpl" and (
+            log10_eps_agn is not p.log10_eps_agn
+            or isinstance(log10_eps_agn, jax.core.Tracer)
+            or float(log10_eps_agn) != EnergeticsParams._PARAMS["log10_eps_agn"].default):
+        raise ValueError(
+            "log10_eps_agn is the coupling of the 'soltan' mode; the 'eps_dpl' "
+            "mode (the default since 1.7.0) reads the coupling eps_agn_dpl of the "
+            "halo mass.  Pass params=EnergeticsParams(agn_energy='soltan') to "
+            "fit a single coupling.")
+    if p.agn_energy == "dpl":
+        e_agn = e_agn_dpl(m, p.log10_e_agn_p, p.log10_m_agn_p, p.a_agn_lo,
+                          p.a_agn_hi, cosmo.h)
+    else:
+        if m_bh is None:
+            raise ValueError(
+                "f_retained_energy needs `m_bh`, the mean black-hole mass per "
+                "halo -- `AgnSector.mean_mbh`.  The AGN term is the energy the "
+                "black hole released while it grew; it is not derived from an "
+                "X-ray luminosity, because a luminosity is a rate and this is "
+                "an integrated history.")
+        # m_bh is physical Msun; m, m_star and so E_bind and E_SN are Msun/h.
+        if p.agn_energy == "eps_dpl":
+            e_agn = (eps_agn_dpl(m, p.log10_eps_agn_p, p.log10_m_eps_p,
+                                 p.a_eps_lo, p.a_eps_hi)
+                     * e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, 0.0,
+                                    eps_radiative))
+        else:
+            e_agn = e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, log10_eps_agn,
+                                 eps_radiative)
+
+    e_sn = e_supernova(m_star, eps_sn, return_fraction)
+
+    # `binding_energy` at unit `delta_f_b`: the ratio below is the fraction it
+    # can displace, so the quantity wanted is the energy *per unit* expelled
+    # fraction rather than the energy for a given one.
+    e_per_fraction = binding_energy(m, z, cosmo, 1.0, eta_ej, mdef,
+                                    profile=p.binding, conc=conc)
+    # Stars cannot be expelled: the budget displaces gas, so what it can remove
+    # is capped by the baryons that are not already stars.  With the cap at
+    # f_b - f_min alone, a small halo's retained fraction fell to the floor,
+    # below its own stellar fraction, and the gas it implied was negative on 14
+    # of 256 nodes.  The guard keeps the cap positive for a stellar fraction
+    # that is itself unphysical (above f_b - f_min); it binds nowhere else.
+    f_star = jnp.asarray(m_star) / m
+    # Nor can the neutral gas (0.9.5): it is in the discs, not the atmosphere.
+    f_cold = 0.0 if m_cold is None else jnp.asarray(m_cold) / m
+    cap = jnp.maximum(f_b_cosmic - f_star - f_cold - f_retained_min, 1e-12)
+    return e_agn, e_sn, e_per_fraction, cap
+
+
 def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
                       m_bh=None,
                       params: "EnergeticsParams" = None,
@@ -702,67 +778,11 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
     Stars cannot be expelled, so the floor sits above the stellar fraction: the
     retained gas is at least :math:`f_{\rm retained,min}`.
     """
-    p = EnergeticsParams() if params is None else params
-    log10_eps_agn = p.log10_eps_agn if log10_eps_agn is _UNSET else log10_eps_agn
-    eps_radiative = p.eps_radiative if eps_radiative is _UNSET else eps_radiative
-    eps_sn = p.eps_sn if eps_sn is _UNSET else eps_sn
-    return_fraction = (p.return_fraction if return_fraction is _UNSET
-                       else return_fraction)
-    eta_ej = p.eta_ej if eta_ej is _UNSET else eta_ej
-    f_retained_min = (p.f_retained_min if f_retained_min is _UNSET
-                      else f_retained_min)
-    m = jnp.asarray(m)
-
-    if p.agn_energy not in AGN_ENERGY_MODES:
-        raise ValueError(f"agn_energy {p.agn_energy!r} is not one of "
-                         f"{AGN_ENERGY_MODES}")
-    if p.agn_energy == "eps_dpl" and (
-            log10_eps_agn is not p.log10_eps_agn
-            or isinstance(log10_eps_agn, jax.core.Tracer)
-            or float(log10_eps_agn) != EnergeticsParams._PARAMS["log10_eps_agn"].default):
-        raise ValueError(
-            "log10_eps_agn is the coupling of the 'soltan' mode; the 'eps_dpl' "
-            "mode (the default since 1.7.0) reads the coupling eps_agn_dpl of the "
-            "halo mass.  Pass params=EnergeticsParams(agn_energy='soltan') to "
-            "fit a single coupling.")
-    if p.agn_energy == "dpl":
-        e_agn = e_agn_dpl(m, p.log10_e_agn_p, p.log10_m_agn_p, p.a_agn_lo,
-                          p.a_agn_hi, cosmo.h)
-    else:
-        if m_bh is None:
-            raise ValueError(
-                "f_retained_energy needs `m_bh`, the mean black-hole mass per "
-                "halo -- `AgnSector.mean_mbh`.  The AGN term is the energy the "
-                "black hole released while it grew; it is not derived from an "
-                "X-ray luminosity, because a luminosity is a rate and this is "
-                "an integrated history.")
-        # m_bh is physical Msun; m, m_star and so E_bind and E_SN are Msun/h.
-        if p.agn_energy == "eps_dpl":
-            e_agn = (eps_agn_dpl(m, p.log10_eps_agn_p, p.log10_m_eps_p,
-                                 p.a_eps_lo, p.a_eps_hi)
-                     * e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, 0.0,
-                                    eps_radiative))
-        else:
-            e_agn = e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, log10_eps_agn,
-                                 eps_radiative)
-
-    e_sn = e_supernova(m_star, eps_sn, return_fraction)
-
-    # `binding_energy` at unit `delta_f_b`: the ratio below is the fraction it
-    # can displace, so the quantity wanted is the energy *per unit* expelled
-    # fraction rather than the energy for a given one.
-    e_per_fraction = binding_energy(m, z, cosmo, 1.0, eta_ej, mdef,
-                                    profile=p.binding, conc=conc)
-    # Stars cannot be expelled: the budget displaces gas, so what it can remove
-    # is capped by the baryons that are not already stars.  With the cap at
-    # f_b - f_min alone, a small halo's retained fraction fell to the floor,
-    # below its own stellar fraction, and the gas it implied was negative on 14
-    # of 256 nodes.  The guard keeps the cap positive for a stellar fraction
-    # that is itself unphysical (above f_b - f_min); it binds nowhere else.
-    f_star = jnp.asarray(m_star) / m
-    # Nor can the neutral gas (0.9.5): it is in the discs, not the atmosphere.
-    f_cold = 0.0 if m_cold is None else jnp.asarray(m_cold) / m
-    cap = jnp.maximum(f_b_cosmic - f_star - f_cold - f_retained_min, 1e-12)
+    e_agn, e_sn, e_per_fraction, cap = _closure_terms(
+        m, z, cosmo, m_star, f_b_cosmic, m_bh=m_bh, params=params,
+        log10_eps_agn=log10_eps_agn, eps_radiative=eps_radiative,
+        eps_sn=eps_sn, return_fraction=return_fraction, eta_ej=eta_ej,
+        f_retained_min=f_retained_min, mdef=mdef, m_cold=m_cold, conc=conc)
     expelled = soft_saturate((e_agn + e_sn) / e_per_fraction, cap)
     retained = f_b_cosmic - expelled
     out = (retained, expelled) if return_expelled else (retained,)

@@ -1,0 +1,534 @@
+r"""Radio emission of galaxies and their black holes: jets, cores and star formation.
+
+A radio sector built on the black-hole chain of :class:`~ggah_mod.sectors.agn.AgnSector`,
+so that the X-ray, radio and (later) mid-IR data constrain one population of
+black holes.
+Its main product is the time-averaged jet power per halo,
+:math:`\langle P_{\rm kin}\rangle(M_h, z)`, which
+:mod:`~ggah_mod.sectors.budget` turns into the kinetic share of the AGN energy.
+
+The 150 MHz luminosity density of a galaxy has three parts,
+
+.. math::
+
+    L_\nu^{\rm R} = L_\nu^{\rm jet} + L_\nu^{\rm core} + L_\nu^{\rm SF},
+    \qquad L_\nu \propto \nu^{\alpha},
+
+each written at fixed stellar mass :math:`M_*` (physical
+:math:`M_\odot`) and averaged over the stellar-mass distribution of a halo
+(the central's lognormal plus the satellites' conditional stellar-mass function
+of the galaxy sector).
+
+**(R1) Radio-loud duty cycle.** The fraction of black holes with an active jet
+rises steeply with stellar mass and saturates (Best et al. 2005; Sabater et al.
+2019).  The same smooth cap as the X-ray duty cycle
+(:func:`~ggah_mod.sectors.agn.duty`):
+
+.. math::
+
+    f_{\rm RL}(M_*, z) = {\rm smin}_{64}\!\left(10^{\log f_{\rm RL,0}
+        + \beta_{\rm RL}(\lg M_* - 11) + \gamma_{\rm RL}\log(1+z)},\ 1\right).
+
+**(R2) Jet power.** The jet power is a jet Eddington ratio,
+:math:`\lambda_j = P_{\rm jet}/L_{\rm Edd}`, drawn from a broken power law
+:math:`\xi_j \propto 1/[(\lambda_j/\lambda_j^*)^{\delta_1} +
+(\lambda_j/\lambda_j^*)^{\delta_2}]` on
+:math:`10^{-8} \le \lambda_j \le 1`, the shape of the X-ray ERDF
+(:func:`~ggah_mod.sectors.agn.erdf`), with the black-hole mass lognormal about
+the AGN sector's :math:`\langle\log M_{\rm BH}\rangle(M_*)` with ``sig_bh``.
+
+**(R3) Jet power to radio luminosity.** The cavity calibration of Cavagnolo et
+al. (2010), :math:`\log(P_{\rm jet}/10^{42}) = 0.75\log(P_{1.4}/10^{40}) +
+1.91`, inverted, with its scatter as a Gaussian in :math:`\log L` and the
+normalisation and slope free with the paper's errors as priors; 1.4 GHz is
+moved to 150 MHz with :math:`\alpha`.
+
+**(R4) Cores of radiative-mode AGN.** The fundamental plane of Merloni, Heinz &
+Di Matteo (2003), :math:`\log L_{5\,\rm GHz} = 0.60\log L_X + 0.78\log
+M_{\rm BH} + 7.33`, on the AGN sector's ERDF and duty cycle, with a constant
+hard-band bolometric correction ``AgnParams.k_bol`` (the ``duras20``
+correction of the X-ray chain is not carried here).
+
+**(R5) Star formation.** The LoTSS relation of Smith et al. (2021),
+:math:`\log L_{150} = 0.90\log\psi + 0.33\log(M_*/10^{10}) + 22.22`, on the
+main sequence of :mod:`~ggah_mod.sectors.xrb` with its scatter and quenched
+offset.
+
+The three components are returned separately.  A luminosity function of the
+total is formed as the sum of the components' functions, which counts a galaxy
+once per component: exact where one component dominates a galaxy's luminosity,
+which is the regime radio-AGN samples are selected in (a radio excess over the
+star-formation relation, Part 6 of the plan).
+
+Every function is differentiable in :class:`RadioParams`, in
+:class:`~ggah_mod.sectors.agn.AgnParams` and in the galaxy parameters.
+The defaults of the jet mode (R1, R2) are provisional placeholders, chosen to
+give a mean jet power of :math:`\sim10^{43\text{--}44}` erg/s in
+:math:`10^{11.5}\,M_\odot` galaxies; they are to be fitted to the LoTSS
+radio-loud fraction and radio luminosity function.
+"""
+
+from __future__ import annotations
+
+import math
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, LBOL_COEF, _smooth_min,
+                  duty, erdf, lstar_of_mstar)
+from .params import Flat, Gaussian, Param, SectorParams, sector_params
+
+__all__ = ["RadioParams", "RadioSector", "RADIO_COMPONENTS", "LOG10_LEDD_COEF",
+           "radio_loud_duty", "log10_l14_of_l150"]
+
+#: :math:`\log_{10}` of the Eddington luminosity per solar mass [erg/s].
+LOG10_LEDD_COEF = math.log10(LBOL_COEF)
+
+#: The radio components this sector predicts.
+RADIO_COMPONENTS = ("jet", "core", "sf")
+
+#: Jet Eddington-ratio range, definitional: from a jet too faint for any radio
+#: survey to the Eddington limit.
+LOGLAMJ_MIN, LOGLAMJ_MAX = -8.0, 0.0
+
+_LN10 = math.log(10.0)
+_SEC_PER_GYR = 3.15576e16
+
+
+@sector_params
+class RadioParams(SectorParams):
+    r"""The radio sector's freedoms (R1--R5 of the module docstring)."""
+
+    # -- R1: radio-loud duty cycle -------------------------------------------
+    log10_f_rl0: float = -0.5
+    beta_rl: float = 2.5
+    gamma_rl: float = 0.0
+    # -- R2: jet Eddington-ratio distribution ---------------------------------
+    log10_lamj_star: float = -3.0
+    delta1_j: float = 0.2
+    delta2_j: float = 1.5
+    # -- R3: cavity power to radio luminosity --------------------------------
+    cav_norm: float = 1.91
+    cav_slope: float = 0.75
+    sig_cav: float = 0.78
+    alpha_radio: float = -0.7
+    # -- R4: fundamental plane ----------------------------------------------
+    fp_lx: float = 0.60
+    fp_mbh: float = 0.78
+    fp_norm: float = 7.33
+    sig_fp: float = 0.88
+    alpha_core: float = 0.0
+    # -- R5: star formation ---------------------------------------------------
+    sf_sfr: float = 0.90
+    sf_mstar: float = 0.33
+    sf_norm: float = 22.22
+    sig_sf: float = 0.3
+
+    _STATIC = ()
+
+    _PARAMS = {
+        "log10_f_rl0": Param(
+            -0.5, (-4.0, 0.5), Flat(), "",
+            "log10 of the fraction of black holes with an active jet at "
+            "M* = 1e11 Msun, z = 0, before the cap at one. Provisional: the "
+            "fraction depends on the jet-power distribution's lower end, and "
+            "is to be fitted with it to the LoTSS radio-loud fraction "
+            "(Sabater et al. 2019); the box runs from almost no jets to the "
+            "cap binding at 1e11", "physical"),
+        "beta_rl": Param(
+            2.5, (0.0, 5.0), Flat(), "",
+            "the stellar-mass slope of the radio-loud fraction, "
+            "f_RL ~ M*^beta; Best et al. (2005) find 2.5 for L_1.4 > 1e23 W/Hz. "
+            "Zero is no mass dependence; above 5 the fraction is a step",
+            "physical"),
+        "gamma_rl": Param(
+            0.0, (-3.0, 5.0), Flat(), "",
+            "the redshift evolution of the radio-loud fraction, (1+z)^gamma. "
+            "Zero is no evolution; to be fitted to the LoTSS Deep Fields LERG "
+            "luminosity functions (Kondapally et al. 2022)", "physical"),
+        "log10_lamj_star": Param(
+            -3.0, (-6.0, -0.5), Flat(), "",
+            "log10 of the break of the jet Eddington-ratio distribution, "
+            "P_jet/L_Edd. Low-excitation radio galaxies accrete at "
+            "lambda < 0.01 (Heckman & Best 2014); provisional, to be fitted "
+            "to the local radio luminosity function", "physical"),
+        "delta1_j": Param(
+            0.2, (-1.0, 2.0), Flat(), "",
+            "the slope of the jet Eddington-ratio distribution below its "
+            "break, as delta1 of the X-ray ERDF. Must stay below delta2_j",
+            "physical"),
+        "delta2_j": Param(
+            1.5, (0.5, 4.0), Flat(), "",
+            "the slope above the break. Above one the mean jet power "
+            "converges at the break rather than at the Eddington limit",
+            "physical"),
+        "cav_norm": Param(
+            1.91, (0.5, 3.5), Gaussian(1.91, 0.18), "",
+            "the normalisation of the cavity calibration, "
+            "log(P_jet/1e42 erg/s) = slope log(P_1.4/1e40 erg/s) + norm, "
+            "Cavagnolo et al. (2010) Eq. 1, whose error is the prior. It sets "
+            "the absolute kinetic budget for a given radio luminosity "
+            "function, the calibration Part 7 of the plan names as limiting",
+            "prior"),
+        "cav_slope": Param(
+            0.75, (0.3, 1.5), Gaussian(0.75, 0.14), "",
+            "the slope of the cavity calibration, Cavagnolo et al. (2010), "
+            "whose error is the prior", "prior"),
+        "sig_cav": Param(
+            0.78, (0.1, 1.5), Gaussian(0.78, 0.15), "dex",
+            "the scatter of the radio luminosity at fixed jet power, carried "
+            "as a Gaussian in log L: Cavagnolo et al. (2010) quote 0.78 dex "
+            "about their relation", "prior"),
+        "alpha_radio": Param(
+            -0.7, (-1.5, 0.0), Gaussian(-0.7, 0.1), "",
+            "the spectral index of extended jet emission, L_nu ~ nu^alpha, to "
+            "move 1.4 GHz to 150 MHz; -0.7 is the usual optically thin "
+            "synchrotron value", "physical"),
+        "fp_lx": Param(
+            0.60, (0.3, 1.0), Gaussian(0.60, 0.11), "",
+            "the X-ray coefficient of the radio fundamental plane, Merloni, "
+            "Heinz & Di Matteo (2003) Eq. 5, whose error is the prior",
+            "prior"),
+        "fp_mbh": Param(
+            0.78, (0.3, 1.3), Gaussian(0.78, 0.11), "",
+            "the black-hole mass coefficient of the fundamental plane, "
+            "Merloni et al. (2003), whose error is the prior", "prior"),
+        "fp_norm": Param(
+            7.33, (0.0, 15.0), Gaussian(7.33, 4.07), "",
+            "the normalisation of the fundamental plane, Merloni et al. "
+            "(2003), whose error is the prior", "prior"),
+        "sig_fp": Param(
+            0.88, (0.2, 1.5), Flat(), "dex",
+            "the scatter of the fundamental plane, 0.88 dex in Merloni et al. "
+            "(2003)", "physical"),
+        "alpha_core": Param(
+            0.0, (-1.0, 0.5), Flat(), "",
+            "the spectral index of a core, to move 5 GHz to 150 MHz; zero is "
+            "a flat, self-absorbed core", "physical"),
+        "sf_sfr": Param(
+            0.90, (0.5, 1.5), Gaussian(0.90, 0.01), "",
+            "the SFR slope of the 150 MHz star-formation relation, Smith et "
+            "al. (2021), whose error is the prior", "prior"),
+        "sf_mstar": Param(
+            0.33, (-0.5, 1.0), Gaussian(0.33, 0.04), "",
+            "the stellar-mass term of that relation, Smith et al. (2021)",
+            "prior"),
+        "sf_norm": Param(
+            22.22, (21.0, 23.5), Gaussian(22.22, 0.02), "log10(W/Hz)",
+            "the normalisation of that relation at SFR = 1 Msun/yr and "
+            "M* = 1e10 Msun, Smith et al. (2021)", "prior"),
+        "sig_sf": Param(
+            0.3, (0.0, 0.8), Flat(), "dex",
+            "the scatter of L_150 at fixed SFR and M*; Smith et al. (2021) "
+            "find SFRs good to < 0.5 dex once the mass term is included",
+            "physical"),
+    }
+
+
+def radio_loud_duty(log10_mstar, p: RadioParams, z=0.0):
+    r""":math:`f_{\rm RL}(M_*, z)` (R1), capped smoothly at one as
+    :func:`~ggah_mod.sectors.agn.duty` is."""
+    lg = (p.log10_f_rl0 + p.beta_rl * (jnp.asarray(log10_mstar) - 11.0)
+          + p.gamma_rl * jnp.log10(1.0 + jnp.asarray(z)))
+    return _smooth_min(jnp.power(10.0, lg), 1.0, DUTY_CEILING_SHARPNESS)
+
+
+def log10_l14_of_l150(log10_l150, alpha):
+    r""":math:`\log_{10}\nu L_\nu` at 1.4 GHz [erg/s] from
+    :math:`\log_{10}L_\nu` at 150 MHz [W/Hz], for :math:`L_\nu\propto\nu^\alpha`."""
+    return (jnp.asarray(log10_l150) + 7.0 + math.log10(1.4e9)
+            + alpha * math.log10(1400.0 / 150.0))
+
+
+class RadioSector:
+    r"""Radio emission at fixed stellar mass and per halo.
+
+    Parameters
+    ----------
+    agn : AgnSector
+        The black-hole chain read for :math:`\langle\log M_{\rm BH}\rangle(M_*)`,
+        ``sig_bh``, the ERDF and the duty cycle, and through it the galaxy
+        sector (the stellar-mass distribution of a halo).
+    lg_ms : array, optional
+        Physical :math:`\log_{10}M_*` grid on which a halo's stellar mass is
+        distributed; 8 to 12.5 by 0.025 dex by default.
+    log10_l150 : array, optional
+        :math:`\log_{10}(L_{150}/{\rm W\,Hz^{-1}})` grid of the distributions;
+        19 to 29 by 0.05 dex by default.
+    n_gh : int
+        Gauss--Hermite nodes for the Gaussian scatter of every component.
+    """
+
+    name = "radio"
+    differentiable = True
+
+    def __init__(self, agn, *, lg_ms=None, log10_l150=None, n_lamj: int = 801,
+                 n_gh: int = 32):
+        self.agn = agn
+        self.lg_ms = (jnp.linspace(8.0, 12.5, 181) if lg_ms is None
+                      else jnp.asarray(lg_ms, dtype=float))
+        self.log10_l150 = (jnp.linspace(19.0, 29.0, 201) if log10_l150 is None
+                           else jnp.asarray(log10_l150, dtype=float))
+        self.loglamj = jnp.linspace(LOGLAMJ_MIN, LOGLAMJ_MAX, int(n_lamj))
+        x, w = np.polynomial.hermite_e.hermegauss(int(n_gh))
+        self._gh_x = jnp.asarray(x)
+        self._gh_w = jnp.asarray(w / w.sum())
+
+    # -- R2: the jet Eddington-ratio distribution ------------------------------
+    def _xi_j(self, p):
+        """Unnormalised jet ERDF on :attr:`loglamj`, and its integral per dex."""
+        xi = erdf(self.loglamj, p.log10_lamj_star, p.delta1_j, p.delta2_j)
+        return xi, jnp.trapezoid(xi, self.loglamj)
+
+    def p_log10_lamj(self, loglam, p: RadioParams):
+        r""":math:`\xi_j(\log\lambda_j)` per dex, normalised on
+        :math:`[10^{-8}, 1]`, zero outside it."""
+        _, norm = self._xi_j(p)
+        loglam = jnp.asarray(loglam)
+        inside = (loglam >= LOGLAMJ_MIN) & (loglam <= LOGLAMJ_MAX)
+        val = erdf(jnp.clip(loglam, LOGLAMJ_MIN, LOGLAMJ_MAX),
+                   p.log10_lamj_star, p.delta1_j, p.delta2_j) / norm
+        return jnp.where(inside, val, 0.0)
+
+    def _sf_lamj(self, loglam, p):
+        r""":math:`P(\log\lambda_j > {\rm loglam})`, the complementary CDF."""
+        xi, norm = self._xi_j(p)
+        dx = self.loglamj[1] - self.loglamj[0]
+        cdf = jnp.concatenate([jnp.zeros(1),
+                               jnp.cumsum(0.5 * (xi[1:] + xi[:-1]) * dx)]) / norm
+        return 1.0 - jnp.interp(loglam, self.loglamj, cdf, left=0.0, right=1.0)
+
+    def mean_lamj(self, p: RadioParams):
+        r""":math:`\langle\lambda_j\rangle` over the jet ERDF."""
+        xi, norm = self._xi_j(p)
+        return jnp.trapezoid(xi * jnp.power(10.0, self.loglamj),
+                             self.loglamj) / norm
+
+    # -- per stellar mass ---------------------------------------------------
+    def _mu_bh(self, log10_mstar, ap, z):
+        return self.agn._mbh(jnp.asarray(log10_mstar), ap, z)
+
+    def _sig_bh(self, ap):
+        return self.agn._sigma_bh_at_fixed_mstar(ap)
+
+    def f_rl(self, log10_mstar, p: RadioParams, z=0.0):
+        """:func:`radio_loud_duty`."""
+        return radio_loud_duty(log10_mstar, p, z)
+
+    def mean_jet_power_given_mstar(self, log10_mstar, p: RadioParams,
+                                   ap: AgnParams, *, z=0.0):
+        r""":math:`f_{\rm RL}\langle P_{\rm jet}\rangle(M_*)` [erg/s], the
+        time-averaged jet power of a galaxy of stellar mass ``log10_mstar``:
+
+        .. math::
+
+            f_{\rm RL}(M_*)\,\langle\lambda_j\rangle\,1.26\times10^{38}\,
+            10^{\langle\log M_{\rm BH}\rangle}e^{(\ln10\,\sigma_{\rm BH})^2/2}.
+
+        It does not depend on the radio calibration (R3): the jet power is the
+        primary quantity, the radio luminosity is derived from it.
+        """
+        ms = jnp.asarray(log10_mstar)
+        mbh = (jnp.power(10.0, self._mu_bh(ms, ap, z) + LOG10_LEDD_COEF)
+               * jnp.exp(0.5 * (_LN10 * self._sig_bh(ap)) ** 2))
+        return self.f_rl(ms, p, z) * self.mean_lamj(p) * mbh
+
+    def _jet_lamj(self, log10_l150, log10_mstar, p, ap, z):
+        r"""``(loglam, jac, w)``: the jet Eddington ratio that gives
+        ``log10_l150`` at each Gauss--Hermite node of the combined scatter,
+        shape ``(N*, NL, n_gh)``, the Jacobian :math:`d\log\lambda/d\log L`,
+        and the node weights."""
+        s = p.cav_slope
+        sig = jnp.sqrt(p.sig_cav ** 2 + (self._sig_bh(ap) / s) ** 2)
+        l14 = log10_l14_of_l150(jnp.asarray(log10_l150), p.alpha_radio)
+        mu = self._mu_bh(jnp.atleast_1d(jnp.asarray(log10_mstar)), ap, z)
+        g = sig * self._gh_x
+        logp = (42.0 + p.cav_norm
+                + s * (l14[None, :, None] - 40.0 - g[None, None, :]))
+        loglam = logp - LOG10_LEDD_COEF - mu[:, None, None]
+        return loglam, s, self._gh_w
+
+    def p_log10_l150_jet(self, log10_mstar, p: RadioParams, ap: AgnParams, *,
+                         z=0.0, log10_l150=None):
+        r""":math:`dP(\log L_{150}^{\rm jet}|M_*)/d\log L`, shape ``(N*, NL)``,
+        per dex, integrating to :math:`f_{\rm RL}(M_*)` (R1--R3)."""
+        ll = self.log10_l150 if log10_l150 is None else jnp.asarray(log10_l150)
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        loglam, jac, w = self._jet_lamj(ll, ms, p, ap, z)
+        dens = jnp.sum(self.p_log10_lamj(loglam, p) * w, axis=-1) * jac
+        return dens * self.f_rl(ms, p, z)[:, None]
+
+    def jet_fraction_above(self, log10_mstar, log10_l150_min, p: RadioParams,
+                           ap: AgnParams, *, z=0.0):
+        r"""The fraction of galaxies of stellar mass ``log10_mstar`` whose jet
+        is brighter than ``log10_l150_min`` [W/Hz]: the radio-loud fraction a
+        survey measures above that luminosity (Best et al. 2005; Sabater et
+        al. 2019), shape ``(N*,)``."""
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        loglam, _, w = self._jet_lamj(jnp.atleast_1d(log10_l150_min), ms, p,
+                                      ap, z)
+        frac = jnp.sum(self._sf_lamj(loglam, p) * w, axis=-1)[:, 0]
+        return frac * self.f_rl(ms, p, z)
+
+    def p_log10_l150_core(self, log10_mstar, p: RadioParams, ap: AgnParams, *,
+                          z=0.0, log10_l150=None):
+        r""":math:`dP(\log L_{150}^{\rm core}|M_*)/d\log L` (R4), shape
+        ``(N*, NL)``, integrating to the X-ray duty cycle.
+
+        With a constant bolometric correction,
+        :math:`\log L_X = \log\lambda + \log M_{\rm BH} + \log(1.26\times10^{38})
+        - \log k_{\rm bol}`, so the fundamental plane is
+        :math:`\log L_5 = a\log\lambda + (a+b)\log M_{\rm BH} + {\rm const}`,
+        and the black-hole scatter at fixed :math:`M_*` adds
+        :math:`(a+b)\sigma_{\rm BH}` in quadrature to the plane's own.
+        The ERDF is the AGN sector's, with its break at
+        :func:`~ggah_mod.sectors.agn.lstar_of_mstar`, normalised on the
+        sector's :math:`\log\lambda` grid.
+        """
+        ll = self.log10_l150 if log10_l150 is None else jnp.asarray(log10_l150)
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        a, b = p.fp_lx, p.fp_mbh
+        sig = jnp.sqrt(p.sig_fp ** 2 + ((a + b) * self._sig_bh(ap)) ** 2)
+        mu = self._mu_bh(ms, ap, z)
+        # log nu L_nu(5 GHz) [erg/s] from L_nu(150 MHz) [W/Hz]
+        l5 = (ll + 7.0 + math.log10(5e9)
+              - p.alpha_core * math.log10(150.0 / 5000.0))
+        const = (a * (LOG10_LEDD_COEF - jnp.log10(ap.k_bol)) + p.fp_norm)
+        g = sig * self._gh_x
+        loglam = ((l5[None, :, None] - g[None, None, :] - (a + b)
+                   * mu[:, None, None] - const) / a)
+        lstar = lstar_of_mstar(ms, ap, z)
+        grid = self.agn.loglam
+        e_grid = erdf(grid[None, :], lstar[:, None], ap.delta1, ap.delta2)
+        norm = jnp.trapezoid(e_grid, grid, axis=-1)
+        inside = (loglam >= grid[0]) & (loglam <= grid[-1])
+        e = erdf(jnp.clip(loglam, grid[0], grid[-1]),
+                 lstar[:, None, None], ap.delta1, ap.delta2)
+        e = jnp.where(inside, e, 0.0) / norm[:, None, None]
+        dens = jnp.sum(e * self._gh_w, axis=-1) / a
+        return dens * self.agn._duty_above_cut(ms, ap)[:, None]
+
+    def p_log10_l150_sf(self, log10_mstar, p: RadioParams, xp=None, *, z=0.0,
+                        red_fraction=None, log10_l150=None):
+        r""":math:`dP(\log L_{150}^{\rm SF}|M_*)/d\log L` (R5), shape
+        ``(N*, NL)``, integrating to one: every galaxy forms some stars.
+
+        :math:`\log\psi` is Gaussian about the main sequence of
+        :func:`~ggah_mod.sectors.xrb.log10_sfr_main_sequence` with
+        ``sigma_sfr``, a fraction ``red_fraction`` offset by
+        ``dlog10_sfr_red`` (:class:`~ggah_mod.sectors.xrb.XrbParams`), as
+        :func:`~ggah_mod.sectors.xrb.mean_sfr` assumes.
+        """
+        from .xrb import XrbParams, log10_sfr_main_sequence
+        xp = XrbParams() if xp is None else xp
+        ll = self.log10_l150 if log10_l150 is None else jnp.asarray(log10_l150)
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        f_red = (jnp.zeros_like(ms) if red_fraction is None
+                 else jnp.broadcast_to(jnp.asarray(red_fraction), ms.shape))
+        sig = jnp.sqrt(p.sig_sf ** 2 + (p.sf_sfr * xp.sigma_sfr) ** 2)
+        base = (p.sf_sfr * log10_sfr_main_sequence(ms, z)
+                + p.sf_mstar * (ms - 10.0) + p.sf_norm)
+
+        def gauss(mean):
+            u = (ll[None, :] - mean[:, None]) / sig
+            return jnp.exp(-0.5 * u ** 2) / (sig * math.sqrt(2.0 * math.pi))
+
+        return ((1.0 - f_red)[:, None] * gauss(base)
+                + f_red[:, None] * gauss(base + p.sf_sfr * xp.dlog10_sfr_red))
+
+    def p_log10_l150(self, log10_mstar, p, ap, *, component="jet", z=0.0,
+                     xp=None, red_fraction=None, log10_l150=None):
+        """The distribution of one of :data:`RADIO_COMPONENTS`, or their sum
+        (``"total"``, see the module docstring)."""
+        if component == "total":
+            return sum(self.p_log10_l150(log10_mstar, p, ap, component=c, z=z,
+                                         xp=xp, red_fraction=red_fraction,
+                                         log10_l150=log10_l150)
+                       for c in RADIO_COMPONENTS)
+        if component == "jet":
+            return self.p_log10_l150_jet(log10_mstar, p, ap, z=z,
+                                         log10_l150=log10_l150)
+        if component == "core":
+            return self.p_log10_l150_core(log10_mstar, p, ap, z=z,
+                                          log10_l150=log10_l150)
+        if component == "sf":
+            return self.p_log10_l150_sf(log10_mstar, p, xp, z=z,
+                                        red_fraction=red_fraction,
+                                        log10_l150=log10_l150)
+        raise ValueError(f"unknown radio component {component!r}; expected one "
+                         f"of {RADIO_COMPONENTS + ('total',)}")
+
+    # -- per halo ----------------------------------------------------------
+    def stellar_mass_distribution(self, field, galaxy_params, *,
+                                  satellites=True):
+        r"""``(lg_ms, dn)``: galaxies per halo per dex of physical
+        :math:`M_*` on :attr:`lg_ms`, shape ``(NM, N*)``.
+
+        The central is lognormal about the galaxy sector's relation with its
+        scatter (:meth:`~ggah_mod.sectors.agn.AgnSector.log10_mstar`,
+        :meth:`~ggah_mod.sectors.agn.AgnSector.sigma_mstar`), and the
+        satellites are the galaxy sector's conditional stellar-mass function,
+        both cut at the AGN sector's ``lg_mstar_min`` as its black holes are.
+        """
+        lgm = jnp.log10(field.m)
+        h, z = field.cosmo.h, field.z
+        mu = self.agn.log10_mstar(lgm, galaxy_params, h=h, z=z)
+        sig = jnp.maximum(self.agn.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        u = (self.lg_ms[None, :] - mu[:, None]) / sig[:, None]
+        cen = jnp.exp(-0.5 * u ** 2) / (sig[:, None] * math.sqrt(2 * math.pi))
+        cut = (self.lg_ms >= self.agn.lg_mstar_min)[None, :]
+        dn = jnp.where(cut, cen, 0.0)
+        if satellites:
+            _, sat = self.agn.galaxies.satellite_csmf_msun(
+                field, galaxy_params, lg_ms_msun=self.lg_ms)
+            dn = dn + jnp.where(cut, jnp.asarray(sat).T, 0.0)
+        return self.lg_ms, dn
+
+    def mean_jet_power(self, field, p: RadioParams, ap: AgnParams,
+                       galaxy_params, *, satellites=True):
+        r""":math:`\langle P_{\rm kin}\rangle(M_h, z)` [erg/s], the
+        time-averaged jet power of every galaxy in a halo, shape ``(NM,)``:
+
+        .. math::
+
+            \langle P_{\rm kin}\rangle(M_h) = \int{\rm d}\lg M_*\,
+            \frac{{\rm d}N}{{\rm d}\lg M_*}(M_*|M_h)\,f_{\rm RL}(M_*)\,
+            \langle P_{\rm jet}\rangle(M_*).
+
+        The input to the kinetic channel of :mod:`~ggah_mod.sectors.budget`.
+        """
+        lg, dn = self.stellar_mass_distribution(field, galaxy_params,
+                                                satellites=satellites)
+        pj = self.mean_jet_power_given_mstar(lg, p, ap, z=field.z)
+        return jnp.trapezoid(dn * pj[None, :], lg, axis=-1)
+
+    def occupation(self, field, p: RadioParams, ap: AgnParams, galaxy_params,
+                   log10_l150_min, *, satellites=True):
+        r"""Mean number of jet-mode radio AGN brighter than
+        ``log10_l150_min`` [W/Hz at 150 MHz] per halo, shape ``(NM,)``: the
+        number weight of a luminosity-limited radio-AGN sample."""
+        lg, dn = self.stellar_mass_distribution(field, galaxy_params,
+                                                satellites=satellites)
+        frac = self.jet_fraction_above(lg, log10_l150_min, p, ap, z=field.z)
+        return jnp.trapezoid(dn * frac[None, :], lg, axis=-1)
+
+    def luminosity_function(self, field, p: RadioParams, ap: AgnParams,
+                            galaxy_params, *, component="jet", xp=None,
+                            red_fraction=None):
+        r""":math:`\Phi(L_{150})` [(Mpc/h)^-3 dex^-1] on :attr:`log10_l150`:
+
+        .. math::
+
+            \Phi(L) = \int{\rm d}M\,\frac{{\rm d}n}{{\rm d}M}\int{\rm d}\lg M_*
+            \,\frac{{\rm d}N}{{\rm d}\lg M_*}(M_*|M)\,
+            \frac{{\rm d}P}{{\rm d}\log L}(L|M_*).
+
+        Galaxies in haloes off the field's mass grid are not counted.
+        """
+        lg, dn = self.stellar_mass_distribution(field, galaxy_params)
+        pdf = self.p_log10_l150(lg, p, ap, component=component, z=field.z,
+                                xp=xp, red_fraction=red_fraction)
+        smf = jnp.trapezoid(dn * field.dndm[:, None], field.m, axis=0)
+        return jnp.trapezoid(smf[:, None] * pdf, lg, axis=0)

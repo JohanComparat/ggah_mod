@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (feature/agn-multiband-budget)
+
+**The AGN feedback budget split by channel, with heat split off before ejection. Off by default; every 1.7.7 number is unchanged bit for bit.**
+`sectors/budget.py` writes the closure as $E_{\rm AGN} = \epsilon_{\rm qso}E_{\rm rad} + E_{\rm kin}$ and keeps a share $f_{\rm th}$ of the injected energy as heat before any gas is ejected: $x = (1-f_{\rm th})(E_{\rm AGN}+E_{\rm SN})/E_{\rm bind}$, $E_{\rm th} = f_{\rm th}f_{\rm surv}(E_{\rm AGN}+E_{\rm SN})$.
+`BudgetParams` holds `f_th`, `f_surv`, `log10_eps_qso`, `log10_eps_kin`, `log10_t_kin` and `f_kin`, with the static modes `qso_coupling` (`"eps_dpl"`, the shipped coupling, or `"constant"`) and `kinetic` (`"none"`, `"efficiency"` or `"radio"`).
+`channel_budget` returns the energies injected, spent on ejection and kept as heat (`BudgetTerms`).
+`HotGasDPM(feedback="closure", budget=ChannelBudget(...))` uses it, and `HotGasDPM.feedback_terms` reports it; at the default `BudgetParams` the gas sector is the 1.7.7 one bit for bit (`tests/test_budget.py`, against goldens from the 1.7.7 tag).
+`energetics._closure_terms` is the closure up to its saturation, extracted from `f_retained_energy` without changing an operation, so both closures share one arithmetic.
+
+**A radio sector.**
+`sectors/radio.py` predicts the 150 MHz emission of galaxies from the AGN sector's black holes: jets (a radio-loud duty cycle, a jet Eddington-ratio distribution and the inverted cavity calibration of Cavagnolo et al. 2010), cores (the fundamental plane of Merloni et al. 2003) and star formation (Smith et al. 2021 on the `xrb` main sequence).
+`RadioSector.mean_jet_power` gives the time-averaged jet power per halo, the input of the `"radio"` kinetic channel; `occupation`, `luminosity_function` and `jet_fraction_above` give the observables.
+The jet-mode defaults are provisional, to be fitted to the LoTSS radio-loud fraction and luminosity function.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**
