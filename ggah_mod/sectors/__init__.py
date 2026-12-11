@@ -113,6 +113,7 @@ from .radio import RadioParams, RadioSector
 from .budget import BudgetParams, ChannelBudget, channel_budget
 from .hse import HseParams, HydrostaticGas, hot_fraction, solve_hse
 from .torus import TorusParams, TorusSector
+from .agn_optical import OpticalAgnParams, OpticalAgnSector
 
 __all__ = [
     # the contract
@@ -139,6 +140,7 @@ __all__ = [
     # radio emission and the channel-split feedback budget
     "RadioSector", "RadioParams", "BudgetParams", "ChannelBudget",
     "channel_budget", "TorusSector", "TorusParams",
+    "OpticalAgnSector", "OpticalAgnParams",
     # heated gas in hydrostatic equilibrium
     "HydrostaticGas", "HseParams", "solve_hse", "hot_fraction",
     # satellite kinematics and richness-selected clusters

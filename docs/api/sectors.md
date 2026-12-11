@@ -131,6 +131,12 @@
 .. automodule:: ggah_mod.sectors.torus
 ```
 
+## `ggah_mod.sectors.agn_optical`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.agn_optical
+```
+
 ## `ggah_mod.sectors.hse`
 
 ```{eval-rst}
