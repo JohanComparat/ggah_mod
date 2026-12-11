@@ -202,7 +202,8 @@ AGN_PUBLISHED = dict(mu_bh=7.76, al_bh=0.67, sig_bh=0.33, log10_lstar=-0.8861,
 #: is their Fig. 6.  ``l_blend_m_amp`` = 0 is their form (no halo-mass term).
 OBSCURATION_PUBLISHED = dict(f_faint_norm=0.9, l_faint_pivot=41.0, f_bright_floor=0.01,
                              z_bright_scale=4.0, f_bright_amp=0.4, l_blend_0=43.2,
-                             l_blend_z_amp=1.2, l_blend_width=0.6, l_blend_m_amp=0.0)
+                             l_blend_z_amp=1.2, l_blend_width=0.6, l_blend_m_amp=0.0,
+                             f_thick=0.3)
 
 #: No galaxy below this stellar mass hosts an AGN or a black hole
 #: [log10 Msun, physical].  See the module docstring.
@@ -742,7 +743,7 @@ F_THICK = 0.3
 
 
 @jax.jit
-def compton_thick_fraction(log10lx, z):
+def compton_thick_fraction(log10lx, z, f_thick=F_THICK):
     r"""Comparat et al. (2019) Eq. 4: :data:`F_THICK` = 0.3, the same at every
     :math:`L_X` and :math:`z`, broadcast to their shape.
 
@@ -750,10 +751,13 @@ def compton_thick_fraction(log10lx, z):
     :func:`obscured_fraction` and :func:`obscuration_branches` call, and a
     luminosity- or redshift-dependent Compton-thick fraction -- which is what
     this was until 1.3.0.dev0 -- is a change of this one function.
+
+    ``f_thick`` is :attr:`ObscurationParams.f_thick`, free since the multiband
+    budget, because mid-IR counts measure it; :data:`F_THICK` by default.
     """
     log10lx, z = jnp.broadcast_arrays(jnp.asarray(log10lx, dtype=float),
                                       jnp.asarray(z, dtype=float))
-    return jnp.full_like(log10lx, F_THICK)
+    return jnp.zeros_like(log10lx) + f_thick
 
 
 @sector_params
@@ -761,11 +765,12 @@ class ObscurationParams(SectorParams):
     r"""Coefficients of the obscured fraction adapted from Comparat et al.
     (2019) Eqs. 4-10, with bounds and reasons.
 
-    Nine numbers that decide which AGN a soft-band survey sees: the eight
+    Ten numbers that decide which AGN a soft-band survey sees: the eight
     coefficients of :func:`obscured_fraction` and ``l_blend_m_amp``, this
-    package's tilt of the transition luminosity with host halo mass.
+    package's tilt of the transition luminosity with host halo mass, and
+    ``f_thick``, the Compton-thick fraction, free since the multiband budget.
 
-    All nine are **reasoned Flat** rather than Gaussian: Comparat et al.
+    All ten are **reasoned Flat** rather than Gaussian: Comparat et al.
     (2019) quote no covariance for their coefficients, so a Gaussian here would
     invent a precision, and the bounds are what each coefficient can mean.
     The defaults of ``f_faint_norm``, ``l_blend_0``, ``l_blend_z_amp``,
@@ -785,6 +790,7 @@ class ObscurationParams(SectorParams):
     l_blend_z_amp: float = 0.0
     l_blend_width: float = 0.05
     l_blend_m_amp: float = -0.873
+    f_thick: float = F_THICK
 
     _STATIC = ()
 
@@ -846,6 +852,15 @@ class ObscurationParams(SectorParams):
             "(AgnParams docstring) and has the other sign; the photometric "
             "fit gives -1.57 +- 0.71, within 0.9 sigma of it. The box is "
             "+/- 2 dex per dex, far wider than either fit", "physical"),
+        "f_thick": Param(
+            F_THICK, (0.0, 0.8), Flat(), "",
+            "the Compton-thick fraction of all AGN (log N_H > 24), the same "
+            "at every L_X and z: Comparat et al. (2019) Eq. 4 fix it at 0.3. "
+            "Free since the multiband budget, because mid-IR counts see the "
+            "Compton-thick population that X-ray counts miss (the 6 micron "
+            "against the observed X-ray luminosity function). Syntheses of "
+            "the X-ray background put it between about 0.1 and 0.5; the box "
+            "holds that range with room on both sides", "physical"),
         "l_blend_width": Param(
             0.05, (0.05, 3.0), Flat(), "log10(erg/s)",
             "the width of the changeover in dex. Strictly positive by "
@@ -890,7 +905,7 @@ def obscured_fraction(log10lx, z, p: "ObscurationParams" = None,
     """
     p = ObscurationParams() if p is None else p
     log10lx, z = jnp.broadcast_arrays(jnp.asarray(log10lx), jnp.asarray(z))
-    f_ct = compton_thick_fraction(log10lx, z)
+    f_ct = compton_thick_fraction(log10lx, z, p.f_thick)
     f_faint = p.f_faint_norm * jnp.sqrt(
         p.l_faint_pivot / jnp.maximum(log10lx, 1.0))
     f_bright = f_ct + p.f_bright_floor + erf(z / p.z_bright_scale) * p.f_bright_amp
@@ -1046,8 +1061,9 @@ def obscuration_branches(log10lx, z, p: "ObscurationParams" = None,
     :func:`obscured_fraction`; the Compton-thick fraction does not tilt, so the
     halo-mass dependence of the split lives in the thin branch and the cap.
     """
+    p = ObscurationParams() if p is None else p
     f_obs = obscured_fraction(log10lx, z, p, log10m=log10m)
-    f_ct = _smooth_min(compton_thick_fraction(log10lx, z), f_obs,
+    f_ct = _smooth_min(compton_thick_fraction(log10lx, z, p.f_thick), f_obs,
                        CT_SOFTMIN_SHARPNESS)
     return {"unobscured": 1.0 - f_obs, "thin": f_obs - f_ct, "thick": f_ct}
 

@@ -139,7 +139,7 @@ $$L_\nu^{\rm R}=L^{\rm jet}+L^{\rm core}+L^{\rm SF},\qquad L_\nu\propto\nu^{-0.7
 - **R5 (star formation):** log L₁₅₀ = 0.90 log SFR + 0.33 log(M*/10¹⁰) + 22.22 (Smith+21, checked against arXiv:2011.08196).
 - **Output:** ⟨P_jet⟩(M_h,z) = ∫ d lg M* P(M*|M_h) f_RL ∫ P_jet dP/dlogP.
 
-### 3.7 Mid-IR (Part 6.2), `torus.py`, in progress
+### 3.7 Mid-IR (Part 6.2), `torus.py` (I1, I2 done; I3 open)
 
 - **I1 (torus luminosity):** L_torus = 𝒞⁻¹(f_obs(L_X,z,M_h)) L_bol, and νL_ν(λ) = L_torus τ(λ) with ∫τ d lnλ = 1. 𝒞⁻¹ is the Stalevski+16 anisotropy correction (quartic in L_torus/L_bol, different for type 1 and type 2).
 - **I2 (empirical check):** log L₂₋₁₀ = 40.981 + 1.024x − 0.047x², with x = log(νL₆μm/10⁴¹) (Stern 15).
@@ -253,12 +253,14 @@ A parallel thread is collecting the AGN LFs.
 | --- | --- |
 | 1. Radio jet mode R1–R3, ⟨P_jet⟩(M_h,z) | **Done** (stage 1, f93d8d2). Defaults are provisional, not yet fitted to LoTSS |
 | 2. Cores and SF R4, R5 | **Done** (stage 1). The fit to the Kondapally+22 RLF is open |
-| 3. IR torus I1 with Stalevski, I2 check, F_THICK free | **In progress** (stage 2) |
+| 3. IR torus I1 with Stalevski, I2 check, F_THICK free | **Done** (stage 2): `sectors/torus.py` (Stalevski+16 Table 1 inverted, τ₉.₇ = 3/5/10; 6 µm LF with σ_6 scatter; `stern15_residual`), `ObscurationParams.f_thick` free (default 0.3, bit-identical) |
 | 4. WISE selection I3 | Open |
 | 5. Budget split ε_qso E_rad + E_kin | **Done** (stage 1): `kinetic` = none / efficiency / radio (⟨P_kin⟩ × t_kin). Refit of the closure open |
 | 6. f_th: split before ejection | **Done** (stage 1). The HSE thermalisation (`hse.py`) is open |
 | Time-weighted closure along a MAH (3.4) | Open: needs a MAH |
 | `agn_optical.py`, quenching, layer-4 tracers | Open |
+
+Stage 2 finding: the I2 check (Stern 15) gives residuals of +0.5 to +0.7 dex below L_X ≈ 10^43.1 and −0.3 to −0.45 dex above it. The step comes from the 0.05 dex wide obscured-fraction transition of the eROSITA × DESI MAP (`l_blend_width`): the covering factor drops from about 1 to about 0.35 there, and the type-1 torus ratio drops with it. The mid-IR data will therefore constrain the obscuration transition directly. The total 6 µm LF hardly depends on f_thick, because thin and thick AGN both get the type-2 view. f_thick is constrained by comparing it with the observed (absorbed) X-ray LF.
 
 Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. 5.6% of those galaxies are above 10²³ W/Hz at 150 MHz; Best+05 suggest 10–30% there.
 
@@ -266,6 +268,7 @@ Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² 
 
 - What are the jet-mode radio defaults once fitted to LoTSS f_RL(M*) and the local RLF? Is the ERDF-shaped λ_j distribution flexible enough?
 - The total radio LF is currently the sum of the component LFs. A proper convolution of jet, core and SF luminosities per galaxy is needed where the components are comparable (around 10²²–10²³ W/Hz).
+- The torus SED is reduced to the 6 µm share f_6. W1/W2 (3.4/4.6 µm) for I3 need a hot-dust slope or a template (Assef+10, or SKIRTOR from Stalevski+16).
 - Cores use a constant k_bol; the `duras20` luminosity-dependent correction is not carried.
 - Which MAH should the time-weighted closure use? And t_ret and t_cool along it?
 - Is the DPM's thermal energy excess at 10¹²–10¹³ (5.8× and 2.3× virial) real, or an extrapolation?

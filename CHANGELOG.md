@@ -14,6 +14,11 @@
 `RadioSector.mean_jet_power` gives the time-averaged jet power per halo, the input of the `"radio"` kinetic channel; `occupation`, `luminosity_function` and `jet_fraction_above` give the observables.
 The jet-mode defaults are provisional, to be fitted to the LoTSS radio-loud fraction and luminosity function.
 
+**A mid-IR torus sector, and a free Compton-thick fraction.**
+`sectors/torus.py` gives the 6 micron torus luminosity of an AGN from its covering factor, which is the obscured fraction: $L_{\rm torus} = R_v(f_{\rm obs})L_{\rm bol}$, with $R_v$ the inverse of Stalevski et al. (2016) Eq. 8 (Table 1, $\tau_{9.7}$ = 3, 5 or 10, type-1 or type-2 view).
+It provides `TorusSector.luminosity_function_6um` (every obscuration class, with a scatter `sig_l6`) and `stern15_residual` (the check against Stern 2015).
+`ObscurationParams.f_thick` (default 0.3, `F_THICK`) frees the Compton-thick fraction of Comparat et al. (2019), and `compton_thick_fraction` takes it as an argument; at the default every output is unchanged.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**
