@@ -18,6 +18,7 @@ The jet-mode defaults are provisional, to be fitted to the LoTSS radio-loud frac
 `sectors/torus.py` gives the 6 micron torus luminosity of an AGN from its covering factor, which is the obscured fraction: $L_{\rm torus} = R_v(f_{\rm obs})L_{\rm bol}$, with $R_v$ the inverse of Stalevski et al. (2016) Eq. 8 (Table 1, $\tau_{9.7}$ = 3, 5 or 10, type-1 or type-2 view).
 It provides `TorusSector.luminosity_function_6um` (every obscuration class, with a scatter `sig_l6`) and `stern15_residual` (the check against Stern 2015).
 `ObscurationParams.f_thick` (default 0.3, `F_THICK`) frees the Compton-thick fraction of Comparat et al. (2019), and `compton_thick_fraction` takes it as an argument; at the default every output is unchanged.
+`TorusSector.wise_selected_fraction` and `wise_occupation` model the WISE $W1 - W2 \ge 0.8$ selection (Stern et al. 2012) against the host's starlight and star-formation dust: the number weight of a volume-limited mid-IR AGN sample.
 
 ## 1.7.7 (2026-12-04)
 

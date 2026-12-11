@@ -28,6 +28,27 @@ Stalevski et al. (2016, MNRAS 458, 2288), their Eq. 8 and Table 1,
 :math:`x = \log(\nu L_\nu(6\,\mu{\rm m})/10^{41})`, for unobscured AGN.
 :meth:`TorusSector.stern15_residual` gives I1 against it.
 
+**(I3) Host light and WISE selection.** The rest-frame W1 and W2 luminosity
+densities of a galaxy are those of its stars (a Rayleigh--Jeans tail,
+:math:`F_\nu \propto \nu^2`, normalised by ``log10_l34_per_msun``), of its
+star-formation dust (:math:`L_{\rm TIR}` from the SFR by Kennicutt & Evans
+2012, :math:`\log{\rm SFR} = \log L_{\rm TIR} - 43.41`, a share
+``log10_f46_sf`` at 4.6 micron) and of its AGN (the 6 micron luminosity moved
+to 3.4 and 4.6 micron with ``alpha_mir``).  A sample selected by
+:math:`W1 - W2 \ge c` keeps the AGN whose W2 luminosity exceeds
+
+.. math::
+
+    A_2^{\rm crit} = \frac{H_1 - qH_2}{q - k},\qquad
+    q = 10^{-0.4(c - c_0)},\qquad k = (\nu_1/\nu_2)^{-\alpha_{\rm mir}},
+
+with :math:`H_{1,2}` the host's luminosity densities and :math:`c_0` =
+:data:`WISE_VEGA_W1_W2`; with the 6 micron scatter, the selected fraction is
+:math:`\Phi[(\log A_2 - \log A_2^{\rm crit})/\sigma_6]`.  The colours are
+rest-frame, so the selection is valid at :math:`z \lesssim 0.5` until
+k-corrections are added; extinction of the type-2 torus at 3.4 micron is not
+modelled.
+
 **The Compton-thick fraction.** Mid-IR emission is nearly independent of
 :math:`N_{\rm H}`, so the 6 micron luminosity function
 (:meth:`TorusSector.luminosity_function_6um`) counts every AGN, Compton-thick
@@ -51,10 +72,20 @@ from .agn import (CATALOGUE_BRANCHES, ObscurationParams, log10_lbol_of_lx_duras2
 from .params import Flat, Param, SectorParams, sector_params
 
 __all__ = ["TorusParams", "TorusSector", "STALEVSKI16", "TORUS_VIEWS",
+           "WISE_W1_UM", "WISE_W2_UM", "WISE_VEGA_W1_W2", "STERN12_CUT",
            "covering_factor_stalevski16", "torus_ratio_stalevski16",
            "log10_lx_stern15"]
 
 _LN10 = math.log(10.0)
+_C_UM_HZ = 2.99792458e14            # c in micron Hz
+
+#: WISE W1 and W2 isophotal wavelengths [micron] (Wright et al. 2010).
+WISE_W1_UM, WISE_W2_UM = 3.368, 4.618
+#: 2.5 log10 of the ratio of the W1 and W2 Vega zero points, 309.540 and
+#: 171.787 Jy (Jarrett et al. 2011): W1 - W2 of a source flat in F_nu.
+WISE_VEGA_W1_W2 = 2.5 * math.log10(309.540 / 171.787)
+#: The W1 - W2 >= 0.8 (Vega) mid-IR AGN selection of Stern et al. (2012).
+STERN12_CUT = 0.8
 
 #: Stalevski et al. (2016) Table 1, aligned disc and torus:
 #: ``{(tau_9.7, view): ((a4, a3, a2, a1, a0), R_max)}`` for
@@ -111,6 +142,10 @@ class TorusParams(SectorParams):
 
     log10_f6: float = -0.43
     sig_l6: float = 0.3
+    alpha_mir: float = 1.5
+    log10_l34_per_msun: float = 32.44
+    log10_f46_sf: float = -2.0
+    alpha_sf: float = 0.0
     tau97: int = 5
 
     _STATIC = ("tau97",)
@@ -130,6 +165,30 @@ class TorusParams(SectorParams):
             "within a class and SED shape. The L_X-L_6 relations scatter by "
             "about 0.3 dex (Stern 2015); the floor keeps the luminosity "
             "function a smooth density", "physical"),
+        "alpha_mir": Param(
+            1.5, (0.0, 3.0), Flat(), "",
+            "the AGN's hot-dust spectral index between 3.4 and 6 micron, "
+            "F_nu ~ nu^-alpha. W1 - W2 = 0.328 alpha + 0.639 (Vega) for a power "
+            "law, so 1.5 gives 1.13, the colour of AGN-dominated WISE sources "
+            "and of the Assef et al. (2010) AGN template; W1 - W2 = 0.8 (Stern "
+            "et al. 2012) is alpha = 0.49", "physical"),
+        "log10_l34_per_msun": Param(
+            32.44, (31.5, 33.5), Flat(), "log10(erg/s/Msun)",
+            "the host's stellar nu L_nu(3.4 micron) per solar mass: the Sun's "
+            "W1 absolute magnitude 3.24 (Vega) and a mass-to-light ratio of 0.6 "
+            "(Meidt et al. 2014 at 3.6 micron). The box spans M/L of 0.06 to "
+            "5, every stellar population", "physical"),
+        "log10_f46_sf": Param(
+            -2.0, (-4.0, -0.5), Flat(), "",
+            "log10 of nu L_nu(4.6 micron) / L_TIR of the star-formation dust "
+            "(hot grains and PAH continuum). Provisional: a few per cent of "
+            "the infrared luminosity falls in the WISE bands of star-forming "
+            "galaxies; to be fitted to their W1 - W2 colours", "physical"),
+        "alpha_sf": Param(
+            0.0, (-2.0, 2.0), Flat(), "",
+            "the spectral index of that dust emission between 3.4 and 4.6 "
+            "micron, F_nu ~ nu^-alpha; zero puts it at W1 - W2 = 0.64 on its "
+            "own. Provisional", "physical"),
     }
 
 
@@ -244,3 +303,99 @@ class TorusSector:
                 l6_s = self.log10_l6(lx, field.z, ap, tp, op, view=view)
                 phi = phi + deposit(l6_s, d_s)
         return grid, phi
+
+    # -- I3: host light and the WISE colour selection ---------------------
+    @staticmethod
+    def _nu(um):
+        return _C_UM_HZ / um
+
+    def host_lnu(self, log10_mstar, z, tp: TorusParams = None, xp=None, *,
+                 red_fraction=None):
+        r"""``(L_nu(W1), L_nu(W2))`` [erg/s/Hz] of a host of stellar mass
+        ``log10_mstar`` (physical) at redshift ``z``: stars plus
+        star-formation dust, on the mean SFR of
+        :func:`~ggah_mod.sectors.xrb.mean_sfr`."""
+        from .xrb import XrbParams, mean_sfr
+        tp = TorusParams() if tp is None else tp
+        xp = XrbParams() if xp is None else xp
+        ms = jnp.asarray(log10_mstar)
+        nu1, nu2 = self._nu(WISE_W1_UM), self._nu(WISE_W2_UM)
+        star1 = jnp.power(10.0, tp.log10_l34_per_msun + ms) / nu1
+        star2 = star1 * (nu2 / nu1) ** 2
+        l_tir = mean_sfr(ms, z, xp, red_fraction) * 10.0 ** 43.41
+        dust2 = jnp.power(10.0, tp.log10_f46_sf) * l_tir / nu2
+        dust1 = dust2 * jnp.power(nu1 / nu2, -tp.alpha_sf)
+        return star1 + dust1, star2 + dust2
+
+    def agn_lnu(self, log10_l6, tp: TorusParams = None):
+        r"""``(L_nu(W1), L_nu(W2))`` [erg/s/Hz] of an AGN of
+        :math:`\log\nu L_\nu(6\,\mu{\rm m})` = ``log10_l6``."""
+        tp = TorusParams() if tp is None else tp
+        nu6 = self._nu(6.0)
+        lnu6 = jnp.power(10.0, jnp.asarray(log10_l6)) / nu6
+        a1 = lnu6 * jnp.power(self._nu(WISE_W1_UM) / nu6, -tp.alpha_mir)
+        a2 = lnu6 * jnp.power(self._nu(WISE_W2_UM) / nu6, -tp.alpha_mir)
+        return a1, a2
+
+    @staticmethod
+    def w1_w2(lnu1, lnu2):
+        """W1 - W2 [Vega] of luminosity densities at W1 and W2."""
+        return WISE_VEGA_W1_W2 - 2.5 * jnp.log10(jnp.asarray(lnu1)
+                                                 / jnp.asarray(lnu2))
+
+    def wise_selected_fraction(self, log10_lx, log10_mstar, z, ap,
+                               tp: TorusParams = None, op=None, *,
+                               view="type1", cut=STERN12_CUT, log10m=None,
+                               xp=None, red_fraction=None):
+        r"""The fraction of AGN of intrinsic ``log10_lx`` in hosts of
+        ``log10_mstar`` that :math:`W1 - W2 \ge` ``cut`` selects (I3),
+        broadcast over the two."""
+        tp = TorusParams() if tp is None else tp
+        h1, h2 = self.host_lnu(log10_mstar, z, tp, xp,
+                               red_fraction=red_fraction)
+        l6 = self.log10_l6(log10_lx, z, ap, tp, op, view=view, log10m=log10m)
+        _, a2 = self.agn_lnu(l6, tp)
+        q = jnp.power(10.0, -0.4 * (cut - WISE_VEGA_W1_W2))
+        k = jnp.power(self._nu(WISE_W1_UM) / self._nu(WISE_W2_UM),
+                      -tp.alpha_mir)
+        num = h1 - q * h2
+        reachable = q > k                 # a pure AGN is redder than the cut
+        host_red = num <= 0.0             # the host alone already passes
+        crit = jnp.where(reachable & ~host_red,
+                         jnp.abs(num) / jnp.where(reachable, q - k, 1.0), 1.0)
+        u = (jnp.log10(a2) - jnp.log10(crit)) / tp.sig_l6
+        frac = 0.5 * (1.0 + jax.scipy.special.erf(u / math.sqrt(2.0)))
+        frac = jnp.where(host_red, 1.0, frac)
+        return jnp.where(reachable, frac, 0.0)
+
+    def wise_occupation(self, field, ap, galaxy_params, tp: TorusParams = None,
+                        op=None, *, cut=STERN12_CUT, xp=None):
+        r"""Mean number of :math:`W1 - W2 \ge` ``cut`` AGN per halo, shape
+        ``(NM,)``: every obscuration class (type-1 view for the unobscured,
+        type-2 for the others), the central in a host of the mean stellar
+        mass of its halo, the satellites at their own (I3).
+
+        The number weight of a volume-limited WISE AGN sample; a flux limit is
+        not applied."""
+        tp = TorusParams() if tp is None else tp
+        agn = self.agn
+        log10m, dens, sat = self._branch_densities(field, ap, galaxy_params, op)
+        ms_c = agn.log10_mstar(log10m, galaxy_params, h=field.cosmo.h, z=field.z)
+        lx = agn.loglx
+        n = jnp.zeros_like(log10m)
+        for b in CATALOGUE_BRANCHES:
+            view = "type1" if b == "unobscured" else "type2"
+            sel = self.wise_selected_fraction(
+                lx[None, :], ms_c[:, None], field.z, ap, tp, op, view=view,
+                cut=cut, log10m=log10m, xp=xp)
+            n = n + jnp.trapezoid(dens[b] * sel, lx, axis=-1)
+            if sat is not None:
+                lg_ms, dn, prob_s, f_s = sat
+                sel_s = self.wise_selected_fraction(
+                    lx[None, :], lg_ms[:, None], field.z, ap, tp, op,
+                    view=view, cut=cut, xp=xp)
+                per_ms = jnp.trapezoid(prob_s * f_s[b][None, :] * sel_s, lx,
+                                       axis=-1)
+                n = n + agn._satellite_duty(ap) * jnp.trapezoid(
+                    dn * per_ms[:, None], lg_ms, axis=0)
+        return n
