@@ -68,6 +68,7 @@ from ..cosmology import constants as C
 from ..cosmology.background import hubble_e
 from ..halos.mass_definitions import parse_mass_def, translate_mass
 from ..halos.profiles import g_nfw
+from ..numerics import invert_monotone
 from .energetics import C2_KMS2, G_MPC_KMS2_MSUN
 from .gas import (MU_E, M_PROTON_G, M_SUN_G, _NE_INTEGRAL_TO_MSUN_H,
                   ShapedAmplitude)
@@ -268,15 +269,10 @@ def _gas(s, u, y, integral):
 
 
 def _bisect(f, lo, hi, n):
-    """Bracket the root of an increasing ``f`` on the mass grid; no gradient.
-    Returns the lower end, so a root at ``lo`` comes back exactly."""
-    def body(_, ab):
-        a, b = ab
-        mid = 0.5 * (a + b)
-        left = f(mid) <= 0.0
-        return jnp.where(left, mid, a), jnp.where(left, b, mid)
-    a, _ = jax.lax.fori_loop(0, n, body, (lo, hi))
-    return jax.lax.stop_gradient(a)
+    """The root of an increasing ``f``, elementwise, with no gradient: ``f``
+    is built on stopped inputs, and :func:`_newton` supplies the derivative."""
+    return jax.lax.stop_gradient(invert_monotone(f, jnp.zeros_like(lo), lo,
+                                                 hi, n))
 
 
 def _newton(f, x0):
