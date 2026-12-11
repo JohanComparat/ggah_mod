@@ -43,6 +43,11 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 
 **Radio and mid-IR AGN as layer-4 tracers.**
 `"agn_radio"` (jet-mode radio AGN above `RadioSector(log10_l150_min=23.0)`) and `"agn_ir"` (AGN with W1 − W2 ≥ `TorusSector(cut=0.8)`) are discrete tracers: centrals at the halo centre, satellites on the galaxy sector's satellite profile, each sector built on the AGN sector's black holes.
+**Corrections from a reference audit.**
+`RadioParams.sig_cav` is 1.30 dex, the scatter of log L at fixed jet power that the 0.78 dex orthogonal scatter of Cavagnolo et al. (2010) implies at their slope of 0.75.
+The WISE wavelengths of `sectors/torus.py` are the isophotal 3.3526 and 4.6028 µm of Wright et al. (2010), those of the Jarrett et al. (2011) zero points.
+Several parameter reasons now quote what their papers state: Shaw et al. (2010) for `alpha_nt` and `n_nt`, Stern (2015) for `sig_l6`, and Hearin et al. (2021) and Bera & Diemer (2026) for `growth_stretch`.
+
 `"agn_optical"` counts type-1 AGN brighter than `OpticalAgnSector(m1450_max=-22.0)`.
 `RadioSector.weights`, `TorusSector.weights` and `OpticalAgnSector.weights` give their weights, and `TorusSector.wise_occupation(satellites=False)` counts the centrals alone; its result now has the shape of the mass grid.
 The cooling time is a parameter of `HistoryParams`; deriving it from the gas profiles is open.

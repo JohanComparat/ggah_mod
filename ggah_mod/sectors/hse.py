@@ -135,12 +135,13 @@ class HseParams(SectorParams):
         "alpha_nt": Param(
             0.0, (0.0, 0.6), Flat(), "",
             "non-thermal share of the total pressure at R_Delta. Zero is "
-            "thermal support only; simulations find 0.2 to 0.5 there (Shaw "
-            "et al. 2010)", "physical"),
+            "thermal support only. Shaw et al. (2010, Sect. 2.2.5) find "
+            "0.18 +- 0.06 at R_500c at z = 0, which their radial power "
+            "makes about 0.25 at R_200c", "physical"),
         "n_nt": Param(
             0.8, (0.0, 2.0), Flat(), "",
-            "radial power of the non-thermal share, alpha_nt (r/R_Delta)^n_nt "
-            "(Shaw et al. 2010)", "physical"),
+            "radial power of the non-thermal share, alpha_nt (r/R_Delta)^n_nt: "
+            "0.8 +- 0.25 (Shaw et al. 2010, Eq. 16)", "physical"),
         "log10_m_shock": Param(
             11.75, (11.0, 12.5), Gaussian(11.75, 0.25), "log10(Msun)",
             "halo mass above which the accretion shock is stable, 10^11.5 to "

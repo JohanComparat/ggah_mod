@@ -284,7 +284,7 @@ Stage 4 findings (z = 0.2, 200m, default closure):
 
   Review doc 9.1 reads the excess as feedback heat. Below 10^13.5 it cannot be, at the 1.7.7 couplings: the DPM pressure is too high there, or the couplings too low. A negative excess at 10¹⁵ means the DPM is cooler than the reference (non-thermal support, or the 1−b = 0.64 of its fit).
 
-Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. 5.6% of those galaxies are above 10²³ W/Hz at 150 MHz; Best+05 suggest 10–30% there.
+Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. With the scatter of log L at fixed P_jet corrected to 1.30 dex (stage 6 audit; Cavagnolo+10 quote 0.78 dex orthogonal to the relation), 4.1% of those galaxies are above 10^23.7 W/Hz at 150 MHz (2.8% at 0.78 dex), the 150 MHz equivalent of the 10²³ W/Hz at 1.4 GHz at which Best+05 find 10–30%. The jet duty cycle is too low by a factor of 3–7.
 
 ## 6. Open questions
 
@@ -336,7 +336,7 @@ Copied from the review doc (rev 25). Every arXiv identifier was checked by searc
 | Voit et al. 2015, Nature 519, 203 | Precipitation-regulated feedback | 1409.1598 |
 | King 2003, ApJ 596, L27 | Momentum-driven winds, M–σ | astro-ph/0308342 |
 | Murray, Quataert & Thompson 2005, ApJ 618, 569 | Radiation-pressure-driven winds | astro-ph/0406070 |
-| Sazonov et al. 2005, MNRAS 358, 168 | Compton and photo-ionisation heating | astro-ph/0411046 |
+| Sazonov et al. 2005, MNRAS 358, 168 | Compton and photo-ionisation heating | astro-ph/0411086 |
 | Choi et al. 2012, ApJ 754, 125 | Mechanical plus X-ray feedback | 1205.2082 |
 | Costa et al. 2018, MNRAS 479, 2079 | Trapped IR radiation pressure | 1709.08638 |
 | Pfrommer 2013, ApJ 779, 10 | Cosmic-ray heating in M87 | 1303.5443 |

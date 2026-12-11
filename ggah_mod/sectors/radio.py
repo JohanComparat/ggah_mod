@@ -112,7 +112,7 @@ class RadioParams(SectorParams):
     # -- R3: cavity power to radio luminosity --------------------------------
     cav_norm: float = 1.91
     cav_slope: float = 0.75
-    sig_cav: float = 0.78
+    sig_cav: float = 1.30
     alpha_radio: float = -0.7
     # -- R4: fundamental plane ----------------------------------------------
     fp_lx: float = 0.60
@@ -177,10 +177,12 @@ class RadioParams(SectorParams):
             "the slope of the cavity calibration, Cavagnolo et al. (2010), "
             "whose error is the prior", "prior"),
         "sig_cav": Param(
-            0.78, (0.1, 1.5), Gaussian(0.78, 0.15), "dex",
+            1.30, (0.1, 2.5), Gaussian(1.30, 0.25), "dex",
             "the scatter of the radio luminosity at fixed jet power, carried "
-            "as a Gaussian in log L: Cavagnolo et al. (2010) quote 0.78 dex "
-            "about their relation", "prior"),
+            "as a Gaussian in log L. Cavagnolo et al. (2010, Sect. 4) quote "
+            "0.78 dex, a weighted scatter orthogonal to their relation; at "
+            "its slope of 0.75 the scatter in log L at fixed P_jet is "
+            "0.78 (1 + 1/0.75^2)^(1/2) = 1.30 dex", "prior"),
         "alpha_radio": Param(
             -0.7, (-1.5, 0.0), Gaussian(-0.7, 0.1), "",
             "the spectral index of extended jet emission, L_nu ~ nu^alpha, to "
@@ -261,8 +263,11 @@ class RadioSector:
         Gauss--Hermite nodes for the Gaussian scatter of every component.
     log10_l150_min : float
         The luminosity limit of the radio-AGN sample :meth:`weights` counts
-        [log10 W/Hz at 150 MHz]; 10^23 W/Hz, where jet-mode AGN dominate the
-        150 MHz population over star formation (Sabater et al. 2019).
+        [log10 W/Hz at 150 MHz]; 10^23 W/Hz by default, a common LoTSS
+        radio-AGN limit.  Above it a sample needs the radio excess over star
+        formation to classify its AGN: star-forming galaxies outnumber AGN up
+        to about 10^23.7 W/Hz in the local 150 MHz luminosity function of
+        Sabater et al. (2019, Table 3).
     """
 
     name = "radio"

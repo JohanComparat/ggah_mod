@@ -79,8 +79,9 @@ __all__ = ["TorusParams", "TorusSector", "STALEVSKI16", "TORUS_VIEWS",
 _LN10 = math.log(10.0)
 _C_UM_HZ = 2.99792458e14            # c in micron Hz
 
-#: WISE W1 and W2 isophotal wavelengths [micron] (Wright et al. 2010).
-WISE_W1_UM, WISE_W2_UM = 3.368, 4.618
+#: WISE W1 and W2 isophotal wavelengths [micron] (Wright et al. 2010,
+#: Table 1), the wavelengths of the Jarrett et al. (2011) zero points below.
+WISE_W1_UM, WISE_W2_UM = 3.3526, 4.6028
 #: 2.5 log10 of the ratio of the W1 and W2 Vega zero points, 309.540 and
 #: 171.787 Jy (Jarrett et al. 2011): W1 - W2 of a source flat in F_nu.
 WISE_VEGA_W1_W2 = 2.5 * math.log10(309.540 / 171.787)
@@ -162,16 +163,16 @@ class TorusParams(SectorParams):
             0.3, (0.05, 1.0), Flat(), "dex",
             "the log-normal scatter of the 6 micron luminosity at fixed "
             "intrinsic L_X and covering factor: torus geometry, inclination "
-            "within a class and SED shape. The L_X-L_6 relations scatter by "
-            "about 0.3 dex (Stern 2015); the floor keeps the luminosity "
-            "function a smooth density", "physical"),
+            "within a class and SED shape. 0.3 dex is provisional, read off "
+            "the spread of Stern (2015, Fig. 2), which quotes no number; the "
+            "floor keeps the luminosity function a smooth density", "physical"),
         "alpha_mir": Param(
             1.5, (0.0, 3.0), Flat(), "",
             "the AGN's hot-dust spectral index between 3.4 and 6 micron, "
-            "F_nu ~ nu^-alpha. W1 - W2 = 0.328 alpha + 0.639 (Vega) for a power "
-            "law, so 1.5 gives 1.13, the colour of AGN-dominated WISE sources "
+            "F_nu ~ nu^-alpha. W1 - W2 = 0.344 alpha + 0.639 (Vega) for a power "
+            "law, so 1.5 gives 1.16, the colour of AGN-dominated WISE sources "
             "and of the Assef et al. (2010) AGN template; W1 - W2 = 0.8 (Stern "
-            "et al. 2012) is alpha = 0.49", "physical"),
+            "et al. 2012) is alpha = 0.47", "physical"),
         "log10_l34_per_msun": Param(
             32.44, (31.5, 33.5), Flat(), "log10(erg/s/Msun)",
             "the host's stellar nu L_nu(3.4 micron) per solar mass: the Sun's "

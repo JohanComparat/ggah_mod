@@ -19,13 +19,16 @@ package), anchored at :math:`M_0`, with its growth stretched by
 
     \log M(t) = \log M_0 + (1+s)\,[\overline{\log M}(t) - \overline{\log M}(t_0)].
 
-DiffmahPop is calibrated on merger trees at one cosmology (SMDPL and
-IllustrisTNG) and in the virial mass; this module reads its history at the
-virial mass the field's halo has, and applies the logarithmic growth to the
-field's own mass definition.
-Across the cosmologies of the WP1 suite the accretion rate of a
-:math:`10^{13}\,h^{-1}M_\odot` halo at :math:`z = 0.3` changes by
-:math:`-25` to :math:`+32` per cent (Bera & Diemer 2026, arXiv:2606.09997);
+The population model is that of Hearin et al. (2021), calibrated there on
+Bolshoi-Planck, MDPL2 and IllustrisTNG; the kernels ``diffmah`` 0.7.3 ships
+(``bimod_censat``) are a later recalibration, at one cosmology and in the
+virial mass, that no paper describes yet.
+This module reads the history at the virial mass the field's halo has, and
+applies the logarithmic growth to the field's own mass definition.
+The fitting function of Bera & Diemer (2026, arXiv:2606.09997), evaluated
+with Colossus (model ``bera26``) over the cosmologies of the WP1 suite,
+changes the accretion rate of a :math:`10^{13}\,h^{-1}M_\odot` halo at
+:math:`z = 0.3` by :math:`-25` to :math:`+32` per cent;
 ``growth_stretch`` carries that freedom.
 
 **The rates.** Along the history, centrals only (a progenitor's satellites are
@@ -134,9 +137,10 @@ class HistoryParams(SectorParams):
         "growth_stretch": Param(
             0.0, (-0.5, 0.5), Gaussian(0.0, 0.15), "",
             "s, a stretch of the logarithmic growth of DiffmahPop's mean "
-            "history, which is calibrated at one cosmology. Across the WP1 "
-            "suite the accretion rate of a 1e13 halo at z = 0.3 changes by "
-            "-25 to +32 per cent (Bera & Diemer 2026), the prior's width",
+            "history, which is calibrated at one cosmology. The fitting "
+            "function of Bera & Diemer (2026), evaluated over the WP1 suite, "
+            "changes the accretion rate of a 1e13 halo at z = 0.3 by -25 to "
+            "+32 per cent, the prior's width",
             "prior"),
         "log10_t_ret": Param(
             0.3, (-1.0, 2.0), Flat(), "log10(t_dyn)",
