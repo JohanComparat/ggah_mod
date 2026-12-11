@@ -20,6 +20,12 @@ It provides `TorusSector.luminosity_function_6um` (every obscuration class, with
 `ObscurationParams.f_thick` (default 0.3, `F_THICK`) frees the Compton-thick fraction of Comparat et al. (2019), and `compton_thick_fraction` takes it as an argument; at the default every output is unchanged.
 `TorusSector.wise_selected_fraction` and `wise_occupation` model the WISE $W1 - W2 \ge 0.8$ selection (Stern et al. 2012) against the host's starlight and star-formation dust: the number weight of a volume-limited mid-IR AGN sample.
 
+**The heat of the budget reaches the gas profiles.**
+`sectors/hse.py` solves the hot gas of each halo in hydrostatic equilibrium within $R_\Delta$, on the gravitational entropy baseline of Voit et al. (2005) plus an excess $\Delta K$ that holds $E_{\rm th}$, at the gas mass the closure leaves.
+`HotGasDPM(feedback="closure", budget=ChannelBudget(...), hse=HydrostaticGas())` multiplies the fitted density and pressure by the heated solution over the unheated one, at fixed gas mass; without `hse=`, or at `f_th = 0`, every number is unchanged bit for bit.
+The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the undepleted entropy a $10^{13}\,h^{-1}M_\odot$ halo cannot be as gas-poor as the closure leaves it.
+`solve_hse` returns the profiles themselves, and `hot_fraction` the shock-heated share of the accreting gas.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**

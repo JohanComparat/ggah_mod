@@ -125,6 +125,18 @@
 .. automodule:: ggah_mod.sectors.radio
 ```
 
+## `ggah_mod.sectors.torus`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.torus
+```
+
+## `ggah_mod.sectors.hse`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.hse
+```
+
 ## `ggah_mod.sectors.ejecta`
 
 ```{eval-rst}

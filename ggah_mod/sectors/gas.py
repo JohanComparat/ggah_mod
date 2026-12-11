@@ -161,6 +161,8 @@ at the default parameters and modes is near that calibration, not on it.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -538,15 +540,51 @@ class DpmParams(SectorParams):
 # =========================================================================
 
 
-def _lg(amplitude):
+class ShapedAmplitude(NamedTuple):
+    r"""A gas amplitude :math:`A(M)` with a radial shape of its own per profile.
+
+    :class:`HotGasDPM` accepts it wherever it accepts
+    ``amplitude``: the density is multiplied by :math:`A\,R_n(x)` and the
+    pressure by :math:`A\,R_P(x)`, with :math:`x = r/R_\Delta`.
+    The ratios are held at their edge values outside the grid.
+    :class:`~ggah_mod.sectors.hse.HydrostaticGas` builds it.
+    """
+
+    a: jnp.ndarray
+    ln_x: jnp.ndarray
+    lg_n: jnp.ndarray
+    lg_p: jnp.ndarray
+    r_delta: jnp.ndarray
+
+    def lg(self, r, which):
+        r""":math:`\log_{10}[A\,R]` at the comoving radii ``r``, ``(NM, n)``."""
+        table = {"n": self.lg_n, "p": self.lg_p}[which]
+        r = jnp.asarray(r)
+        rd = jnp.atleast_1d(self.r_delta)
+        r2 = r if r.ndim > 1 else jnp.broadcast_to(r, (rd.shape[0], r.shape[-1]))
+        shape = jax.vmap(lambda q, t: jnp.interp(q, self.ln_x, t))(
+            jnp.log(jnp.maximum(r2, 1e-30) / rd[:, None]), table)
+        out = jnp.log10(self.a)[:, None] + shape
+        if r.ndim > 1:
+            return out
+        # 1-D radii: one halo at many radii, or one radius per halo
+        return out[0] if rd.shape[0] == 1 else jnp.diagonal(out)
+
+
+def _lg(amplitude, r=None, which="n"):
     r""":math:`\log_{10}A`, and exactly zero when no amplitude is given.
 
     Written as a log shift on the anchor rather than a multiplication of the
     profile, so that ``amplitude=None`` reproduces the shipped number bit for
     bit.
+    A :class:`ShapedAmplitude` also depends on the radius
+    ``r`` and on the profile, ``which`` = ``"n"`` (density) or ``"p"``
+    (pressure).
     """
     if amplitude is None:
         return 0.0
+    if isinstance(amplitude, ShapedAmplitude):
+        return amplitude.lg(r, which)
     a = jnp.log10(jnp.asarray(amplitude))
     # A per-halo amplitude arrives as (NM,) and the profiles are (NM, Nr) --
     # including inside `_uk`, where the radii are the quadrature's (NM, n_gl).
@@ -634,7 +672,7 @@ class HotGasDPM:
                  *, feedback: str = "none", feedback_pivot: float = 1e14,
                  agn=None, galaxies=None, energetics=None, coldgas=None,
                  scatter: str = "constant", n_scatter: int = 12,
-                 budget=None):
+                 budget=None, hse=None):
         """``n_gl`` comes from the backend unless it is given explicitly.
 
         :attr:`~ggah_mod.backend.Backend.n_gl` is 200 under ``ACCURATE`` and 64
@@ -673,6 +711,14 @@ class HotGasDPM:
         #: :func:`~ggah_mod.sectors.energetics.f_retained_energy`; so is a
         #: budget at its default parameters, bit for bit.
         self.budget = budget
+        if hse is not None and (budget is None or self.feedback == "none"):
+            raise ValueError("hse= thermalises the heat of a channel budget: "
+                             "build the sector with feedback='closure' and "
+                             "budget=ChannelBudget(...) as well")
+        #: Optional :class:`~ggah_mod.sectors.hse.HydrostaticGas`: the heat of
+        #: the budget reaches the density and pressure profiles.  ``None``
+        #: leaves it in :meth:`feedback_terms` only.
+        self.hse = hse
         if str(scatter) not in SCATTER_MODES:
             raise ValueError(f"unknown scatter mode {scatter!r}; expected "
                              f"one of {sorted(SCATTER_MODES)}")
@@ -744,7 +790,7 @@ class HotGasDPM:
         a_in = _slope(p, "alpha_in_n", "alpha_in_n_var", lm)[..., None]
         a_tr = _slope(p, "alpha_tr_n", "alpha_tr_n_var", lm)[..., None]
         a_out = _slope(p, "alpha_out_n", "alpha_out_n_var", lm)[..., None]
-        return (jnp.power(10.0, p.log10_ne_anchor + _lg(amplitude))
+        return (jnp.power(10.0, p.log10_ne_anchor + _lg(amplitude, r, "n"))
                 * self._shape_ratio(x, a_in, a_tr, a_out,
                                     self._per_halo(conc, r))
                 * jnp.power(hubble_e(z, cosmo), p.gamma_n)
@@ -766,7 +812,7 @@ class HotGasDPM:
         a_out = _slope(p, "alpha_out_p", "alpha_out_var", lm)
         conc = self._gas_conc(conc, m, cosmo, p)
         x = self._x(r, self._r_delta(m, z, cosmo, mdef), conc)
-        return (jnp.power(10.0, p.log10_pe_anchor + _lg(amplitude)) * C.K_B_KEV_PER_K
+        return (jnp.power(10.0, p.log10_pe_anchor + _lg(amplitude, r, "p")) * C.K_B_KEV_PER_K
                 * self._shape_ratio(x, a_in, a_tr,
                                     a_out[..., None], self._per_halo(conc, r))
                 * jnp.power(hubble_e(z, cosmo), p.gamma_p)
@@ -1401,11 +1447,21 @@ class HotGasDPM:
                 "own numbers.  Pass them through layer 4 -- they are declared "
                 "in `spectra.tracers.OPTIONAL_PEERS` -- or build the sector "
                 "with feedback='none', which asserts no coupling.")
-        return self.amplitude_from_budget(
-            field.m, field.z, field.cosmo, params,
-            self.feedback_budget(field, params, agn_params, galaxies_params,
-                                 coldgas_params),
+        f_hot = self.feedback_budget(field, params, agn_params,
+                                     galaxies_params, coldgas_params)
+        a = self.amplitude_from_budget(
+            field.m, field.z, field.cosmo, params, f_hot,
             conc=field.conc, m_pivot=self.feedback_pivot, mdef=field.mdef)
+        if self.hse is None:
+            return a
+        e_th = self.feedback_terms(field, agn_params, galaxies_params,
+                                   coldgas_params).e_th
+        heated = self.hse.amplitude(field, a, f_hot, e_th)
+        # The heat rearranges the gas within the aperture and adds none.
+        mass = [self.gas_mass(field.m, field.z, field.cosmo, params,
+                              conc=field.conc, mdef=field.mdef, amplitude=x)
+                for x in (a, heated)]
+        return heated._replace(a=a * (mass[0] / mass[1]))
 
     def weights(self, field, params: DpmParams,
                 view: str = "pressure", *, agn_params=None,

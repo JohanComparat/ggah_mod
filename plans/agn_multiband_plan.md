@@ -10,7 +10,7 @@ This file is self-contained: development can continue from it without the doc.
 2. The hard rule: **every new piece reduces to 1.7.7 bit for bit at its null setting.** `tests/test_budget.py::TestTheNullSettingIs177` checks this against goldens from the 1.7.7 tag. Run it after every change that touches `energetics.py`, `gas.py` or `agn.py`.
 3. Follow the repository's conventions. Every parameter is a `Param` with bounds, prior, unit, a `why` and a `kind` (`sectors/params.py`). Containers are `@sector_params` pytrees. No numpy on the traced path (`tests/test_sectors_paths.py`). Export new containers in `sectors/__init__.py` so the audits see them. Docstrings cite the papers.
 4. Pick the next open stage in "Status and next steps" below. Build it with identity, gradient and parity tests. Update this file's status table and `CHANGELOG.md`.
-5. Checks: `python -m pytest -q tests/test_budget.py tests/test_radio.py`, then `make check`.
+5. Checks: `python -m pytest -q tests/test_budget.py tests/test_radio.py tests/test_torus.py tests/test_hse.py`, then `make check`.
 
 ## 1. Goal
 
@@ -109,7 +109,7 @@ ggah_mod has no MAH yet: add one, for example Correa+15 or van den Bosch+14.
 
 A physics check: ε_AGN reaches 0.26–0.76 above 10¹⁴, while the radio census gives ε_kin/ε_r ≈ 0.04. So either the time weighting raises the effective coupling (early growth in shallow progenitors), or ε_kin rises with M_BH.
 
-### 3.5 Thermalisation in HSE (Part 4.4), `hse.py`, not built yet
+### 3.5 Thermalisation in HSE (Part 4.4), implemented in `hse.py`
 
 $$K\equiv\frac{kT}{n_e^{2/3}},\quad K(r)=1.32K_{200}\Big(\frac{r}{R_{200}}\Big)^{1.1}+\Delta K(r),\quad \frac{dP_{\rm tot}}{dr}=-\rho_g\frac{GM(<r)}{r^2},\quad P_e=Kn_e^{5/3},\quad P_{\rm tot}=\frac{P_{\rm th}}{1-\alpha_{\rm nt}(r)}$$
 
@@ -200,7 +200,7 @@ $$E_{\rm SN}+E_{\rm AGN}\ge\Delta U+\Delta W,\quad U=\frac32\frac{\mu_e}{\mu}\in
 | `sectors/budget.py` | channel split, split before ejection, later the time-weighted ⟨P_c⟩ integrals | f_th = 0 and E_kin = 0 give `f_retained_energy` |
 | `sectors/radio.py` | R1–R5 | not built unless asked |
 | `sectors/torus.py` | I1–I3, F_THICK free | F_THICK = 0.3 |
-| `sectors/hse.py` | K_grav + ΔK in HSE, f_hot | off; DPM unchanged |
+| `sectors/hse.py` | K_grav + ΔK in HSE, f_hot | `hse=None` or f_th = 0; DPM unchanged |
 | `sectors/agn_optical.py` | type-1 continuum (optical k_bol); type-2 narrow lines, split by `type1_erdf` | not built unless asked |
 | `sectors/quenching.py` | f_q from H, B and ram pressure | diagnostic only |
 | `spectra/tracers.py` | number tracers `agn_radio`, `agn_ir`, `agn_optical`; intensity tracers `radio_emission`, `ir_emission` via `emission_weights` ⟨N L⟩, ⟨N L²⟩ | existing tracers unchanged |
@@ -251,16 +251,23 @@ A parallel thread is collecting the AGN LFs.
 
 | Build step (Part 6.5 order) | Status |
 | --- | --- |
-| 1. Radio jet mode R1–R3, ⟨P_jet⟩(M_h,z) | **Done** (stage 1, f93d8d2). Defaults are provisional, not yet fitted to LoTSS |
+| 1. Radio jet mode R1–R3, ⟨P_jet⟩(M_h,z) | **Done** (stage 1, e3dbda7). Defaults are provisional, not yet fitted to LoTSS |
 | 2. Cores and SF R4, R5 | **Done** (stage 1). The fit to the Kondapally+22 RLF is open |
 | 3. IR torus I1 with Stalevski, I2 check, F_THICK free | **Done** (stage 2): `sectors/torus.py` (Stalevski+16 Table 1 inverted, τ₉.₇ = 3/5/10; 6 µm LF with σ_6 scatter; `stern15_residual`), `ObscurationParams.f_thick` free (default 0.3, bit-identical) |
 | 4. WISE selection I3 | **Done** (stage 3): `TorusSector.wise_selected_fraction`, `wise_occupation` (W1−W2 ≥ 0.8; host stars + SF dust + AGN power law α_mir; rest-frame, z ≲ 0.5). The fit to WISE counts and clustering jointly with the XLF is open |
 | 5. Budget split ε_qso E_rad + E_kin | **Done** (stage 1): `kinetic` = none / efficiency / radio (⟨P_kin⟩ × t_kin). Refit of the closure open |
-| 6. f_th: split before ejection | **Done** (stage 1). The HSE thermalisation (`hse.py`) is open |
+| 6. f_th: split before ejection | **Done** (stage 1) |
+| 7. HSE thermalisation, `hse.py` | **Done** (stage 4): `solve_hse`, `HydrostaticGas`, `hot_fraction`; `HotGasDPM(hse=...)` heats the fitted DPM. Cooling (r_cool, the derived f_th, f_surv) is open |
 | Time-weighted closure along a MAH (3.4) | Open: needs a MAH |
-| `agn_optical.py`, quenching, layer-4 tracers | Open. Suggested next: `hse.py` (reference state + ΔK), then the MAH and the time-weighted closure, then the tracers |
+| `agn_optical.py`, quenching, layer-4 tracers | Open. Suggested next: the MAH and the time-weighted closure, then the tracers |
 
 Stage 2 finding: the I2 check (Stern 15) gives residuals of +0.5 to +0.7 dex below L_X ≈ 10^43.1 and −0.3 to −0.45 dex above it. The step comes from the 0.05 dex wide obscured-fraction transition of the eROSITA × DESI MAP (`l_blend_width`): the covering factor drops from about 1 to about 0.35 there, and the type-1 torus ratio drops with it. The mid-IR data will therefore constrain the obscuration transition directly. The total 6 µm LF hardly depends on f_thick, because thin and thick AGN both get the type-2 view. f_thick is constrained by comparing it with the observed (absorbed) X-ray LF.
+
+Stage 4 findings (z = 0.2, 200m, default closure):
+
+- The equation of 3.5 with the undepleted K_grav has no solution in groups. At 10¹³ h⁻¹ M⊙ the hydrostatic gas holds at least f_gas = 0.090 (zero boundary pressure), and the closure leaves 0.073. The baseline therefore carries (f_gas/f_b)^(−a_K), with a_K = `k_depletion` = 2/3 (Pratt+10). Ejection then leaves kT unchanged, as the 1.7.7 closure does.
+- An absolute hydrostatic baseline does not reproduce the fitted DPM. At 0.1 R_Δ its pressure is 3.3 times the DPM's at 10¹³ and 1.4 times at 10¹⁵. The gas sector therefore applies heated/unheated ratios to the DPM, at fixed gas mass. The DPM fits already contain the heat of real haloes, so `log10_pe_anchor` has to be refitted whenever f_th > 0.
+- At f_th = 0.2, Y(<R_Δ) rises by 45, 22, 8 and 3 per cent at 10¹², 10¹³, 10¹⁴ and 10¹⁵ h⁻¹ M⊙, and L_X changes by +1, −34, −37 and −26 per cent, relative to the same budget without `hse=`. The heat leaves the density core, so L_X is the more sensitive of the two above 10¹³.
 
 Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. 5.6% of those galaxies are above 10²³ W/Hz at 150 MHz; Best+05 suggest 10–30% there.
 
@@ -272,7 +279,9 @@ Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² 
 - Cores use a constant k_bol; the `duras20` luminosity-dependent correction is not carried.
 - Which MAH should the time-weighted closure use? And t_ret and t_cool along it?
 - Is the DPM's thermal energy excess at 10¹²–10¹³ (5.8× and 2.3× virial) real, or an extrapolation?
-- Can a hydrostatic baseline be imposed without breaking the DPM fits to X-ray and tSZ?
+- A hydrostatic baseline does not reproduce the DPM fits (stage 4). Is the difference feedback (cooling, entropy redistribution), or the DPM?
+- The heated ratios are held constant beyond R_Δ, where the DPM profiles continue to `r_max_over_rdelta`; heat deposited there is not modelled.
+- With a uniform floor (`a_dep` = 0) the boundary pressure at R_Δ confines the heated gas. Should the heat expand it beyond R_Δ?
 - Does the shipped ε_AGN(M) (0.26–0.76 above 10¹⁴) survive once E_kin comes from radio? Is the needed coupling from time weighting or from ε_kin(M_BH)?
 - How should the AGN-host halo mass be calibrated well enough for the AGN × tSZ route?
 - How to recalibrate jet power against radio luminosity with Chandra/XMM cavities and LoTSS spectral ages (the main ERC risk)?
