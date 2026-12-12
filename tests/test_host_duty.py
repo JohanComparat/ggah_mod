@@ -320,3 +320,92 @@ class TestTheSatelliteHaloMassTilt:
         x0, eps = 0.5, 1e-4
         fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
         np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
+
+
+# -- the jet mode -------------------------------------------------------------
+
+def _radio(field, s, rp, gp):
+    r = s["radio"]
+    from ggah_mod.sectors import AgnParams
+    ap = AgnParams()
+    n_all = r.occupation(field, rp, ap, gp, r.log10_l150_min)
+    n_cen = r.occupation(field, rp, ap, gp, r.log10_l150_min, satellites=False)
+    nd = field.number_density
+    return float(nd(n_all - n_cen) / nd(n_all)), float(field.effective_bias(n_all))
+
+
+class TestTheJetHostTerms:
+
+    def test_fewer_satellite_jets_lower_the_satellite_fraction_and_bias(
+            self, chain):
+        from ggah_mod.sectors import RadioParams
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+        f0, b0 = _radio(field, s, RadioParams(), gp)
+        f1, b1 = _radio(field, s, RadioParams(f_sat_rl=0.3), gp)
+        f2, _ = _radio(field, s, RadioParams(gamma_sat_rl=0.5), gp)
+        assert f1 < f0 and b1 < b0 and f2 < f0
+
+    def test_kappa_puts_jets_at_the_centres_of_massive_haloes(self, chain):
+        """The bias rises.  The satellite fraction rises too (0.155 to 0.200
+        at kappa_rl = 0.5): the tilt is one at 1e13 h^-1 Msun, and most
+        central jets above 1e23 W/Hz are in lighter haloes, which lose them."""
+        from ggah_mod.sectors import AgnParams, RadioParams
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+        f0, b0 = _radio(field, s, RadioParams(), gp)
+        f1, b1 = _radio(field, s, RadioParams(kappa_rl=0.5), gp)
+        assert b1 > b0
+        r = s["radio"]
+        c0 = r.occupation(field, RadioParams(), AgnParams(), gp, 23.0,
+                          satellites=False)
+        c1 = r.occupation(field, RadioParams(kappa_rl=0.5), AgnParams(), gp,
+                          23.0, satellites=False)
+        lgm = np.log10(np.asarray(field.m))
+        ratio = np.asarray(c1 / c0)
+        assert np.all(ratio[lgm > 13.5] > 1.0) and np.all(ratio[lgm < 12.5] < 1.0)
+
+    def test_the_central_jet_duty_stays_below_one(self, chain):
+        from ggah_mod.sectors import RadioParams
+        from ggah_mod.sectors.agn import halo_mass_tilt
+        field, s = chain
+        r, p = s["radio"], RadioParams(kappa_rl=2.0)
+        f_rl = r.f_rl(r.lg_ms, p, field.z)
+        lgm = jnp.log10(field.m)
+        ft = f_rl[None, :] * halo_mass_tilt(lgm[:, None], p.kappa_rl,
+                                            f_rl[None, :])
+        # The smooth cap overshoots one by at most 1/(1 - ln 2/64) - 1.
+        assert float(jnp.max(ft)) <= 1.0 / (1.0 - np.log(2.0) / 64.0) + 1e-12
+
+    @pytest.mark.parametrize("log10_a", [-0.4, 0.5])
+    def test_the_star_forming_term_conserves_jets_at_fixed_mstar(self, chain,
+                                                                 log10_a):
+        from ggah_mod.sectors import RadioParams
+        field, s = chain
+        r, gp = s["radio"], galaxy_defaults("zumandelbaum15")
+        _, dn = r.stellar_mass_distribution(field, gp)
+        _, dn_j = r.jet_distribution(field, RadioParams(log10_a_sf_rl=log10_a),
+                                     gp)
+        w = field.dndm[None, :]
+        n = np.asarray(field.integrate(w * dn.T, axis=-1))
+        n_j = np.asarray(field.integrate(w * dn_j.T, axis=-1))
+        ok = n > 1e-12 * n.max()
+        np.testing.assert_allclose(n_j[ok], n[ok], rtol=1e-12)
+        assert not np.allclose(dn_j, dn)
+
+    @pytest.mark.parametrize("name,x0", [("kappa_rl", 0.3), ("f_sat_rl", 0.5),
+                                         ("log10_a_sf_rl", -0.4)])
+    def test_the_gradient_matches_finite_differences(self, chain, name, x0):
+        from ggah_mod.sectors import AgnParams, RadioParams
+        field, s = chain
+        r, gp = s["radio"], galaxy_defaults("zumandelbaum15")
+
+        def bias(x):
+            occ = r.occupation(field, RadioParams(**{name: x}), AgnParams(), gp,
+                               r.log10_l150_min)
+            return field.effective_bias(occ)
+
+        eps = 1e-4
+        fd = (bias(x0 + eps) - bias(x0 - eps)) / (2 * eps)
+        np.testing.assert_allclose(jax.grad(bias)(x0), fd, rtol=1e-5,
+                                   atol=1e-10)

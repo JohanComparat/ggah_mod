@@ -54,6 +54,16 @@ correction of the X-ray chain is not carried here).
 main sequence of :mod:`~ggah_mod.sectors.xrb` with its scatter and quenched
 offset.
 
+**(R6) Host terms of the jet mode.** At fixed stellar mass the jet duty cycle
+of a galaxy depends on where it sits and on its star formation
+(:meth:`RadioSector.jet_distribution`): a central's rises with its halo mass as
+:math:`(M_h/M_p)^{\kappa_{\rm RL}}` under the cap of R1, a satellite's is
+``f_sat_rl`` times :math:`(M_h/M_p)^{-\gamma_{\rm sat}^{\rm RL}}`, and a
+star-forming host's is ``10**log10_a_sf_rl`` times a quiescent one's, normalised
+so that the number of jets at fixed :math:`M_*` is unchanged, with
+:math:`M_p = 10^{13}\,h^{-1}M_\odot`.
+At their defaults the jets follow the galaxies, as in R1--R3.
+
 The three components are returned separately.  A luminosity function of the
 total is formed as the sum of the components' functions, which counts a galaxy
 once per component: exact where one component dominates a galaxy's luminosity,
@@ -80,7 +90,8 @@ import jax.numpy as jnp
 import numpy as np
 
 from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, LBOL_COEF, _smooth_min,
-                  duty, erdf, lstar_of_mstar)
+                  duty, erdf, halo_mass_tilt, host_duty_ratio, lstar_of_mstar)
+from .galaxies import _is_active
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
 
 __all__ = ["RadioParams", "RadioSector", "RADIO_COMPONENTS", "LOG10_LEDD_COEF",
@@ -135,6 +146,11 @@ class RadioParams(SectorParams):
     sf_mstar: float = 0.33
     sf_norm: float = 22.22
     sig_sf: float = 0.3
+    # -- host terms of the jet mode (stage 9) ----------------------------------
+    f_sat_rl: float = 1.0
+    gamma_sat_rl: float = 0.0
+    kappa_rl: float = 0.0
+    log10_a_sf_rl: float = 0.0
 
     _STATIC = ()
 
@@ -243,6 +259,60 @@ class RadioParams(SectorParams):
             "the scatter of L_150 at fixed SFR and M*; Smith et al. (2021) "
             "find SFRs good to < 0.5 dex once the mass term is included",
             "physical"),
+        "f_sat_rl": Param(
+            1.0, (0.0, 2.0), Gaussian(1.0, 0.5), "",
+            "the jet duty cycle of a satellite relative to a central of the "
+            "same stellar mass, at the pivot halo mass 1e13 h^-1 Msun "
+            "(RadioSector.jet_distribution). ONE IS THE STAGE-8 MODEL, BIT FOR "
+            "BIT, and the default: satellites follow the galaxies. Best et al. "
+            "(2007) find the brightest cluster galaxies more often radio-loud "
+            "than other galaxies of the same stellar mass, and Pan et al. "
+            "(2026, arXiv:2605.23750) find 75 per cent of the cluster-"
+            "associated FRI galaxies of LoTSS DR2 to be brightest cluster "
+            "galaxies; that preference for centrals in massive haloes is "
+            "kappa_rl's. The prior is centred on no preference at the pivot "
+            "and 0.5 wide, so a satellite three times less often radio-loud "
+            "is 1.3 sigma away; the box reaches 2 as f_duty_sat's does",
+            "prior"),
+        "gamma_sat_rl": Param(
+            0.0, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
+            "how the satellite jet duty falls with the host's halo mass, "
+            "f_sat_rl halo_mass_tilt(log10 M_h, -gamma_sat_rl, f_sat_rl), "
+            "(M_h/1e13 h^-1 Msun)^(-gamma_sat_rl) capped so that the relative "
+            "duty stays below about one, in the field's mass definition. "
+            "ZERO IS THE STAGE-8 MODEL, BIT FOR BIT. No measurement of the "
+            "slope is adopted: the prior is that of AgnParams.gamma_sat",
+            "prior"),
+        "kappa_rl": Param(
+            0.0, (-1.0, 2.0), Gaussian(0.3, 0.3), "",
+            "how the jet duty of a central rises with its halo mass, f_RL,cen "
+            "= f_RL(M*) halo_mass_tilt(log10 M_h, kappa_rl, f_RL(M*)), "
+            "(M_h/1e13 h^-1 Msun)^kappa_rl capped smoothly at one, for the "
+            "hot-halo fuelling that puts luminous radio AGN at the centres of "
+            "groups and clusters. ZERO IS THE STAGE-8 MODEL, BIT FOR BIT, and "
+            "the default. The fraction of radio AGN in clusters rises with "
+            "radio luminosity at fixed stellar mass (Croston et al. 2019, "
+            "LoTSS DR1), and brightest cluster galaxies are more often "
+            "radio-loud than other galaxies of their stellar mass (Best et "
+            "al. 2007). The prior, 0.3 +- 0.3, is a factor 2 per decade of "
+            "halo mass, and admits none at 1 sigma; it is a reading of these "
+            "trends, not a fit",
+            "prior"),
+        "log10_a_sf_rl": Param(
+            0.0, (-2.0, 1.0), Gaussian(-0.4, 0.3), "",
+            "log10 of the jet duty cycle of a star-forming host relative to a "
+            "quiescent one at fixed M*, applied through "
+            "host_duty_ratio(1 - f_q, 1 - f_bar_q, log10_a_sf_rl), normalised "
+            "so that the number of jets at fixed M* does not change. ZERO IS "
+            "THE STAGE-8 MODEL, BIT FOR BIT, and the default. The prior is "
+            "Kondapally et al. (2022, Sec. 5, Fig. 10): at M* = 1e11 Msun the "
+            "LERG fraction of star-forming hosts rises by a factor of about 4 "
+            "from 0.3 < z < 0.5 to z ~ 1.5, where it slightly exceeds that of "
+            "quiescent hosts, which does not evolve; at z < 0.5 a star-forming "
+            "host is therefore 2.5-4 times less often a LERG, -0.4 +- 0.3. "
+            "Their stellar-mass slopes differ (beta = 1.5 against 2.5), which "
+            "this normalisation does not carry",
+            "prior"),
     }
 
 
@@ -488,6 +558,82 @@ class RadioSector:
                          f"of {RADIO_COMPONENTS + ('total',)}")
 
     # -- per halo ----------------------------------------------------------
+    def _distribution_parts(self, field, galaxy_params):
+        r"""``(cen, sat)``: the central's and the satellites' galaxies per
+        halo per dex on :attr:`lg_ms`, each of shape ``(NM, N*)`` and cut at
+        ``lg_mstar_min`` (:meth:`stellar_mass_distribution`)."""
+        lgm = jnp.log10(field.m)
+        h, z = field.cosmo.h, field.z
+        mu = self.agn.log10_mstar(lgm, galaxy_params, h=h, z=z)
+        sig = jnp.maximum(self.agn.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        u = (self.lg_ms[None, :] - mu[:, None]) / sig[:, None]
+        cen = jnp.exp(-0.5 * u ** 2) / (sig[:, None] * math.sqrt(2 * math.pi))
+        cut = (self.lg_ms >= self.agn.lg_mstar_min)[None, :]
+        _, sat = self.agn.galaxies.satellite_csmf_msun(
+            field, galaxy_params, lg_ms_msun=self.lg_ms)
+        return jnp.where(cut, cen, 0.0), jnp.where(cut, jnp.asarray(sat).T, 0.0)
+
+    @staticmethod
+    def jet_host_terms_active(p: RadioParams) -> bool:
+        r"""Whether a host term of the jet mode can move a number: any of
+        ``f_sat_rl`` away from one, ``gamma_sat_rl``, ``kappa_rl`` or
+        ``log10_a_sf_rl`` away from zero, or any value under tracing."""
+        return (_is_active(getattr(p, "f_sat_rl", 1.0) - 1.0)
+                or any(_is_active(getattr(p, n, 0.0)) for n in
+                       ("gamma_sat_rl", "kappa_rl", "log10_a_sf_rl")))
+
+    def jet_distribution(self, field, p: RadioParams, galaxy_params, *,
+                         satellites=True):
+        r"""``(lg_ms, dn)``: :meth:`stellar_mass_distribution` with each galaxy
+        weighted by the host terms of its jet duty cycle, shape ``(NM, N*)``:
+
+        .. math::
+
+            \frac{{\rm d}N^{\rm jet}}{{\rm d}\lg M_*} =
+                \frac{{\rm d}N_{\rm c}}{{\rm d}\lg M_*}\,t_{\kappa}(M_h, M_*)
+                \,D_{\rm c} + \frac{{\rm d}N_{\rm s}}{{\rm d}\lg M_*}\,
+                f_{\rm sat}^{\rm RL}\,t_{\gamma}(M_h)\,D_{\rm s},
+
+        with :math:`t_\kappa` = :func:`~ggah_mod.sectors.agn.halo_mass_tilt`
+        of ``kappa_rl`` and :math:`f_{\rm RL}(M_*)` (so that
+        :math:`f_{\rm RL}t_\kappa` stays below one), :math:`t_\gamma` that of
+        ``-gamma_sat_rl`` and ``f_sat_rl``, and
+        :math:`D_x` = :func:`~ggah_mod.sectors.agn.host_duty_ratio` of
+        :math:`1 - f_q^x` and :math:`1 - \bar f_q(M_*)` with ``log10_a_sf_rl``.
+        :math:`\bar f_q` is
+        :meth:`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` over
+        this sector's own centrals and satellites, so the number of jets at
+        fixed :math:`M_*` does not depend on ``log10_a_sf_rl``.
+        At the null of all four parameters it is
+        :meth:`stellar_mass_distribution`, bit for bit.
+        The jet terms (:meth:`mean_jet_power`, :meth:`occupation`,
+        :meth:`luminosity_function` of the jet) integrate it; the cores (R4)
+        and star formation (R5) do not.
+        """
+        if not self.jet_host_terms_active(p):
+            return self.stellar_mass_distribution(field, galaxy_params,
+                                                  satellites=satellites)
+        cen, sat = self._distribution_parts(field, galaxy_params)
+        lgm = jnp.log10(field.m)
+        f_rl = self.f_rl(self.lg_ms, p, field.z)
+        w_c = halo_mass_tilt(lgm[:, None], p.kappa_rl, f_rl[None, :])
+        w_s = p.f_sat_rl * halo_mass_tilt(lgm, -p.gamma_sat_rl,
+                                          p.f_sat_rl)[:, None]
+        if _is_active(p.log10_a_sf_rl):
+            gal = self.agn.galaxies
+            f_bar = gal.mean_red_fraction(field, galaxy_params, self.lg_ms,
+                                          dn_cen=cen.T, dn_sat=sat.T)
+            ms = self.lg_ms[:, None]
+            f_c = gal.red_fraction(field, galaxy_params, "cen", log10_mstar=ms)
+            f_s = gal.red_fraction(field, galaxy_params, "sat", log10_mstar=ms)
+            sf_bar = (1.0 - f_bar)[:, None]
+            w_c = w_c * host_duty_ratio(1.0 - f_c, sf_bar, p.log10_a_sf_rl).T
+            w_s = w_s * host_duty_ratio(1.0 - f_s, sf_bar, p.log10_a_sf_rl).T
+        dn = cen * w_c
+        if satellites:
+            dn = dn + sat * w_s
+        return self.lg_ms, dn
+
     def stellar_mass_distribution(self, field, galaxy_params, *,
                                   satellites=True):
         r"""``(lg_ms, dn)``: galaxies per halo per dex of physical
@@ -499,19 +645,8 @@ class RadioSector:
         satellites are the galaxy sector's conditional stellar-mass function,
         both cut at the AGN sector's ``lg_mstar_min`` as its black holes are.
         """
-        lgm = jnp.log10(field.m)
-        h, z = field.cosmo.h, field.z
-        mu = self.agn.log10_mstar(lgm, galaxy_params, h=h, z=z)
-        sig = jnp.maximum(self.agn.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
-        u = (self.lg_ms[None, :] - mu[:, None]) / sig[:, None]
-        cen = jnp.exp(-0.5 * u ** 2) / (sig[:, None] * math.sqrt(2 * math.pi))
-        cut = (self.lg_ms >= self.agn.lg_mstar_min)[None, :]
-        dn = jnp.where(cut, cen, 0.0)
-        if satellites:
-            _, sat = self.agn.galaxies.satellite_csmf_msun(
-                field, galaxy_params, lg_ms_msun=self.lg_ms)
-            dn = dn + jnp.where(cut, jnp.asarray(sat).T, 0.0)
-        return self.lg_ms, dn
+        cen, sat = self._distribution_parts(field, galaxy_params)
+        return self.lg_ms, (cen + sat if satellites else cen)
 
     def mean_jet_power(self, field, p: RadioParams, ap: AgnParams,
                        galaxy_params, *, satellites=True):
@@ -525,9 +660,11 @@ class RadioSector:
             \langle P_{\rm jet}\rangle(M_*).
 
         The input to the kinetic channel of :mod:`~ggah_mod.sectors.budget`.
+        The galaxies carry the host terms of their jet duty cycle
+        (:meth:`jet_distribution`).
         """
-        lg, dn = self.stellar_mass_distribution(field, galaxy_params,
-                                                satellites=satellites)
+        lg, dn = self.jet_distribution(field, p, galaxy_params,
+                                       satellites=satellites)
         pj = self.mean_jet_power_given_mstar(lg, p, ap, z=field.z)
         return jnp.trapezoid(dn * pj[None, :], lg, axis=-1)
 
@@ -535,9 +672,10 @@ class RadioSector:
                    log10_l150_min, *, satellites=True):
         r"""Mean number of jet-mode radio AGN brighter than
         ``log10_l150_min`` [W/Hz at 150 MHz] per halo, shape ``(NM,)``: the
-        number weight of a luminosity-limited radio-AGN sample."""
-        lg, dn = self.stellar_mass_distribution(field, galaxy_params,
-                                                satellites=satellites)
+        number weight of a luminosity-limited radio-AGN sample, with the
+        host terms of :meth:`jet_distribution`."""
+        lg, dn = self.jet_distribution(field, p, galaxy_params,
+                                       satellites=satellites)
         frac = self.jet_fraction_above(lg, log10_l150_min, p, ap, z=field.z)
         return jnp.trapezoid(dn * frac[None, :], lg, axis=-1)
 
@@ -553,12 +691,25 @@ class RadioSector:
             \frac{{\rm d}P}{{\rm d}\log L}(L|M_*).
 
         Galaxies in haloes off the field's mass grid are not counted.
+        The jet's galaxies carry the host terms of :meth:`jet_distribution`,
+        in ``"jet"`` and in ``"total"``; the cores and star formation do not.
         """
         lg, dn = self.stellar_mass_distribution(field, galaxy_params)
         pdf = self.p_log10_l150(lg, p, ap, component=component, z=field.z,
                                 xp=xp, red_fraction=red_fraction)
         smf = jnp.trapezoid(dn * field.dndm[:, None], field.m, axis=0)
-        return jnp.trapezoid(smf[:, None] * pdf, lg, axis=0)
+        integrand = smf[:, None] * pdf
+        if self.jet_host_terms_active(p) and component in ("jet", "total"):
+            _, dn_j = self.jet_distribution(field, p, galaxy_params)
+            smf_j = jnp.trapezoid(dn_j * field.dndm[:, None], field.m, axis=0)
+            if component == "jet":
+                integrand = smf_j[:, None] * pdf
+            else:
+                # The jet's correction added to the shared sum, so that at the
+                # null it adds an exact zero.
+                pdf_j = self.p_log10_l150_jet(lg, p, ap, z=field.z)
+                integrand = integrand + (smf_j - smf)[:, None] * pdf_j
+        return jnp.trapezoid(integrand, lg, axis=0)
 
     def weights(self, field, params: RadioParams, agn_params: AgnParams,
                 galaxy_params):
