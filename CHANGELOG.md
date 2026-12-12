@@ -43,6 +43,9 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 
 **Radio and mid-IR AGN as layer-4 tracers.**
 `"agn_radio"` (jet-mode radio AGN above `RadioSector(log10_l150_min=23.0)`) and `"agn_ir"` (AGN with W1 − W2 ≥ `TorusSector(cut=0.8)`) are discrete tracers: centrals at the halo centre, satellites on the galaxy sector's satellite profile, each sector built on the AGN sector's black holes.
+**Documentation.**
+`docs/layer3_agn_multiband.md` documents the budget, the hydrostatic heat, the accretion history and the radio, mid-IR and optical sectors and tracers, and shows their validation at the defaults against published luminosity functions, radio-loud fractions, surface densities and clustering, from the calibration repository's script.
+
 **Corrections from a reference audit.**
 `RadioParams.sig_cav` is 1.30 dex, the scatter of log L at fixed jet power that the 0.78 dex orthogonal scatter of Cavagnolo et al. (2010) implies at their slope of 0.75.
 The WISE wavelengths of `sectors/torus.py` are the isophotal 3.3526 and 4.6028 µm of Wright et al. (2010), those of the Jarrett et al. (2011) zero points.

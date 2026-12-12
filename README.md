@@ -57,9 +57,10 @@ Optional extras add the rest, e.g. `pip install "ggah_mod[reference]"`:
 | `backends` | `camb` | CAMB, the alternative Boltzmann backend |
 | `cobaya` | `cobaya` | `ggah_mod.interfaces.cobaya`, a cobaya `Theory` |
 | `hmf` | `emu_hmf` | the optional `tinker08_csst` recalibration of `tinker08` |
+| `history` | `diffmah` | the AGN energy along the mean accretion history (`BudgetParams(timing="history")`) |
 | `tables` | `soxs` | regenerating the shipped APEC cooling table |
 | `tutorials` | `matplotlib`, `pooch`, `jupyterlab`, `scipy`, `colossus`, `pandas` | the Paper I tutorials in `tutorials/` |
-| `dev` | `pytest`, `pytest-cov`, `pytest-xdist`, `astropy`, `colossus`, `camb`, `emu_hmf` | the test suite |
+| `dev` | `pytest`, `pytest-cov`, `pytest-xdist`, `astropy`, `colossus`, `camb`, `emu_hmf`, `diffmah` | the test suite |
 | `docs` | `sphinx`, `furo`, `myst-nb`, `sphinx-copybutton`, `sphinxcontrib-bibtex` | building the documentation |
 
 With conda or mamba,

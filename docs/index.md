@@ -40,6 +40,7 @@ layer1_cosmology
 layer2_halos
 layer3_galaxies
 layer3_agn
+layer3_agn_multiband
 layer3_hot_gas
 closure_options
 layer4_spectra

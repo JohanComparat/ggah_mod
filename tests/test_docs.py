@@ -33,7 +33,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
 DOCS = ROOT / "docs"
 PAGES = ("overview.md", "layer1_cosmology.md", "layer2_halos.md",
-         "layer3_galaxies.md", "layer3_agn.md", "layer3_hot_gas.md",
+         "layer3_galaxies.md", "layer3_agn.md", "layer3_agn_multiband.md",
+         "layer3_hot_gas.md",
          "layer4_spectra.md", "layer5_observables.md",
          "layer6_covariance.md")
 NOTEBOOKS = sorted((DOCS / "notebooks").glob("*.ipynb"))
