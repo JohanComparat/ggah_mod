@@ -287,6 +287,56 @@ Stage 4 findings (z = 0.2, 200m, default closure):
 
 Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² erg/s at M* = 10^11.5. With the scatter of log L at fixed P_jet corrected to 1.30 dex (stage 6 audit; Cavagnolo+10 quote 0.78 dex orthogonal to the relation), 4.1% of those galaxies are above 10^23.7 W/Hz at 150 MHz (2.8% at 0.78 dex), the 150 MHz equivalent of the 10²³ W/Hz at 1.4 GHz at which Best+05 find 10–30%. The jet duty cycle is too low by a factor of 3–7.
 
+## 5b. Stage 9 plan: each wavelength selects its own centrals and satellites
+
+**Why.** The joint refit of the AGN chain (run 100, calibration repository) reaches the published biases only by making satellites as active as centrals (`f_duty_sat` ≈ 1.05 instead of 0.046), which contradicts the low satellite fractions measured at every wavelength (< 20 %; Leauthaud+15 18 ± 2 % from lensing; Shen+13; Comparat+23) and degrades the small-scale X-ray cross-correlation. The evidence (review talk, June 2025) points to selections that differ in host and in position in the halo:
+- high-L radio AGN live in 10¹³–10¹⁵ h⁻¹ M⊙ haloes, at cluster centres, with a cluster association that grows with radio luminosity (Croston+19, Pan+25); f_RL rises steeply with M* (Sabater+19; Kondapally+22, +25 for LERGs, flatter for HERGs);
+- obscured AGN sit in 10¹³–10¹⁴ (Powell+18 in X-rays at matched L, z, M*, λ; DiPompeo+17 and Petter+23 in the mid-IR), unobscured X-ray, optical, mid-IR and low-L radio AGN in 10¹²–3×10¹³;
+- the radial density of X-ray AGN in massive haloes is suppressed relative to galaxies, and luminous quasars avoid clusters;
+- at M* < 10^10.5 optical AGN are more often centrals than control galaxies (Wang & Li 2019).
+
+Mendez et al. (2016) is not used, as a benchmark or as an argument: its uncertainties are underestimated for the size of its samples.
+
+Today the radiative chain (X-ray, and through it `agn_optical` and `agn_ir`) has one satellite factor, `f_duty_sat`, independent of halo mass, and the obscured fraction of satellites carries no halo-mass tilt; the jet mode's satellites follow the galaxies (`radio_loud_duty` at each satellite's M*) with no preference for centrals.
+The plan keeps one black-hole population (one M_BH–M* relation, one ERDF shape) and adds where the phases occur.
+
+### H1. Satellite duty cycles that depend on halo mass, per accretion mode
+
+- Radiative mode: `AgnParams.gamma_sat` (default 0),
+
+  f_sat^rad(M_h) = f_duty_sat · smin₆₄[(M_h/M_p)^(−γ_sat), 1/f_duty_sat],  M_p = 10¹³ h⁻¹ M⊙ (static, in the field's mass definition).
+
+  Applied inside the satellite integrals of `satellite_occupation`, `xlf` and `_branch_xlfs`, where the (N_*, N_M) kernel already exists (the halo-mass weight moves inside `field.integrate`).
+- Jet mode: `RadioParams.f_sat_rl` (default 1, today's behaviour) and `gamma_sat_rl` (default 0), the same form; plus a central term `kappa_rl` (default 0), f_RL,cen = f_RL(M*) · (M_h/M_p)^κ_RL under the same smooth cap, for the hot-halo fuelling that puts luminous radio AGN at cluster centres.
+- Obscured satellites (optional, H1c): the halo-mass tilt `l_blend_m_amp` applied to satellites through the luminosity moment evaluated on a coarse host-mass grid (about 12 nodes) and interpolated, if the cost allows; otherwise stated as a limit.
+
+### H2. The host's star-formation state
+
+- `GalaxySector.red_fraction(log10m, role)` returns f_q^c(M_h) and f_q^s(M_h) (Zu & Mandelbaum 2016 Eqs. 12–13, and the M* term of the separable form where chosen), translated to the field's mass definition with `translate_mass`.
+- Radiative mode, `AgnParams.log10_a_q` (default 0): the duty of a quiescent host relative to a star-forming one at fixed M*, normalised so that the number of AGN at fixed M* is unchanged,
+
+  D_rad(M*, M_h, role) = [(1 − f_q) + f_q A_q] / [(1 − f̄_q(M*)) + f̄_q(M*) A_q],  A_q = 10^log10_a_q,
+
+  with f̄_q(M*) the galaxy population's quenched fraction at that M*. At first order the luminosity functions do not move and A_q acts on clustering; A_q < 1 suppresses satellites and massive-halo centrals, as the X-ray satellite fractions ask. Aird+18 (star-forming) and Aird+19 (quiescent) give P(λ | M*) per host type and set the prior; a break offset per type (`log10_lstar_q`) is the second step if the data ask.
+- Jet mode, `RadioParams.log10_a_sf_rl` (default 0): the same form with the roles of the types swapped (the jet duty of a star-forming host relative to a quiescent one), constrained by the LERG and HERG fractions against M* split by host type (Kondapally+22, +25).
+- Satellites are more often quenched than centrals at fixed M*, and f_q rises with M_h: the host term alone moves the satellite fractions and the halo masses of each selection in the observed directions; the explicit γ terms of H1 remain as residual freedom.
+
+### H3. Data, validation and refit
+
+- Transcriptions with provenance (calibration repository): satellite fractions (Leauthaud+15, Shen+13, Comparat+23), the central fraction of AGN against M* (Wang & Li 2019), radio cluster association against L₁₅₀ (Croston+19, Pan+25), P(λ | M*) per host type (Aird+18, +19), LERG and HERG fractions per host type (Kondapally+22, +25), obscured and unobscured clustering (Powell+18, Petter+23, our WISE unobscured measurement).
+- Validation (script 98): per wavelength, ⟨N_cen⟩ and ⟨N_sat⟩ against M_h, f_sat and the mean halo mass, next to the luminosity functions and biases.
+- Refit (run 102) after run 101, freeing `gamma_sat`, `log10_a_q`, `f_sat_rl`, `gamma_sat_rl`, `kappa_rl`, `log10_a_sf_rl` with `f_duty_sat`.
+
+### Order, tests and constraints
+
+1. `GalaxySector.red_fraction` and its test against `colour_bin_occupation`.
+2. H2 radiative (centrals and satellites), then H1 radiative; `agn_optical` and `agn_ir` inherit both through the chain.
+3. H1 and H2 for the jet mode.
+4. H1c if affordable.
+5. Literature, validation panels, refit, docs.
+
+Every new parameter is a `Param` with bounds, prior, unit and reason; every default is the null (1.7.7 bit for bit, and the stage-8 radio defaults unchanged); tests: null settings, number conservation of D at fixed M*, f_sat falling with γ_sat, gradients against finite differences, the three audits (`invert_monotone`, MAY_NAME_ONE for M_p and the zu16 masses, no numpy on the traced path). Built in a separate worktree, so the running refit, which imports this one, is not disturbed.
+
 ## 6. Open questions
 
 - SPHEREx local IR AGN sample (0.02 < z < 0.3, selection on the rest 3.5–4.5 µm hot-dust share or f(3.7 µm)/f(1.6 µm)): **postponed** until the SPHEREx High Reliability Source Catalog (due August 2027); there is no SPHEREx catalogue yet, and the design note is kept with the private development records.
