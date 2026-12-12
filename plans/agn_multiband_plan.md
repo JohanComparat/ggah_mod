@@ -318,7 +318,7 @@ The plan keeps one black-hole population (one M_BH–M* relation, one ERDF shape
 
   D_rad(M*, M_h, role) = [(1 − f_q) + f_q A_q] / [(1 − f̄_q(M*)) + f̄_q(M*) A_q],  A_q = 10^log10_a_q,
 
-  with f̄_q(M*) the galaxy population's quenched fraction at that M*. At first order the luminosity functions do not move and A_q acts on clustering; A_q < 1 suppresses satellites and massive-halo centrals, as the X-ray satellite fractions ask. Aird+18 (star-forming) and Aird+19 (quiescent) give P(λ | M*) per host type and set the prior; a break offset per type (`log10_lstar_q`) is the second step if the data ask.
+  with f̄_q(M*) the galaxy population's quenched fraction at that M*. At first order the luminosity functions do not move and A_q acts on clustering; A_q < 1 suppresses satellites and massive-halo centrals, as the X-ray satellite fractions ask. Aird+18 (arXiv:1705.01132; star-forming and quiescent) and Aird+19 (arXiv:1810.04683; against SFR) give P(λ | M*) per host type and set the prior; a break offset per type (`log10_lstar_q`) is the second step if the data ask.
 - Jet mode, `RadioParams.log10_a_sf_rl` (default 0): the same form with the roles of the types swapped (the jet duty of a star-forming host relative to a quiescent one), constrained by the LERG and HERG fractions against M* split by host type (Kondapally+22, +25).
 - Satellites are more often quenched than centrals at fixed M*, and f_q rises with M_h: the host term alone moves the satellite fractions and the halo masses of each selection in the observed directions; the explicit γ terms of H1 remain as residual freedom.
 
@@ -342,17 +342,42 @@ Every new parameter is a `Param` with bounds, prior, unit and reason; every defa
 
 - `GalaxySector.red_fraction(field, params, role, *, log10_mstar=None)`: Zu & Mandelbaum (2016) Eqs. 12–13 at $M_{200m}$ (the field's masses translated with `translate_mass`; `ZU16_MASS_DEFINITION` in `occupation.py`, on the MAY_NAME_ONE list), with the Peng et al. (2010) $M_*$ term for the separable forms. It takes the field rather than bare masses, because the translation needs the concentrations. Missing quenching parameters fall back to the `GalaxyParams` (LS10) defaults: `galaxy_defaults("zumandelbaum15")` carries none. `mean_red_fraction` is $\bar f_q(M_*)$ over given or default stellar-mass distributions. Tested against the zu16 colour occupations, `colour_bin_occupation` (hybrid, separable) and the red stellar-mass function.
 - H2 radiative: `AgnParams.log10_a_q` (0; box −2 to 1; prior −0.5 ± 0.3 from Aird et al. 2018, Sec. 3.3: quiescent duty 2–6 times lower at z < 1). `host_duty_ratio` is written as $[1 + f_q(A-1)]/[1 + \bar f_q(A-1)]$, exactly one at $A = 1$. $\bar f_q$ is over the AGN sector's own hosts (`AgnSector.host_population`): each central at its mean $M_*$, as `central_duty` counts it, plus the satellites' CSMF. Centrals: `central_host_factor` in `p_active_loglx_given_m` (needs `field=`; `history.py` passes `host=False`) and in `active_bhmf`; satellites: `satellite_host_factor` inside `_satellite_kernel`, so `satellite_occupation`, `xlf`, `_branch_xlfs`, `validity_cost`, the torus and the optical sectors inherit it.
-- H1 radiative: `AgnParams.gamma_sat` (0; box −1 to 3; prior 0 ± 0.5, no measurement adopted). `halo_mass_tilt` = smin₆₄[(M_h/M_p)^s, 1/f]/smin₆₄[1, 1/f], M_p = 10¹³ h⁻¹ M⊙ (`LG_MH_TILT_PIVOT`, field's definition). The denominator (a deviation from the formula above) keeps f_duty_sat's meaning at M_p for any f_duty_sat, so the null is exact also at f_duty_sat > 0.6, where smin(1, 1/f) < 1 (run 100's 1.05).
+- H1 radiative: `AgnParams.gamma_sat` (0; box −1 to 3; prior 0 ± 0.5, no measurement adopted) and `lg_mh_sat_pivot` (13.0; box 12–14.5; flat; field's definition). After the first build (pivot-normalised power laws, which boosted satellites below the pivot, finding 2 below) the terms are one-sided: S = exp[−γ softplus(ln M_h/M_p)] = (1 + M_h/M_p)^−γ (`halo_mass_suppression`), exactly one at γ = 0 and one well below M_p. The jet mode's κ_RL boost is the same function with −κ, inside the cap of f_RL (`capped_boost` = smin₆₄[B, 1/f]/smin₆₄[1, 1/f], exactly one at B = 1), about `RadioParams.lg_mh_rl_pivot`.
+- Quenching fallback: galaxy parameters without the zu16 quenching set (`galaxy_defaults("zumandelbaum15")`) use `ZU16_PUBLISHED`, Zu & Mandelbaum's own fit, the companion of the zu15 occupation; the LS10 colour fit is used only when passed.
 - Jet mode: `RadioParams.f_sat_rl` (1; prior 1.0 ± 0.5), `gamma_sat_rl` (0; 0 ± 0.5), `kappa_rl` (0; 0.3 ± 0.3: Croston et al. 2019, Best et al. 2007, Pan et al. 2026 arXiv:2605.23750), `log10_a_sf_rl` (0; −0.4 ± 0.3, Kondapally et al. 2022 Fig. 10) through `RadioSector.jet_distribution`, read by `mean_jet_power` (so the budget's kinetic channel), `occupation` and the jet's `luminosity_function`. Cores (R4) and SF (R5) carry no host term.
 - Not built: H1c. The coarse host-mass grid would cost little ((N_*, 12, N_lx) ≈ 1.6 × 10⁶ nodes) but touches six satellite paths and the catalogue selection; stated as a limit in `satellite_occupation`. Also without host terms: the history's centrals, the radio cores, `xrb.py`'s satellite share.
 - Bit-identity: `tests/goldens/stage9_null.npz` (21 outputs of the X-ray, mid-IR, optical and radio chains at z = 0.3, from a clean export of 33459cc) equal to the last bit, both with the terms skipped (concrete null) and with them evaluated (forced, the traced path).
 
-### Stage 9 findings (z = 0.3, defaults, `zumandelbaum15` with the LS10 quenching defaults)
+### Stage 9 findings of the first build (z = 0.3, defaults, `zumandelbaum15` with the LS10 quenching defaults)
 
 - **Satellites are not more quenched than centrals at the stellar masses of the AGN.** At the LS10 quenching defaults (lg_mh_qc = 11.845, μ_c = 1.531; lg_mh_qs = 12.844, μ_s = 0.621) the quenched fraction of centrals (with their stellar-mass scatter) is 0.12, 0.32, 0.69, 0.93, 0.99 at log M* = 9.5, 10, 10.5, 11, 11.5, and of satellites 0.72, 0.71, 0.74, 0.84, 0.96; counted at their mean stellar mass, as the AGN sector counts them, centrals are 0.85 and 1.00 quenched at 10^10.5 and 10^11. Above 10^10.7 M⊙, where the X-ray duty cycle (slope 2.12) puts the AGN, centrals are the more quenched. So A_q < 1 lowers the bias but *raises* the satellite fraction (X-ray, L_X > 10^43: f_sat 0.0105 → 0.0122, b 0.993 → 0.985 at log10_a_q = −0.5). With Zu & Mandelbaum's published SDSS values (`ZU16_PUBLISHED`) the satellite fraction falls (L_X > 10^42: 0.0136 → 0.0126, against 0.0136 → 0.0169 at the LS10 values). The plan's statement that the host term alone moves the satellite fractions in the observed direction holds only for the published quenching parameters.
 - **The pivot makes γ and κ redistribute rather than suppress.** The tilts are one at 10¹³ h⁻¹ M⊙, so γ_sat > 0 boosts satellites in lighter hosts (up to 1/f_duty_sat = 21.7 below ~10^10.3 h⁻¹ M⊙ at γ = 0.5) and the X-ray satellite fraction is not monotonic (0.0136, 0.0124, 0.0193 at γ_sat = 0, 0.5, 1; L_X > 10^42); the bias falls monotonically. κ_RL = 0.5 removes central jets below 10¹³ (most of the central radio AGN above 10²³ W/Hz) and adds them above: the radio bias rises 1.462 → 1.651 and the satellite fraction rises 0.155 → 0.200, with fewer radio AGN (2.83 → 2.19 × 10⁻⁴ h³ Mpc⁻³). A refit should free f_duty_sat with γ_sat and log10_f_rl0 with κ_RL.
 - **Number conservation.** The identity Σ_hosts n D = n at fixed M* is exact (1e-12) over the AGN sector's hosts. The selected AGN numbers move by −3.7 % (L_X > 10^43) and −5 % (10^42) at log10_a_q = −0.5, because the central's luminosity kernel at fixed halo mass is wider than a satellite's at fixed M*. With the central's scatter included in $\bar f_q$ (the galaxy population's) the move was −13 %; hence the sector's own bookkeeping.
-- Demonstration (z = 0.3; X-ray L_X > 10^43 hard; agn_ir W1−W2 ≥ 0.8; agn_radio L_150 > 10²³ W/Hz): defaults f_sat/b = 0.0105/0.993, 0.0090/0.935, 0.155/1.462; log10_a_q = −0.5, γ_sat = 0.5, f_sat_rl = 0.3, κ_RL = 0.5 together: 0.0151/0.980, 0.0130/0.924, 0.070/1.538.
+- Demonstration of the first build (pivot-normalised terms, LS10 fallback; z = 0.3; X-ray L_X > 10^43 hard; agn_ir W1−W2 ≥ 0.8; agn_radio L_150 > 10²³ W/Hz): defaults f_sat/b = 0.0105/0.993, 0.0090/0.935, 0.155/1.462; log10_a_q = −0.5, γ_sat = 0.5, f_sat_rl = 0.3, κ_RL = 0.5 together: 0.0151/0.980, 0.0130/0.924, 0.070/1.538.
+
+### Stage 9 follow-up: one-sided halo-mass terms and the published quenching fallback
+
+Findings 1 and 2 led to two changes: the halo-mass terms act above a fitted pivot only, and the quenching parameters fall back to `ZU16_PUBLISHED`. Every default is still 33459cc bit for bit.
+
+- Quenched fractions with the fallback (centrals with their stellar-mass scatter / satellites / all galaxies): 0.55 / 0.76 / 0.61 at log M* = 10.5, 0.70 / 0.79 / 0.72 at 11, 0.86 / 0.84 / 0.85 at 11.5. Counted at their mean stellar mass, as the AGN sector counts them, centrals are 0.57, 0.85 and 1.00 quenched, against an AGN-host mean of 0.62, 0.83 and 0.93. Satellites are the more quenched up to about 10^11.4 M⊙ against centrals with their scatter, and up to about 10^10.9 M⊙ against centrals at their mean stellar mass.
+- f_sat / b / n [h³ Mpc⁻³] at z = 0.3:
+
+| Setting | X-ray (L_X > 10^43) | agn_ir | agn_radio (> 10²³ W/Hz) |
+| --- | --- | --- | --- |
+| defaults | 0.0105 / 0.993 / 1.92e-4 | 0.0090 / 0.935 / 3.12e-4 | 0.155 / 1.462 / 2.83e-4 |
+| log10_a_q = −0.5 | 0.0092 / 0.986 / 1.97e-4 | 0.0074 / 0.931 / 3.23e-4 | — |
+| gamma_sat = 0.5 | 0.0061 / 0.987 / 1.91e-4 | 0.0053 / 0.929 / 3.11e-4 | — |
+| gamma_sat = 1.0 | 0.0042 / 0.985 / 1.91e-4 | 0.0037 / 0.928 / 3.11e-4 | — |
+| f_sat_rl = 0.3 | — | — | 0.052 / 1.354 / 2.53e-4 |
+| gamma_sat_rl = 0.5 | — | — | 0.078 / 1.341 / 2.60e-4 |
+| kappa_rl = 0.5 | — | — | 0.137 / 1.457 / 3.20e-4 |
+| kappa_rl = 1.0 | — | — | 0.127 / 1.441 / 3.47e-4 |
+| kappa_rl = 0.5, pivot 14 | — | — | 0.151 / 1.467 / 2.90e-4 |
+| log10_a_sf_rl = −0.4 | — | — | 0.161 / 1.497 / 2.83e-4 |
+| a_q −0.5, γ_sat 0.5, f_sat_rl 0.3, κ_RL 0.5 | 0.0055 / 0.981 / 1.96e-4 | 0.0046 / 0.927 / 3.23e-4 | 0.046 / 1.363 / 2.89e-4 |
+
+- The satellite fractions now fall monotonically with γ_sat and γ_sat^RL, and with log10_a_q at the published quenching. κ_RL > 0 lowers the radio satellite fraction, but it does not raise the bias: at the stage-8 jet defaults f_RL is already one above 10^11.4 M⊙ at z = 0.3 (0.06, 0.28 and 1.0 at log M* = 10.5, 11 and 11.5), so the jets it adds are those of group centrals of about 10^11 M⊙. κ_RL can only place jets at cluster centres together with a lower γ_RL or a smaller f_RL at high mass.
+- At log10_a_q = −0.5 the selected X-ray AGN number moves by +2.7 % (L_X > 10^43).
 
 ## 6. Open questions
 
