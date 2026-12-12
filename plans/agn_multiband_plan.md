@@ -289,6 +289,8 @@ Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² 
 
 ## 6. Open questions
 
+- SPHEREx local IR AGN sample (0.02 < z < 0.3, selection on the rest 3.5–4.5 µm hot-dust share or f(3.7 µm)/f(1.6 µm)): **postponed** until the SPHEREx High Reliability Source Catalog (due August 2027); there is no SPHEREx catalogue yet, and the design note is kept with the private development records.
+
 - What are the jet-mode radio defaults once fitted to LoTSS f_RL(M*) and the local RLF? Is the ERDF-shaped λ_j distribution flexible enough?
 - The total radio LF is currently the sum of the component LFs. A proper convolution of jet, core and SF luminosities per galaxy is needed where the components are comparable (around 10²²–10²³ W/Hz).
 - The torus SED is reduced to the 6 µm share f_6 and a 3.4–6 µm power law (α_mir). A template (Assef+10, or SKIRTOR from Stalevski+16) would allow observer-frame colours with k-corrections above z ≈ 0.5. Extinction of type-2 tori at 3.4 µm is not modelled. The SF-dust defaults in W1/W2 (`log10_f46_sf`, `alpha_sf`) are provisional.
