@@ -455,6 +455,17 @@ def n_sat_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
 # refuses one rung down.
 
 
+#: The mass definition of Zu & Mandelbaum's halo masses, M_200m (Paper I,
+#: Sec. 1): the definition their quenching masses ``lg_mh_qc`` and
+#: ``lg_mh_qs`` are written in, data of the calibration.
+#: :meth:`~ggah_mod.sectors.galaxies.GalaxySector.red_fraction` translates
+#: every halo to it.
+ZU16_MASS_DEFINITION = "200m"
+
+#: The four halo-quenching parameters of Paper II (Eqs. 12--13).
+ZU16_QUENCHING_PARAMS = ("lg_mh_qc", "mu_c", "lg_mh_qs", "mu_s")
+
+
 def quenched_fraction_zu16(log10m, lg_mh_q, mu):
     r"""Zu \& Mandelbaum (2016) Eqs. 12 and 13: the red fraction.
 

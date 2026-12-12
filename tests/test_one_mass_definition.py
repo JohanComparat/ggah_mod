@@ -73,6 +73,10 @@ class TestTheDefinitionIsDeclaredInOnePlace:
         "history.py": "DiffmahPop's histories are of virial masses, the "
                       "definition of its calibration, and every halo is "
                       "translated to it",
+        "occupation.py": "Zu & Mandelbaum's quenching masses are M_200m "
+                         "(their Sec. 1), the definition of their "
+                         "calibration, and GalaxySector.red_fraction "
+                         "translates every halo to it",
     }
 
     def test_no_new_module_hard_codes_a_definition(self):

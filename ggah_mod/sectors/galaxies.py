@@ -48,13 +48,17 @@ import jax
 import jax.numpy as jnp
 
 from ..backend import resolve_backend
+from ..halos.mass_definitions import translate_mass
 from ..halos.profiles import satellite_uk
 from .calibration import check_sector_calibration
 from .clf import CLF, CLF_CALIBRATION, clf_defaults
 from .miscentering import P_OFF, R_OFF
 from .occupation import (OCCUPATION, OCC_CALIBRATION, QUENCHING_FORMS,
                          SEPARABLE_QUENCHING_DEFAULTS, SEPARABLE_QUENCHING_PARAMS,
-                         occupation_defaults, separable_threshold_occupation)
+                         ZU16_MASS_DEFINITION, ZU16_QUENCHING_PARAMS,
+                         occupation_defaults, quenched_fraction_mstar,
+                         quenched_fraction_zu16, separable_env_fractions,
+                         separable_red_fraction, separable_threshold_occupation)
 from .params import Flat, Param, SectorParams, sector_params
 from .protocol import TracerWeights
 from .sham import (SHMR, SHMR_CALIBRATION, SHMR_MASS_UNITS,
@@ -751,6 +755,131 @@ class GalaxySector:
         make its stellar fraction a factor :math:`h` low.
         """
         return self.log10_mstar_msun(log10m, params, h=h, z=z) + jnp.log10(h)
+
+    # ------------------------------------------------------- quenched hosts
+    def _quenching_params(self, params) -> dict:
+        r"""The zu16 halo-quenching parameters, and the separable ones of
+        :attr:`quenching`, from ``params``; any missing one at its
+        :class:`GalaxyParams` (zu16) or
+        :data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_DEFAULTS`
+        default."""
+        p = self._as_dict(params)
+        q = {k: p.get(k, GalaxyParams._PARAMS[k].default)
+             for k in ZU16_QUENCHING_PARAMS}
+        if self.quenching != "halo":
+            q.update({k: p.get(k, SEPARABLE_QUENCHING_DEFAULTS[k])
+                      for k in SEPARABLE_QUENCHING_PARAMS})
+        return q
+
+    def red_fraction(self, field, params, role: str, *, log10_mstar=None):
+        r"""The quenched (red) fraction of the centrals (``role="cen"``) or the
+        satellites (``"sat"``) of the field's haloes.
+
+        At ``quenching="halo"`` it is Zu \& Mandelbaum (2016) Eqs. 12--13,
+
+        .. math::
+
+            f_q^{x}(M_h) = 1 - \exp\left[-\left(M_{200m}/M_h^{qx}\right)^{\mu_x}
+                \right],\qquad x \in \{c, s\},
+
+        with :math:`M_h^{qc}, \mu_c` = ``lg_mh_qc``, ``mu_c`` and
+        :math:`M_h^{qs}, \mu_s` = ``lg_mh_qs``, ``mu_s`` in
+        :math:`h^{-1}M_\odot`.
+        Their masses are :math:`M_{200m}` (Zu \& Mandelbaum 2015, Sec. 1), so the
+        field's masses are first translated to that definition with their
+        concentrations (:func:`~ggah_mod.halos.mass_definitions.translate_mass`,
+        the identity at 200m).
+        The occupation itself (:meth:`occupation`) evaluates the same fractions
+        on the field's masses untranslated; the two agree at 200m.
+        At the separable forms of :attr:`quenching` the environmental term is
+        :func:`~ggah_mod.sectors.occupation.separable_env_fractions` and the
+        stellar-mass term of Peng et al. (2010) Eq. 9 enters,
+        :math:`f_q = 1 - (1 - f_{\rm env})(1 - a_{mq}f_m(M_*))`.
+
+        Parameters
+        ----------
+        field : HaloField
+        params
+            The galaxy parameters; a quenching parameter they do not carry is
+            taken at its :class:`GalaxyParams` default.
+        role : {"cen", "sat"}
+        log10_mstar : array, optional
+            Physical :math:`\log_{10}(M_*/M_\odot)`, broadcast against the halo
+            axis: shape ``(NM,)`` for one stellar mass per halo, ``(N_*, 1)``
+            for a grid.  Read by the separable forms only; for a central it
+            defaults to the mean :math:`M_*^{\rm c}(M_h)` of
+            :meth:`log10_mstar_msun`.
+
+        Returns
+        -------
+        array
+            Shape ``(NM,)``, or the broadcast of ``(NM,)`` with
+            ``log10_mstar``.
+        """
+        if role not in ("cen", "sat"):
+            raise ValueError(f"role must be 'cen' or 'sat', not {role!r}")
+        q = self._quenching_params(params)
+        m200m, _, _ = translate_mass(field.m, field.conc, field.mdef,
+                                     ZU16_MASS_DEFINITION, field.z, field.cosmo)
+        lgm = jnp.log10(m200m)
+        if self.quenching == "halo":
+            f = (quenched_fraction_zu16(lgm, q["lg_mh_qc"], q["mu_c"])
+                 if role == "cen" else
+                 quenched_fraction_zu16(lgm, q["lg_mh_qs"], q["mu_s"]))
+            if log10_mstar is None:
+                return f
+            return jnp.broadcast_to(
+                f, jnp.broadcast_shapes(f.shape, jnp.shape(log10_mstar)))
+        f_c, f_s = separable_env_fractions(lgm, q, self.quenching)
+        if log10_mstar is None:
+            if role == "sat":
+                raise ValueError("a satellite's red fraction at the separable "
+                                 "forms needs its stellar mass, log10_mstar")
+            log10_mstar = self.log10_mstar_msun(jnp.log10(field.m), params,
+                                                h=field.cosmo.h, z=field.z)
+        # The mass term is written in the zu15 relation's stellar units.
+        native = (jnp.asarray(log10_mstar)
+                  - stellar_mass_to_msun(0.0, SHMR_MASS_UNITS["zu15"],
+                                         field.cosmo.h))
+        fm = quenched_fraction_mstar(native, q["lg_ms_q"], q["mu_ms"])
+        return separable_red_fraction(f_c if role == "cen" else f_s, fm,
+                                      q["a_mq"])
+
+    def mean_red_fraction(self, field, params, lg_ms_msun, *, dn_cen=None,
+                          dn_sat=None):
+        r""":math:`\bar f_q(M_*)`, the quenched fraction of all galaxies of
+        stellar mass ``lg_ms_msun`` (physical :math:`\log_{10}M_\odot`, shape
+        ``(N_*,)``) at the field's redshift, centrals and satellites together:
+
+        .. math::
+
+            \bar f_q(M_*) = \frac{\sum_x\int{\rm d}M\,\frac{{\rm d}n}{{\rm d}M}
+                \,\frac{{\rm d}N_x}{{\rm d}\lg M_*}(M_*|M)\,f_q^x(M, M_*)}
+                {\sum_x\int{\rm d}M\,\frac{{\rm d}n}{{\rm d}M}
+                \,\frac{{\rm d}N_x}{{\rm d}\lg M_*}(M_*|M)},
+
+        with :math:`f_q^x` of :meth:`red_fraction` and :math:`x` over centrals
+        and satellites.
+        ``dn_cen`` and ``dn_sat``, shape ``(N_*, NM)``, are the galaxies per
+        host per dex of :math:`M_*`; :meth:`central_csmf_msun` and
+        :meth:`satellite_csmf_msun` by default.
+        A sector that populates haloes with its own stellar-mass distribution
+        (:class:`~ggah_mod.sectors.agn.AgnSector`) passes it, so that the
+        fraction is that of its own hosts.
+        Zero where no galaxy of that stellar mass lies on the field's mass grid.
+        """
+        lg = jnp.asarray(lg_ms_msun)
+        if dn_cen is None:
+            _, dn_cen = self.central_csmf_msun(field, params, lg_ms_msun=lg)
+        if dn_sat is None:
+            _, dn_sat = self.satellite_csmf_msun(field, params, lg_ms_msun=lg)
+        f_c = self.red_fraction(field, params, "cen", log10_mstar=lg[:, None])
+        f_s = self.red_fraction(field, params, "sat", log10_mstar=lg[:, None])
+        w = field.dndm[None, :]
+        num = field.integrate(w * (dn_cen * f_c + dn_sat * f_s), axis=-1)
+        den = field.integrate(w * (dn_cen + dn_sat), axis=-1)
+        ok = den > 0.0
+        return jnp.where(ok, num / jnp.where(ok, den, 1.0), 0.0)
 
     @property
     def is_threshold(self) -> bool:

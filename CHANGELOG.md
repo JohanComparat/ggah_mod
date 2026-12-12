@@ -49,6 +49,11 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 **Documentation.**
 `docs/layer3_agn_multiband.md` documents the budget, the hydrostatic heat, the accretion history and the radio, mid-IR and optical sectors and tracers, and shows their validation at the defaults against published luminosity functions, radio-loud fractions, surface densities and clustering, from the calibration repository's script.
 
+**Each wavelength selects its own centrals and satellites (stage 9). Off by default; every output is unchanged bit for bit.**
+`GalaxySector.red_fraction(field, params, role)` gives the quenched fraction of centrals or satellites from the halo quenching of Zu & Mandelbaum (2016, Eqs. 12–13), with the stellar-mass term of the separable forms; their masses are $M_{200m}$ (Zu & Mandelbaum 2015, Sec. 1), and every halo is translated to that definition (`ZU16_MASS_DEFINITION`).
+`GalaxySector.mean_red_fraction` gives $\bar f_q(M_*)$, the quenched fraction of all galaxies of one stellar mass, centrals and satellites weighted by their stellar-mass functions at the field's redshift.
+A quenching parameter the galaxy parameters do not carry, as `galaxy_defaults("zumandelbaum15")` does not, is taken at its `GalaxyParams` default.
+
 **Corrections from a reference audit.**
 `RadioParams.sig_cav` is 1.30 dex, the scatter of log L at fixed jet power that the 0.78 dex orthogonal scatter of Cavagnolo et al. (2010) implies at their slope of 0.75.
 The WISE wavelengths of `sectors/torus.py` are the isophotal 3.3526 and 4.6028 µm of Wright et al. (2010), those of the Jarrett et al. (2011) zero points.
