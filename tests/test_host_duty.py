@@ -240,3 +240,83 @@ class TestTheQuenchedHostTerm:
         fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
         np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
         assert np.isfinite(float(jax.grad(n_sat)(0.0)))
+
+
+class TestTheSatelliteHaloMassTilt:
+
+    def test_the_tilt_is_exactly_one_at_zero_slope_and_at_the_pivot(self):
+        from ggah_mod.sectors.agn import LG_MH_TILT_PIVOT, halo_mass_tilt
+        lgm = jnp.linspace(10.0, 16.0, 61)
+        for f in (0.0, 0.046, 0.5, 1.0, 1.05, 2.0):
+            assert np.all(np.asarray(halo_mass_tilt(lgm, 0.0, f)) == 1.0)
+            assert float(halo_mass_tilt(LG_MH_TILT_PIVOT, 0.7, f)) == 1.0
+
+    def test_the_tilted_duty_stays_below_one(self):
+        from ggah_mod.sectors.agn import halo_mass_tilt
+        lgm = jnp.linspace(10.0, 16.0, 61)
+        for f in (0.046, 0.3):
+            ft = f * np.asarray(halo_mass_tilt(lgm, -1.0, f))
+            assert np.all(ft <= 1.0 + 1e-12) and np.all(np.diff(ft) <= 0.0)
+
+    def test_the_satellite_duty_falls_with_host_mass(self, chain):
+        """Per host, the satellite AGN are the null's times the tilt, which
+        falls with halo mass; the bias falls with gamma_sat.  The satellite
+        fraction need not: the tilt is one at 1e13 h^-1 Msun and above one
+        below it (0.0136, 0.0124 and 0.0193 at gamma_sat = 0, 0.5, 1)."""
+        from ggah_mod.sectors import AgnParams
+        from ggah_mod.sectors.agn import halo_mass_tilt
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        n0 = agn.satellite_occupation(field, AgnParams(), gp)
+        n1 = agn.satellite_occupation(field, AgnParams(gamma_sat=0.5), gp)
+        t = halo_mass_tilt(jnp.log10(field.m), -0.5, AgnParams().f_duty_sat)
+        ok = np.asarray(n0) > 1e-30
+        np.testing.assert_allclose(np.asarray(n1)[ok],
+                                   np.asarray(n0 * t)[ok], rtol=1e-12)
+        assert np.all(np.diff(np.asarray(t)) <= 0.0)       # flat on the cap
+        b = [float(_sat_fraction(field, agn, AgnParams(gamma_sat=g), gp)[1])
+             for g in (0.0, 0.5, 1.0)]
+        assert b[0] > b[1] > b[2]
+
+    def test_the_optical_and_mid_ir_satellites_inherit_both_terms(self, chain):
+        from ggah_mod.sectors import AgnParams, OpticalAgnParams, TorusParams
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+        o, t = s["agn_optical"], s["torus"]
+        nd = field.number_density
+
+        def sats(ap):
+            _, n_o = o.occupation(field, ap, gp, OpticalAgnParams(),
+                                  m1450_max=-22.0)
+            n_t = (t.wise_occupation(field, ap, gp, TorusParams())
+                   - t.wise_occupation(field, ap, gp, TorusParams(),
+                                       satellites=False))
+            return float(nd(n_o)), float(nd(n_t))
+
+        base = sats(AgnParams())
+        for ap in (AgnParams(gamma_sat=0.5), AgnParams(log10_a_q=-0.5)):
+            moved = sats(ap)
+            assert moved[0] != base[0] and moved[1] != base[1]
+        # The tilt depends on the host alone, so per host it is exact.
+        from ggah_mod.sectors.agn import halo_mass_tilt
+        _, n0 = o.occupation(field, AgnParams(), gp, OpticalAgnParams(),
+                             m1450_max=-22.0)
+        _, n1 = o.occupation(field, AgnParams(gamma_sat=0.5), gp,
+                             OpticalAgnParams(), m1450_max=-22.0)
+        t = halo_mass_tilt(jnp.log10(field.m), -0.5, AgnParams().f_duty_sat)
+        ok = np.asarray(n0) > 1e-30
+        np.testing.assert_allclose(np.asarray(n1)[ok], np.asarray(n0 * t)[ok],
+                                   rtol=1e-12)
+
+    def test_the_gradient_matches_finite_differences(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+
+        def n_sat(x):
+            return field.number_density(s["agn"].satellite_occupation(
+                field, AgnParams(gamma_sat=x), gp))
+
+        x0, eps = 0.5, 1e-4
+        fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
+        np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
