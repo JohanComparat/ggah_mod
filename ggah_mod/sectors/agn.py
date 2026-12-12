@@ -166,8 +166,8 @@ from .galaxies import THRESHOLD_SHMR, _is_active
 from .protocol import TracerWeights
 
 __all__ = ["AgnParams", "AgnSector", "LG_MSTAR_MIN", "LG_MSTAR_DUTY_PIVOT",
-           "DUTY_CEILING_SHARPNESS", "host_duty_ratio", "halo_mass_tilt",
-           "LG_MH_TILT_PIVOT",
+           "DUTY_CEILING_SHARPNESS", "host_duty_ratio",
+           "halo_mass_suppression", "capped_boost",
            "LG_MSTAR_LSTAR_PIVOT",
            "log10_duty", "duty", "AGN_PUBLISHED", "OBSCURATION_PUBLISHED", "erdf", "xlf_aird15", "xlf_ueda14",
            "XLF", "make_xlf", "obscured_fraction", "compton_thick_fraction",
@@ -224,11 +224,6 @@ LG_MSTAR_DUTY_PIVOT = 10.5
 #: bit wherever that is below 0.469, is 0.989 where it is one, and is one to
 #: double precision where it is two.
 DUTY_CEILING_SHARPNESS = 64.0
-#: :math:`\log_{10}M_p`, the halo mass about which the satellite duty cycles
-#: (``gamma_sat``, ``gamma_sat_rl``) and the central jet duty (``kappa_rl``)
-#: are tilted [log10 h^-1 Msun, in the field's mass definition]: a group, where
-#: the satellite fractions of every wavelength are measured.
-LG_MH_TILT_PIVOT = 13.0
 #: The pivot of the Eddington-ratio break's stellar-mass slope,
 #: ``log10_lstar_mslope`` [log10 Msun, physical]: ``log10_lstar`` is the break
 #: here (:func:`lstar_of_mstar`).  The duty cycle's pivot, so both constants of
@@ -1235,6 +1230,7 @@ class AgnParams(SectorParams):
     f_duty_sat: float = 0.046
     log10_a_q: float = 0.0
     gamma_sat: float = 0.0
+    lg_mh_sat_pivot: float = 13.0
 
     # No annotation: an annotated assignment in a dataclass body declares a
     # *field*, so `_STATIC: tuple = ()` would make the classification list
@@ -1441,18 +1437,26 @@ class AgnParams(SectorParams):
             "prior"),
         "gamma_sat": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
-            "how the satellite duty cycle falls with the host's halo mass, "
-            "f_sat(M_h) = f_duty_sat t(M_h) with t = halo_mass_tilt(log10 M_h, "
-            "-gamma_sat, f_duty_sat): (M_h/1e13 h^-1 Msun)^(-gamma_sat), "
-            "capped so that f_duty_sat t stays below about one, in the "
-            "field's mass definition. ZERO REPRODUCES 1.7.7 EXACTLY, bit for "
-            "bit, and is the default. Positive values suppress the AGN of "
-            "satellites in clusters, as the radial distribution of X-ray AGN "
-            "in massive haloes suggests; no measurement of the slope is "
+            "how the satellite duty cycle falls with the host's halo mass "
+            "above lg_mh_sat_pivot, f_sat(M_h) = f_duty_sat S(M_h) with "
+            "S = halo_mass_suppression: one well below the pivot, "
+            "(M_h/M_p)^(-gamma_sat) well above it. ZERO REPRODUCES 1.7.7 "
+            "EXACTLY, bit for bit, and is the default. Positive values "
+            "suppress the AGN of satellites in groups and clusters, as the "
+            "radial distribution of X-ray AGN in massive haloes suggests; "
+            "negative ones enhance them. No measurement of the slope is "
             "adopted, so the prior is centred on zero and 0.5 wide, a factor "
             "3 per decade of halo mass at 1 sigma. The box reaches 3, a "
-            "1000-fold suppression from groups to 1e14 h^-1 Msun, and -1",
+            "1000-fold suppression per decade, and -1",
             "prior"),
+        "lg_mh_sat_pivot": Param(
+            13.0, (12.0, 14.5), Flat(), "log10 h^-1 Msun",
+            "M_p of gamma_sat, where the suppression of satellite AGN starts, "
+            "in the field's mass definition. Read only when gamma_sat is "
+            "non-zero. The box runs from Milky-Way groups to rich clusters, "
+            "the hosts where satellite fractions are measured; flat, because "
+            "where suppression starts is what a fit is to find",
+            "physical"),
     }
 
     @property
@@ -1563,31 +1567,44 @@ def _log10_a_q(p):
     return getattr(p, "log10_a_q", 0.0)
 
 
-def halo_mass_tilt(log10m, slope, f, *, k=DUTY_CEILING_SHARPNESS):
-    r"""The halo-mass tilt of a duty cycle ``f``, capped so that the tilted
-    duty cycle stays at or below one:
+def halo_mass_suppression(log10m, gamma, lg_pivot):
+    r"""A one-sided halo-mass term, acting above the pivot only:
 
     .. math::
 
-        t(M_h) = \frac{{\rm smin}_k\!\left[(M_h/M_p)^{s},\ 1/f\right]}
-                     {{\rm smin}_k\!\left[1,\ 1/f\right]},
+        S(M_h) = \exp\!\left[-\gamma\,\ln\!\left(1 + M_h/M_p\right)\right]
+               = \left(1 + M_h/M_p\right)^{-\gamma},
 
-    with :math:`s` = ``slope``, :math:`M_p` = :data:`LG_MH_TILT_PIVOT`,
-    ``log10m`` in :math:`\log_{10}(h^{-1}M_\odot)` in the field's mass
-    definition, :math:`{\rm smin}_k` the smooth minimum of :func:`duty` and
-    :math:`k` = :data:`DUTY_CEILING_SHARPNESS`.
-    :math:`f\,t` is then :math:`f\,(M_h/M_p)^{s}` capped smoothly at about
-    one.  The denominator makes :math:`t(M_p) = 1` exactly, so ``f`` keeps its
-    meaning at the pivot whatever its value, and :math:`s = 0` gives
-    :math:`t = 1` exactly.  ``f`` is a scalar or broadcasts against
-    ``log10m``.
+    the exponential of :math:`-\gamma` times the softplus of
+    :math:`\ln(M_h/M_p)`, with ``log10m`` and ``lg_pivot``
+    (:math:`\log_{10}M_p`) in :math:`\log_{10}(h^{-1}M_\odot)` in the field's
+    mass definition.
+    It tends to one for :math:`M_h \ll M_p` and to :math:`(M_h/M_p)^{-\gamma}`
+    for :math:`M_h \gg M_p`, and is :math:`2^{-\gamma}` at the pivot.
+    :math:`\gamma = 0` gives exactly one; a negative :math:`\gamma` is a
+    boost, as the central jet term of :mod:`~ggah_mod.sectors.radio` uses.
+    """
+    x = math.log(10.0) * (jnp.asarray(log10m) - lg_pivot)
+    return jnp.exp(-gamma * jnp.logaddexp(0.0, x))
+
+
+def capped_boost(b, f, *, k=DUTY_CEILING_SHARPNESS):
+    r"""The factor that multiplies a duty cycle ``f`` by ``b`` under the
+    smooth cap of :func:`duty`:
+
+    .. math::
+
+        c(b, f) = \frac{{\rm smin}_k(b,\ 1/f)}{{\rm smin}_k(1,\ 1/f)},
+
+    so :math:`f\,c` is :math:`f\,b` capped smoothly at one (exceeding it by at
+    most :math:`1/(1 - \ln 2/k) - 1` = 1.1 per cent), with :math:`k` =
+    :data:`DUTY_CEILING_SHARPNESS`.
+    :math:`b = 1` gives exactly one: numerator and denominator are then the
+    same operations on the same numbers.  ``b`` and ``f`` broadcast.
     """
     c = 1.0 / jnp.maximum(f, 1e-30)
-    t = jnp.power(10.0, slope * (jnp.asarray(log10m) - LG_MH_TILT_PIVOT))
-    # Numerator and denominator on one shape, so that at slope zero they are
-    # the same operations on the same numbers and their ratio is exactly one.
-    t, c = jnp.broadcast_arrays(t, c)
-    return _smooth_min(t, c, k) / _smooth_min(jnp.ones_like(t), c, k)
+    b, c = jnp.broadcast_arrays(jnp.asarray(b, dtype=float), c)
+    return _smooth_min(b, c, k) / _smooth_min(jnp.ones_like(b), c, k)
 
 
 def _lstar_tilt(log10_mstar, p):
@@ -2989,20 +3006,21 @@ class AgnSector:
     def satellite_host_factor(self, field, p: AgnParams, galaxy_params, *,
                               dn_sat=None):
         r"""The host terms of a satellite's duty cycle, shape ``(N_*, NM)`` on
-        :attr:`lg_ms_sat`: the halo-mass tilt
-        :func:`halo_mass_tilt` of ``gamma_sat`` (H1) times
+        :attr:`lg_ms_sat`: the one-sided halo-mass suppression
+        :func:`halo_mass_suppression` of ``gamma_sat`` above
+        ``lg_mh_sat_pivot`` (H1) times
         :func:`host_duty_ratio` of the satellite's quenched fraction
         :math:`f_q^{\rm s}(M_h)` (and :math:`M_*`, for the separable forms) and
         :math:`\bar f_q(M_*)`, with ``log10_a_q`` (H2).
         The satellite duty cycle is then
-        :math:`f_{\rm ERDF}(M_*)\,f_{\rm duty}^{\rm sat}\,t(M_h)\,D_{\rm s}`.
+        :math:`f_{\rm ERDF}(M_*)\,f_{\rm duty}^{\rm sat}\,S(M_h)\,D_{\rm s}`.
 
         It multiplies the conditional stellar-mass function inside every
         satellite integral (:meth:`_satellite_kernel`), which is where the
         host's halo mass is still there to read.  Exactly one at the null.
         """
-        tilt = halo_mass_tilt(jnp.log10(field.m), -p.gamma_sat,
-                              self._satellite_duty(p))[None, :]
+        tilt = halo_mass_suppression(jnp.log10(field.m), p.gamma_sat,
+                                     p.lg_mh_sat_pivot)[None, :]
         if not _is_active(_log10_a_q(p)):
             return tilt
         lg, _, _, f_bar = self.host_population(field, galaxy_params,
@@ -3042,10 +3060,10 @@ class AgnSector:
         .. math::
 
             N^{\rm AGN}_{\rm sat}(M_h) = f_{\rm duty}^{\rm sat}\int \dd\lg M_*\,
-                \frac{\dd N_{\rm sat}}{\dd\lg M_*}(M_*|M_h)\,t(M_h)\,
+                \frac{\dd N_{\rm sat}}{\dd\lg M_*}(M_*|M_h)\,S(M_h)\,
                 D_{\rm s}(M_*, M_h)\,P(>L_{\min}|M_*)
 
-        with :math:`t` and :math:`D_{\rm s}` the host terms of
+        with :math:`S` and :math:`D_{\rm s}` the host terms of
         :meth:`satellite_host_factor` (``gamma_sat``, ``log10_a_q``), both one
         at their defaults.
 

@@ -56,12 +56,12 @@ offset.
 
 **(R6) Host terms of the jet mode.** At fixed stellar mass the jet duty cycle
 of a galaxy depends on where it sits and on its star formation
-(:meth:`RadioSector.jet_distribution`): a central's rises with its halo mass as
-:math:`(M_h/M_p)^{\kappa_{\rm RL}}` under the cap of R1, a satellite's is
-``f_sat_rl`` times :math:`(M_h/M_p)^{-\gamma_{\rm sat}^{\rm RL}}`, and a
-star-forming host's is ``10**log10_a_sf_rl`` times a quiescent one's, normalised
-so that the number of jets at fixed :math:`M_*` is unchanged, with
-:math:`M_p = 10^{13}\,h^{-1}M_\odot`.
+(:meth:`RadioSector.jet_distribution`): above the halo mass :math:`M_p` =
+``lg_mh_rl_pivot`` a central's rises as :math:`(1 + M_h/M_p)^{\kappa_{\rm RL}}`
+under the cap of R1, a satellite's is ``f_sat_rl`` times
+:math:`(1 + M_h/M_p)^{-\gamma_{\rm sat}^{\rm RL}}`, and a star-forming host's
+is ``10**log10_a_sf_rl`` times a quiescent one's, normalised so that the number
+of jets at fixed :math:`M_*` is unchanged.
 At their defaults the jets follow the galaxies, as in R1--R3.
 
 The three components are returned separately.  A luminosity function of the
@@ -90,7 +90,8 @@ import jax.numpy as jnp
 import numpy as np
 
 from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, LBOL_COEF, _smooth_min,
-                  duty, erdf, halo_mass_tilt, host_duty_ratio, lstar_of_mstar)
+                  capped_boost, duty, erdf, halo_mass_suppression,
+                  host_duty_ratio, lstar_of_mstar)
 from .galaxies import _is_active
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
 
@@ -151,6 +152,7 @@ class RadioParams(SectorParams):
     gamma_sat_rl: float = 0.0
     kappa_rl: float = 0.0
     log10_a_sf_rl: float = 0.0
+    lg_mh_rl_pivot: float = 13.0
 
     _STATIC = ()
 
@@ -262,7 +264,7 @@ class RadioParams(SectorParams):
         "f_sat_rl": Param(
             1.0, (0.0, 2.0), Gaussian(1.0, 0.5), "",
             "the jet duty cycle of a satellite relative to a central of the "
-            "same stellar mass, at the pivot halo mass 1e13 h^-1 Msun "
+            "same stellar mass, in hosts below lg_mh_rl_pivot "
             "(RadioSector.jet_distribution). ONE IS THE STAGE-8 MODEL, BIT FOR "
             "BIT, and the default: satellites follow the galaxies. Best et al. "
             "(2007) find the brightest cluster galaxies more often radio-loud "
@@ -270,24 +272,26 @@ class RadioParams(SectorParams):
             "(2026, arXiv:2605.23750) find 75 per cent of the cluster-"
             "associated FRI galaxies of LoTSS DR2 to be brightest cluster "
             "galaxies; that preference for centrals in massive haloes is "
-            "kappa_rl's. The prior is centred on no preference at the pivot "
+            "kappa_rl's. The prior is centred on no preference "
             "and 0.5 wide, so a satellite three times less often radio-loud "
             "is 1.3 sigma away; the box reaches 2 as f_duty_sat's does",
             "prior"),
         "gamma_sat_rl": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
-            "how the satellite jet duty falls with the host's halo mass, "
-            "f_sat_rl halo_mass_tilt(log10 M_h, -gamma_sat_rl, f_sat_rl), "
-            "(M_h/1e13 h^-1 Msun)^(-gamma_sat_rl) capped so that the relative "
-            "duty stays below about one, in the field's mass definition. "
+            "how the satellite jet duty falls with the host's halo mass above "
+            "lg_mh_rl_pivot, f_sat_rl S(M_h) with S = "
+            "halo_mass_suppression(log10 M_h, gamma_sat_rl, lg_mh_rl_pivot): "
+            "one well below the pivot, (M_h/M_p)^(-gamma_sat_rl) well above. "
             "ZERO IS THE STAGE-8 MODEL, BIT FOR BIT. No measurement of the "
             "slope is adopted: the prior is that of AgnParams.gamma_sat",
             "prior"),
         "kappa_rl": Param(
             0.0, (-1.0, 2.0), Gaussian(0.3, 0.3), "",
-            "how the jet duty of a central rises with its halo mass, f_RL,cen "
-            "= f_RL(M*) halo_mass_tilt(log10 M_h, kappa_rl, f_RL(M*)), "
-            "(M_h/1e13 h^-1 Msun)^kappa_rl capped smoothly at one, for the "
+            "how the jet duty of a central rises with its halo mass above "
+            "lg_mh_rl_pivot, f_RL,cen = f_RL(M*) capped_boost(B, f_RL(M*)) "
+            "with B = halo_mass_suppression(log10 M_h, -kappa_rl, "
+            "lg_mh_rl_pivot): one well below the pivot, (M_h/M_p)^kappa_rl "
+            "well above it, capped smoothly at one, for the "
             "hot-halo fuelling that puts luminous radio AGN at the centres of "
             "groups and clusters. ZERO IS THE STAGE-8 MODEL, BIT FOR BIT, and "
             "the default. The fraction of radio AGN in clusters rises with "
@@ -295,8 +299,8 @@ class RadioParams(SectorParams):
             "LoTSS DR1), and brightest cluster galaxies are more often "
             "radio-loud than other galaxies of their stellar mass (Best et "
             "al. 2007). The prior, 0.3 +- 0.3, is a factor 2 per decade of "
-            "halo mass, and admits none at 1 sigma; it is a reading of these "
-            "trends, not a fit",
+            "halo mass above the pivot, and admits none at 1 sigma; it is a "
+            "reading of these trends, not a fit",
             "prior"),
         "log10_a_sf_rl": Param(
             0.0, (-2.0, 1.0), Gaussian(-0.4, 0.3), "",
@@ -313,6 +317,15 @@ class RadioParams(SectorParams):
             "Their stellar-mass slopes differ (beta = 1.5 against 2.5), which "
             "this normalisation does not carry",
             "prior"),
+        "lg_mh_rl_pivot": Param(
+            13.0, (12.0, 14.5), Flat(), "log10 h^-1 Msun",
+            "M_p of gamma_sat_rl and kappa_rl, the halo mass above which the "
+            "satellite jets are suppressed and the central jets boosted, in "
+            "the field's mass definition. Read only when one of them is "
+            "non-zero. The box runs from Milky-Way groups to rich clusters; "
+            "flat, because where the hot-halo mode sets in is what a fit is "
+            "to find",
+            "physical"),
     }
 
 
@@ -590,21 +603,23 @@ class RadioSector:
         .. math::
 
             \frac{{\rm d}N^{\rm jet}}{{\rm d}\lg M_*} =
-                \frac{{\rm d}N_{\rm c}}{{\rm d}\lg M_*}\,t_{\kappa}(M_h, M_*)
+                \frac{{\rm d}N_{\rm c}}{{\rm d}\lg M_*}\,c(B, f_{\rm RL})
                 \,D_{\rm c} + \frac{{\rm d}N_{\rm s}}{{\rm d}\lg M_*}\,
-                f_{\rm sat}^{\rm RL}\,t_{\gamma}(M_h)\,D_{\rm s},
+                f_{\rm sat}^{\rm RL}\,S(M_h)\,D_{\rm s},
 
-        with :math:`t_\kappa` = :func:`~ggah_mod.sectors.agn.halo_mass_tilt`
-        of ``kappa_rl`` and :math:`f_{\rm RL}(M_*)` (so that
-        :math:`f_{\rm RL}t_\kappa` stays below one), :math:`t_\gamma` that of
-        ``-gamma_sat_rl`` and ``f_sat_rl``, and
+        with :math:`B(M_h) = (1 + M_h/M_p)^{\kappa_{\rm RL}}` and
+        :math:`S(M_h) = (1 + M_h/M_p)^{-\gamma_{\rm sat}^{\rm RL}}`
+        (:func:`~ggah_mod.sectors.agn.halo_mass_suppression`, one-sided: one
+        below :math:`M_p` = ``lg_mh_rl_pivot``), :math:`c` the cap
+        :func:`~ggah_mod.sectors.agn.capped_boost`, so that
+        :math:`f_{\rm RL}c` stays below one, and
         :math:`D_x` = :func:`~ggah_mod.sectors.agn.host_duty_ratio` of
         :math:`1 - f_q^x` and :math:`1 - \bar f_q(M_*)` with ``log10_a_sf_rl``.
         :math:`\bar f_q` is
         :meth:`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` over
         this sector's own centrals and satellites, so the number of jets at
         fixed :math:`M_*` does not depend on ``log10_a_sf_rl``.
-        At the null of all four parameters it is
+        At the null of the four (``lg_mh_rl_pivot`` alone moves nothing) it is
         :meth:`stellar_mass_distribution`, bit for bit.
         The jet terms (:meth:`mean_jet_power`, :meth:`occupation`,
         :meth:`luminosity_function` of the jet) integrate it; the cores (R4)
@@ -616,9 +631,11 @@ class RadioSector:
         cen, sat = self._distribution_parts(field, galaxy_params)
         lgm = jnp.log10(field.m)
         f_rl = self.f_rl(self.lg_ms, p, field.z)
-        w_c = halo_mass_tilt(lgm[:, None], p.kappa_rl, f_rl[None, :])
-        w_s = p.f_sat_rl * halo_mass_tilt(lgm, -p.gamma_sat_rl,
-                                          p.f_sat_rl)[:, None]
+        w_c = capped_boost(halo_mass_suppression(lgm, -p.kappa_rl,
+                                                 p.lg_mh_rl_pivot)[:, None],
+                           f_rl[None, :])
+        w_s = p.f_sat_rl * halo_mass_suppression(lgm, p.gamma_sat_rl,
+                                                 p.lg_mh_rl_pivot)[:, None]
         if _is_active(p.log10_a_sf_rl):
             gal = self.agn.galaxies
             f_bar = gal.mean_red_fraction(field, galaxy_params, self.lg_ms,

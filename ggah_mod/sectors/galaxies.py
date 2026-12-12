@@ -55,7 +55,8 @@ from .clf import CLF, CLF_CALIBRATION, clf_defaults
 from .miscentering import P_OFF, R_OFF
 from .occupation import (OCCUPATION, OCC_CALIBRATION, QUENCHING_FORMS,
                          SEPARABLE_QUENCHING_DEFAULTS, SEPARABLE_QUENCHING_PARAMS,
-                         ZU16_MASS_DEFINITION, ZU16_QUENCHING_PARAMS,
+                         ZU16_MASS_DEFINITION, ZU16_PUBLISHED,
+                         ZU16_QUENCHING_PARAMS,
                          occupation_defaults, quenched_fraction_mstar,
                          quenched_fraction_zu16, separable_env_fractions,
                          separable_red_fraction, separable_threshold_occupation)
@@ -759,13 +760,11 @@ class GalaxySector:
     # ------------------------------------------------------- quenched hosts
     def _quenching_params(self, params) -> dict:
         r"""The zu16 halo-quenching parameters, and the separable ones of
-        :attr:`quenching`, from ``params``; any missing one at its
-        :class:`GalaxyParams` (zu16) or
-        :data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_DEFAULTS`
-        default."""
+        :attr:`quenching`, from ``params``; any missing one at
+        :data:`~ggah_mod.sectors.occupation.ZU16_PUBLISHED` or
+        :data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_DEFAULTS`."""
         p = self._as_dict(params)
-        q = {k: p.get(k, GalaxyParams._PARAMS[k].default)
-             for k in ZU16_QUENCHING_PARAMS}
+        q = {k: p.get(k, ZU16_PUBLISHED[k]) for k in ZU16_QUENCHING_PARAMS}
         if self.quenching != "halo":
             q.update({k: p.get(k, SEPARABLE_QUENCHING_DEFAULTS[k])
                       for k in SEPARABLE_QUENCHING_PARAMS})
@@ -800,8 +799,14 @@ class GalaxySector:
         ----------
         field : HaloField
         params
-            The galaxy parameters; a quenching parameter they do not carry is
-            taken at its :class:`GalaxyParams` default.
+            The galaxy parameters.  A quenching parameter they do not carry,
+            as ``galaxy_defaults("zumandelbaum15")`` carries none, is taken at
+            Zu \& Mandelbaum (2016)'s own SDSS fit,
+            :data:`~ggah_mod.sectors.occupation.ZU16_PUBLISHED`
+            (:math:`\lg M_h^{qc}` = 12.20, :math:`\mu_c` = 0.38,
+            :math:`\lg M_h^{qs}` = 12.17, :math:`\mu_s` = 0.15), the
+            companion of the zu15 occupation; the LS10 colour fit is the
+            :class:`GalaxyParams` default and is used only when passed.
         role : {"cen", "sat"}
         log10_mstar : array, optional
             Physical :math:`\log_{10}(M_*/M_\odot)`, broadcast against the halo

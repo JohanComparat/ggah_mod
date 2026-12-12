@@ -202,21 +202,23 @@ class TestTheQuenchedHostTerm:
         assert not np.allclose(d_s, 1.0)
 
     def test_suppressing_quenched_hosts_lowers_the_bias(self, chain):
-        """At the LS10 quenching defaults (GalaxyParams) and at Zu &
-        Mandelbaum's published ones the bias falls.  The satellite fraction
-        falls at the published ones only: at the LS10 ones the centrals of
-        1e11 Msun, where the AGN are, are more often quenched (0.93) than the
-        satellites of that stellar mass (0.84)."""
+        """At the fallback quenching parameters (Zu & Mandelbaum's published
+        ones) the bias and the satellite fraction fall.  At the LS10 colour
+        fit (GalaxyParams) the bias falls but the satellite fraction rises:
+        there the centrals of 1e11 Msun, where the AGN are, are more often
+        quenched (0.93) than the satellites of that stellar mass (0.84)."""
         from ggah_mod.sectors import AgnParams
-        from ggah_mod.sectors.occupation import ZU16_PUBLISHED
+        from ggah_mod.sectors.galaxies import GalaxyParams
         field, s = chain
         gp = galaxy_defaults("zumandelbaum15")
         f0, b0 = _sat_fraction(field, s["agn"], AgnParams(), gp)
         f1, b1 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5), gp)
-        assert float(b1) < float(b0) and float(f1) > float(f0)
-        pub = {**gp, **ZU16_PUBLISHED}
-        f2, b2 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5), pub)
-        assert float(b2) < float(b0) and float(f2) < float(f0)
+        assert float(b1) < float(b0) and float(f1) < float(f0)
+        ls10 = {**gp, **{k: GalaxyParams._PARAMS[k].default
+                         for k in ("lg_mh_qc", "mu_c", "lg_mh_qs", "mu_s")}}
+        f2, b2 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5),
+                               ls10)
+        assert float(b2) < float(b0) and float(f2) > float(f0)
 
     def test_a_host_term_needs_the_field(self, chain):
         from ggah_mod.sectors import AgnParams
@@ -244,39 +246,47 @@ class TestTheQuenchedHostTerm:
 
 class TestTheSatelliteHaloMassTilt:
 
-    def test_the_tilt_is_exactly_one_at_zero_slope_and_at_the_pivot(self):
-        from ggah_mod.sectors.agn import LG_MH_TILT_PIVOT, halo_mass_tilt
+    def test_the_suppression_is_one_sided_and_exactly_one_at_zero(self):
+        from ggah_mod.sectors.agn import halo_mass_suppression
         lgm = jnp.linspace(10.0, 16.0, 61)
-        for f in (0.0, 0.046, 0.5, 1.0, 1.05, 2.0):
-            assert np.all(np.asarray(halo_mass_tilt(lgm, 0.0, f)) == 1.0)
-            assert float(halo_mass_tilt(LG_MH_TILT_PIVOT, 0.7, f)) == 1.0
+        for pivot in (12.0, 13.0, 14.5):
+            assert np.all(np.asarray(halo_mass_suppression(lgm, 0.0, pivot))
+                          == 1.0)
+        s = np.asarray(halo_mass_suppression(lgm, 0.5, 13.0))
+        assert np.all(np.diff(s) < 0.0) and np.all(s <= 1.0)
+        np.testing.assert_allclose(s[0], 1.0, rtol=1e-3)      # 1e10: 3 dex below
+        np.testing.assert_allclose(s[-1], 10.0 ** -1.5, rtol=1e-3)  # 1e16: (M/M_p)^-0.5
 
-    def test_the_tilted_duty_stays_below_one(self):
-        from ggah_mod.sectors.agn import halo_mass_tilt
-        lgm = jnp.linspace(10.0, 16.0, 61)
-        for f in (0.046, 0.3):
-            ft = f * np.asarray(halo_mass_tilt(lgm, -1.0, f))
-            assert np.all(ft <= 1.0 + 1e-12) and np.all(np.diff(ft) <= 0.0)
+    def test_the_capped_boost_is_exactly_one_without_boost(self):
+        from ggah_mod.sectors.agn import capped_boost
+        for f in (0.0, 0.046, 0.5, 1.0, 1.05, 2.0):
+            assert float(capped_boost(1.0, f)) == 1.0
+        f = jnp.linspace(0.01, 1.0, 50)
+        ft = f * capped_boost(30.0, f)
+        assert float(jnp.max(ft)) <= 1.0 / (1.0 - np.log(2.0) / 64.0) + 1e-12
 
     def test_the_satellite_duty_falls_with_host_mass(self, chain):
-        """Per host, the satellite AGN are the null's times the tilt, which
-        falls with halo mass; the bias falls with gamma_sat.  The satellite
-        fraction need not: the tilt is one at 1e13 h^-1 Msun and above one
-        below it (0.0136, 0.0124 and 0.0193 at gamma_sat = 0, 0.5, 1)."""
+        """Per host, the satellite AGN are the null's times the suppression;
+        the satellite fraction and the bias fall monotonically with
+        gamma_sat."""
         from ggah_mod.sectors import AgnParams
-        from ggah_mod.sectors.agn import halo_mass_tilt
+        from ggah_mod.sectors.agn import halo_mass_suppression
         field, s = chain
         agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
         n0 = agn.satellite_occupation(field, AgnParams(), gp)
         n1 = agn.satellite_occupation(field, AgnParams(gamma_sat=0.5), gp)
-        t = halo_mass_tilt(jnp.log10(field.m), -0.5, AgnParams().f_duty_sat)
+        t = halo_mass_suppression(jnp.log10(field.m), 0.5, 13.0)
         ok = np.asarray(n0) > 1e-30
         np.testing.assert_allclose(np.asarray(n1)[ok],
                                    np.asarray(n0 * t)[ok], rtol=1e-12)
-        assert np.all(np.diff(np.asarray(t)) <= 0.0)       # flat on the cap
-        b = [float(_sat_fraction(field, agn, AgnParams(gamma_sat=g), gp)[1])
-             for g in (0.0, 0.5, 1.0)]
-        assert b[0] > b[1] > b[2]
+        fb = [_sat_fraction(field, agn, AgnParams(gamma_sat=g), gp)
+              for g in (0.0, 0.5, 1.0)]
+        f, b = [float(x[0]) for x in fb], [float(x[1]) for x in fb]
+        assert f[0] > f[1] > f[2] and b[0] > b[1] > b[2]
+        # A higher pivot suppresses less.
+        f_hi = float(_sat_fraction(field, agn, AgnParams(
+            gamma_sat=0.5, lg_mh_sat_pivot=14.0), gp)[0])
+        assert f[1] < f_hi < f[0]
 
     def test_the_optical_and_mid_ir_satellites_inherit_both_terms(self, chain):
         from ggah_mod.sectors import AgnParams, OpticalAgnParams, TorusParams
@@ -298,12 +308,12 @@ class TestTheSatelliteHaloMassTilt:
             moved = sats(ap)
             assert moved[0] != base[0] and moved[1] != base[1]
         # The tilt depends on the host alone, so per host it is exact.
-        from ggah_mod.sectors.agn import halo_mass_tilt
+        from ggah_mod.sectors.agn import halo_mass_suppression
         _, n0 = o.occupation(field, AgnParams(), gp, OpticalAgnParams(),
                              m1450_max=-22.0)
         _, n1 = o.occupation(field, AgnParams(gamma_sat=0.5), gp,
                              OpticalAgnParams(), m1450_max=-22.0)
-        t = halo_mass_tilt(jnp.log10(field.m), -0.5, AgnParams().f_duty_sat)
+        t = halo_mass_suppression(jnp.log10(field.m), 0.5, 13.0)
         ok = np.asarray(n0) > 1e-30
         np.testing.assert_allclose(np.asarray(n1)[ok], np.asarray(n0 * t)[ok],
                                    rtol=1e-12)
@@ -317,7 +327,16 @@ class TestTheSatelliteHaloMassTilt:
             return field.number_density(s["agn"].satellite_occupation(
                 field, AgnParams(gamma_sat=x), gp))
 
-        x0, eps = 0.5, 1e-4
+        def n_sat_pivot(x):
+            return field.number_density(s["agn"].satellite_occupation(
+                field, AgnParams(gamma_sat=0.5, lg_mh_sat_pivot=x), gp))
+
+        eps = 1e-4
+        fd = (n_sat_pivot(13.0 + eps) - n_sat_pivot(13.0 - eps)) / (2 * eps)
+        g = jax.grad(n_sat_pivot)(13.0)
+        assert float(g) > 0.0
+        np.testing.assert_allclose(g, fd, rtol=1e-6)
+        x0 = 0.5
         fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
         np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
 
@@ -347,15 +366,17 @@ class TestTheJetHostTerms:
         assert f1 < f0 and b1 < b0 and f2 < f0
 
     def test_kappa_puts_jets_at_the_centres_of_massive_haloes(self, chain):
-        """The bias rises.  The satellite fraction rises too (0.155 to 0.200
-        at kappa_rl = 0.5): the tilt is one at 1e13 h^-1 Msun, and most
-        central jets above 1e23 W/Hz are in lighter haloes, which lose them."""
+        """The boost acts above the pivot only: the central jets of light
+        haloes are kept and those of massive haloes added, so the satellite
+        fraction falls.  The bias barely moves (1.462 to 1.457 at kappa_rl =
+        0.5): at the stage-8 defaults f_RL is already one above 10^11.4 Msun
+        at z = 0.3, so the jets added are those of group centrals."""
         from ggah_mod.sectors import AgnParams, RadioParams
         field, s = chain
         gp = galaxy_defaults("zumandelbaum15")
         f0, b0 = _radio(field, s, RadioParams(), gp)
         f1, b1 = _radio(field, s, RadioParams(kappa_rl=0.5), gp)
-        assert b1 > b0
+        assert f1 < f0
         r = s["radio"]
         c0 = r.occupation(field, RadioParams(), AgnParams(), gp, 23.0,
                           satellites=False)
@@ -363,17 +384,19 @@ class TestTheJetHostTerms:
                           23.0, satellites=False)
         lgm = np.log10(np.asarray(field.m))
         ratio = np.asarray(c1 / c0)
-        assert np.all(ratio[lgm > 13.5] > 1.0) and np.all(ratio[lgm < 12.5] < 1.0)
+        ok = np.asarray(c0) > 1e-30
+        assert np.all(ratio[ok & (lgm > 13.5)] > 1.0)
+        assert np.all(ratio[ok] >= 1.0)
 
     def test_the_central_jet_duty_stays_below_one(self, chain):
         from ggah_mod.sectors import RadioParams
-        from ggah_mod.sectors.agn import halo_mass_tilt
+        from ggah_mod.sectors.agn import capped_boost, halo_mass_suppression
         field, s = chain
         r, p = s["radio"], RadioParams(kappa_rl=2.0)
         f_rl = r.f_rl(r.lg_ms, p, field.z)
         lgm = jnp.log10(field.m)
-        ft = f_rl[None, :] * halo_mass_tilt(lgm[:, None], p.kappa_rl,
-                                            f_rl[None, :])
+        boost = halo_mass_suppression(lgm, -p.kappa_rl, p.lg_mh_rl_pivot)
+        ft = f_rl[None, :] * capped_boost(boost[:, None], f_rl[None, :])
         # The smooth cap overshoots one by at most 1/(1 - ln 2/64) - 1.
         assert float(jnp.max(ft)) <= 1.0 / (1.0 - np.log(2.0) / 64.0) + 1e-12
 
@@ -394,7 +417,8 @@ class TestTheJetHostTerms:
         assert not np.allclose(dn_j, dn)
 
     @pytest.mark.parametrize("name,x0", [("kappa_rl", 0.3), ("f_sat_rl", 0.5),
-                                         ("log10_a_sf_rl", -0.4)])
+                                         ("log10_a_sf_rl", -0.4),
+                                         ("gamma_sat_rl", 0.5)])
     def test_the_gradient_matches_finite_differences(self, chain, name, x0):
         from ggah_mod.sectors import AgnParams, RadioParams
         field, s = chain
