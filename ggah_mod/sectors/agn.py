@@ -2933,22 +2933,33 @@ class AgnSector:
         :math:`\log_{10}M_\odot`), per host per dex, shape ``(N_*, NM)``, and
         their quenched fraction :math:`\bar f_q(M_*)`, shape ``(N_*,)``.
 
-        The centrals are those the sector counts: log-normal about
-        :meth:`log10_mstar` with :meth:`sigma_mstar` above the stellar-mass cut,
-        without the sample completeness ``fc`` of the occupation, so their
-        integral is :meth:`central_fraction`.  The satellites are
+        The centrals are counted as the sector's duty cycle counts them
+        (:meth:`central_duty`): one per halo at its mean stellar mass
+        :math:`M_*^{\rm c}(M_h)`, with weight :meth:`central_fraction`,
+        shared between the two nearest grid nodes.  The satellites are
         :meth:`_satellite_csmf` (``dn_sat`` when the caller has it).
         :math:`\bar f_q` is
         :meth:`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` over
-        these two.
+        these two, so that :func:`host_duty_ratio` conserves the number of
+        AGN hosts at each stellar mass as this sector counts them; the galaxy
+        population's own :math:`\bar f_q`, with the central's scatter, is
+        :meth:`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` at
+        its defaults.
         """
         lg = self.lg_ms_sat
         lgm = jnp.log10(field.m)
         h = field.cosmo.h
-        mu = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
-        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
-        u = (lg[:, None] - mu[None, :]) / sig[None, :]
-        dn_cen = jnp.exp(-0.5 * u ** 2) / (sig[None, :] * math.sqrt(2 * math.pi))
+        ms = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
+        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-6)
+        frac = 0.5 * erfc((self.lg_mstar_min - ms) / (jnp.sqrt(2.0) * sig))
+        d = lg[1] - lg[0]
+        x = (ms - lg[0]) / d
+        i = jnp.clip(jnp.floor(x).astype(jnp.int32), 0, lg.size - 2)
+        w = jnp.clip(x - i, 0.0, 1.0)
+        cols = jnp.arange(lgm.size)
+        dn_cen = (jnp.zeros((lg.size, lgm.size))
+                  .at[i, cols].add((1.0 - w) * frac / d)
+                  .at[i + 1, cols].add(w * frac / d))
         if dn_sat is None:
             _, dn_sat = self._satellite_csmf(field, galaxy_params)
         f_bar = self.galaxies.mean_red_fraction(field, galaxy_params, lg,
@@ -2962,9 +2973,10 @@ class AgnSector:
         separable forms) and of :math:`\bar f_q` at the mean stellar mass
         :math:`M_*^{\rm c}(M_h)` (:meth:`host_population`), with ``log10_a_q``.
 
-        Taken at the mean stellar mass, as :meth:`central_duty` is, so the
-        number of central AGN at fixed stellar mass is conserved to the extent
-        that :math:`\bar f_q` is linear over the central's scatter.
+        Taken at the mean stellar mass, as :meth:`central_duty` is, where
+        :meth:`host_population` places the central; the scatter of the
+        central's stellar mass, folded into its luminosity kernel
+        (:meth:`_sigma_lx`), does not enter.
         Exactly one at ``log10_a_q = 0``.
         """
         lgm = jnp.log10(field.m)
