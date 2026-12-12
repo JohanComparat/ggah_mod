@@ -251,7 +251,7 @@ A parallel thread is collecting the AGN LFs.
 
 | Build step (Part 6.5 order) | Status |
 | --- | --- |
-| 1. Radio jet mode R1–R3, ⟨P_jet⟩(M_h,z) | **Done** (stage 1, e3dbda7). Defaults are provisional, not yet fitted to LoTSS |
+| 1. Radio jet mode R1–R3, ⟨P_jet⟩(M_h,z) | **Done** (stage 1, e3dbda7). Defaults fitted (stage 8): MAP of the jet alone against Sabater+19 and Best+05 fractions, Sabater+19 local AGN LF, Best & Heckman 12 LERG LF and Kondapally+22 LERG LFs (calibration repository, script 99); χ²/ν = 2.43 with a 0.1 dex floor, every data set within 0.16 dex (median). δ1_j sits on its lower bound; γ_RL = 3.95 |
 | 2. Cores and SF R4, R5 | **Done** (stage 1). The fit to the Kondapally+22 RLF is open |
 | 3. IR torus I1 with Stalevski, I2 check, F_THICK free | **Done** (stage 2): `sectors/torus.py` (Stalevski+16 Table 1 inverted, τ₉.₇ = 3/5/10; 6 µm LF with σ_6 scatter; `stern15_residual`), `ObscurationParams.f_thick` free (default 0.3, bit-identical) |
 | 4. WISE selection I3 | **Done** (stage 3): `TorusSector.wise_selected_fraction`, `wise_occupation` (W1−W2 ≥ 0.8; host stars + SF dust + AGN power law α_mir; rest-frame, z ≲ 0.5). The fit to WISE counts and clustering jointly with the XLF is open |
@@ -291,7 +291,7 @@ Stage 1 numbers with the provisional radio defaults: ⟨P_jet⟩ = 2.4×10⁴² 
 
 - SPHEREx local IR AGN sample (0.02 < z < 0.3, selection on the rest 3.5–4.5 µm hot-dust share or f(3.7 µm)/f(1.6 µm)): **postponed** until the SPHEREx High Reliability Source Catalog (due August 2027); there is no SPHEREx catalogue yet, and the design note is kept with the private development records.
 
-- What are the jet-mode radio defaults once fitted to LoTSS f_RL(M*) and the local RLF? Is the ERDF-shaped λ_j distribution flexible enough?
+- The jet-mode defaults are fitted (stage 8). Open: δ1_j sits on its lower bound (−1), so the λ_j distribution wants a narrower peak than the box allows; γ_RL = 3.95 puts every galaxy above ~10^10.3 M⊙ in the jet mode at z ≈ 2; σ_cav = 0.54 dex is 3σ below its prior. The core (R4) alone exceeds the local radio-AGN LF of Sabater+19 by 0.4–1.0 dex at 10²²–10²⁴ W/Hz, so jet + core cannot fit the samples of all radio AGN (χ²/ν = 11.8); R4 needs its own revision.
 - The total radio LF is currently the sum of the component LFs. A proper convolution of jet, core and SF luminosities per galaxy is needed where the components are comparable (around 10²²–10²³ W/Hz).
 - The torus SED is reduced to the 6 µm share f_6 and a 3.4–6 µm power law (α_mir). A template (Assef+10, or SKIRTOR from Stalevski+16) would allow observer-frame colours with k-corrections above z ≈ 0.5. Extinction of type-2 tori at 3.4 µm is not modelled. The SF-dust defaults in W1/W2 (`log10_f46_sf`, `alpha_sf`) are provisional.
 - Cores use a constant k_bol; the `duras20` luminosity-dependent correction is not carried.

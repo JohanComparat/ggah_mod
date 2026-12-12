@@ -62,10 +62,13 @@ star-formation relation, Part 6 of the plan).
 
 Every function is differentiable in :class:`RadioParams`, in
 :class:`~ggah_mod.sectors.agn.AgnParams` and in the galaxy parameters.
-The defaults of the jet mode (R1, R2) are provisional placeholders, chosen to
-give a mean jet power of :math:`\sim10^{43\text{--}44}` erg/s in
-:math:`10^{11.5}\,M_\odot` galaxies; they are to be fitted to the LoTSS
-radio-loud fraction and radio luminosity function.
+The defaults of the jet mode (R1--R3) are the maximum a posteriori point of a
+fit to binned measurements, at the AGN sector's defaults: the radio-loud
+fractions of Sabater et al. (2019, Fig. 5) and Best et al. (2005, Fig. 4), the
+local radio-AGN function of Sabater et al. (2019, Table 3), the local LERG
+function of Best & Heckman (2012, Table 2) and the LERG functions of
+Kondapally et al. (2022, Table 3) at :math:`0.5 < z < 2.5`, every sample
+compared with the jet alone (``ggah_cal``, ``scripts/99_radio_jet_fit.py``).
 """
 
 from __future__ import annotations
@@ -94,6 +97,13 @@ RADIO_COMPONENTS = ("jet", "core", "sf")
 LOGLAMJ_MIN, LOGLAMJ_MAX = -8.0, 0.0
 
 _LN10 = math.log(10.0)
+
+#: Where the jet-mode defaults come from, for the ``why`` texts.
+_FIT = ("the maximum a posteriori point of the fit of R1-R3 to binned radio-loud "
+        "fractions (Sabater et al. 2019; Best et al. 2005) and luminosity functions "
+        "(Sabater et al. 2019; Best & Heckman 2012; Kondapally et al. 2022), the jet "
+        "alone, at the AgnParams defaults, with the Laplace error (ggah_cal "
+        "scripts/99_radio_jet_fit.py)")
 _SEC_PER_GYR = 3.15576e16
 
 
@@ -102,17 +112,17 @@ class RadioParams(SectorParams):
     r"""The radio sector's freedoms (R1--R5 of the module docstring)."""
 
     # -- R1: radio-loud duty cycle -------------------------------------------
-    log10_f_rl0: float = -0.5
-    beta_rl: float = 2.5
-    gamma_rl: float = 0.0
+    log10_f_rl0: float = -1.003
+    beta_rl: float = 1.33
+    gamma_rl: float = 3.95
     # -- R2: jet Eddington-ratio distribution ---------------------------------
-    log10_lamj_star: float = -3.0
-    delta1_j: float = 0.2
-    delta2_j: float = 1.5
+    log10_lamj_star: float = -3.74
+    delta1_j: float = -1.0
+    delta2_j: float = 1.26
     # -- R3: cavity power to radio luminosity --------------------------------
-    cav_norm: float = 1.91
-    cav_slope: float = 0.75
-    sig_cav: float = 1.30
+    cav_norm: float = 1.80
+    cav_slope: float = 0.61
+    sig_cav: float = 0.54
     alpha_radio: float = -0.7
     # -- R4: fundamental plane ----------------------------------------------
     fp_lx: float = 0.60
@@ -130,59 +140,66 @@ class RadioParams(SectorParams):
 
     _PARAMS = {
         "log10_f_rl0": Param(
-            -0.5, (-4.0, 0.5), Flat(), "",
+            -1.003, (-4.0, 0.5), Flat(), "",
             "log10 of the fraction of black holes with an active jet at "
-            "M* = 1e11 Msun, z = 0, before the cap at one. Provisional: the "
-            "fraction depends on the jet-power distribution's lower end, and "
-            "is to be fitted with it to the LoTSS radio-loud fraction "
-            "(Sabater et al. 2019); the box runs from almost no jets to the "
-            "cap binding at 1e11", "physical"),
+            "M* = 1e11 Msun, z = 0, before the cap at one. The default, "
+            "-1.003 +- 0.033, is " + _FIT + "; the box runs from almost no "
+            "jets to the cap binding at 1e11", "physical"),
         "beta_rl": Param(
-            2.5, (0.0, 5.0), Flat(), "",
-            "the stellar-mass slope of the radio-loud fraction, "
-            "f_RL ~ M*^beta; Best et al. (2005) find 2.5 for L_1.4 > 1e23 W/Hz. "
-            "Zero is no mass dependence; above 5 the fraction is a step",
-            "physical"),
+            1.33, (0.0, 5.0), Flat(), "",
+            "the stellar-mass slope of the duty cycle, f_RL ~ M*^beta. The "
+            "default, 1.33 +- 0.09, is " + _FIT + ". It is shallower than the "
+            "2.5 of the fraction above 1e23 W/Hz (Best et al. 2005) because "
+            "the black-hole mass, and with it the jet power, also rises with "
+            "M*. Zero is no mass dependence", "physical"),
         "gamma_rl": Param(
-            0.0, (-3.0, 5.0), Flat(), "",
-            "the redshift evolution of the radio-loud fraction, (1+z)^gamma. "
-            "Zero is no evolution; to be fitted to the LoTSS Deep Fields LERG "
-            "luminosity functions (Kondapally et al. 2022)", "physical"),
+            3.95, (-3.0, 5.0), Flat(), "",
+            "the redshift evolution of the duty cycle, (1+z)^gamma. The "
+            "default, 3.95 +- 0.31, is " + _FIT + "; the LoTSS Deep Fields "
+            "LERG functions of Kondapally et al. (2022) at 0.5 < z < 2.5 set "
+            "it. Zero is no evolution", "physical"),
         "log10_lamj_star": Param(
-            -3.0, (-6.0, -0.5), Flat(), "",
+            -3.74, (-6.0, -0.5), Flat(), "",
             "log10 of the break of the jet Eddington-ratio distribution, "
-            "P_jet/L_Edd. Low-excitation radio galaxies accrete at "
-            "lambda < 0.01 (Heckman & Best 2014); provisional, to be fitted "
-            "to the local radio luminosity function", "physical"),
+            "P_jet/L_Edd. The default, -3.74 +- 0.11, is " + _FIT + "; "
+            "low-excitation radio galaxies accrete at lambda < 0.01 (Heckman "
+            "& Best 2014)", "physical"),
         "delta1_j": Param(
-            0.2, (-1.0, 2.0), Flat(), "",
+            -1.0, (-1.0, 2.0), Flat(), "",
             "the slope of the jet Eddington-ratio distribution below its "
-            "break, as delta1 of the X-ray ERDF. Must stay below delta2_j",
+            "break, as delta1 of the X-ray ERDF; a negative value is a "
+            "distribution that falls below the break. The default is " + _FIT
+            + ", which reaches the lower bound of the box: the data ask for "
+            "a distribution peaked at the break. Must stay below delta2_j",
             "physical"),
         "delta2_j": Param(
-            1.5, (0.5, 4.0), Flat(), "",
-            "the slope above the break. Above one the mean jet power "
-            "converges at the break rather than at the Eddington limit",
-            "physical"),
+            1.26, (0.5, 4.0), Flat(), "",
+            "the slope above the break. The default, 1.26 +- 0.08, is " + _FIT
+            + ". Above one the mean jet power converges at the break rather "
+            "than at the Eddington limit", "physical"),
         "cav_norm": Param(
-            1.91, (0.5, 3.5), Gaussian(1.91, 0.18), "",
+            1.80, (0.5, 3.5), Gaussian(1.91, 0.18), "",
             "the normalisation of the cavity calibration, "
             "log(P_jet/1e42 erg/s) = slope log(P_1.4/1e40 erg/s) + norm, "
-            "Cavagnolo et al. (2010) Eq. 1, whose error is the prior. It sets "
-            "the absolute kinetic budget for a given radio luminosity "
-            "function, the calibration Part 7 of the plan names as limiting",
-            "prior"),
+            "Cavagnolo et al. (2010) Eq. 1, whose value and error are the "
+            "prior. The default, 1.80 +- 0.06, is " + _FIT + ", 0.6 sigma "
+            "below the prior. It sets the absolute kinetic budget for a given "
+            "radio luminosity function, the calibration Part 7 of the plan "
+            "names as limiting", "prior"),
         "cav_slope": Param(
-            0.75, (0.3, 1.5), Gaussian(0.75, 0.14), "",
+            0.61, (0.3, 1.5), Gaussian(0.75, 0.14), "",
             "the slope of the cavity calibration, Cavagnolo et al. (2010), "
-            "whose error is the prior", "prior"),
+            "whose value and error are the prior. The default, 0.61 +- 0.04, "
+            "is " + _FIT + ", 1.0 sigma below the prior", "prior"),
         "sig_cav": Param(
-            1.30, (0.1, 2.5), Gaussian(1.30, 0.25), "dex",
+            0.54, (0.1, 2.5), Gaussian(1.30, 0.25), "dex",
             "the scatter of the radio luminosity at fixed jet power, carried "
             "as a Gaussian in log L. Cavagnolo et al. (2010, Sect. 4) quote "
             "0.78 dex, a weighted scatter orthogonal to their relation; at "
             "its slope of 0.75 the scatter in log L at fixed P_jet is "
-            "0.78 (1 + 1/0.75^2)^(1/2) = 1.30 dex", "prior"),
+            "0.78 (1 + 1/0.75^2)^(1/2) = 1.30 dex, the prior. The default, "
+            "0.54 +- 0.09, is " + _FIT + ", 3.0 sigma below the prior, and closer "
+            "to the orthogonal 0.78 dex than to its projection", "prior"),
         "alpha_radio": Param(
             -0.7, (-1.5, 0.0), Gaussian(-0.7, 0.1), "",
             "the spectral index of extended jet emission, L_nu ~ nu^alpha, to "

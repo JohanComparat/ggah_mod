@@ -12,7 +12,9 @@
 **A radio sector.**
 `sectors/radio.py` predicts the 150 MHz emission of galaxies from the AGN sector's black holes: jets (a radio-loud duty cycle, a jet Eddington-ratio distribution and the inverted cavity calibration of Cavagnolo et al. 2010), cores (the fundamental plane of Merloni et al. 2003) and star formation (Smith et al. 2021 on the `xrb` main sequence).
 `RadioSector.mean_jet_power` gives the time-averaged jet power per halo, the input of the `"radio"` kinetic channel; `occupation`, `luminosity_function` and `jet_fraction_above` give the observables.
-The jet-mode defaults are provisional, to be fitted to the LoTSS radio-loud fraction and luminosity function.
+The jet-mode defaults (R1–R3) are the maximum a posteriori point of a fit to binned measurements at the AGN sector's defaults, each sample compared with the jet alone (the calibration repository's `scripts/99_radio_jet_fit.py`).
+The data are the radio-loud fractions of Sabater et al. (2019, Fig. 5) and Best et al. (2005, Fig. 4), the local radio-AGN function of Sabater et al. (2019, Table 3), the local LERG function of Best & Heckman (2012, Table 2) and the LERG functions of Kondapally et al. (2022, Table 3) at 0.5 < z < 2.5; the fit has χ²/ν = 432/178 = 2.43 with a 0.1 dex systematic floor per point, and the median residual of every data set is within 0.16 dex.
+The defaults are `log10_f_rl0` = −1.003, `beta_rl` = 1.33, `gamma_rl` = 3.95, `log10_lamj_star` = −3.74, `delta1_j` = −1.0 (the lower bound of its box), `delta2_j` = 1.26, `cav_norm` = 1.80, `cav_slope` = 0.61 and `sig_cav` = 0.54; the priors of the cavity calibration are unchanged, and `sig_cav` lies 3.0σ below its prior.
 
 **A mid-IR torus sector, and a free Compton-thick fraction.**
 `sectors/torus.py` gives the 6 micron torus luminosity of an AGN from its covering factor, which is the obscured fraction: $L_{\rm torus} = R_v(f_{\rm obs})L_{\rm bol}$, with $R_v$ the inverse of Stalevski et al. (2016) Eq. 8 (Table 1, $\tau_{9.7}$ = 3, 5 or 10, type-1 or type-2 view).
