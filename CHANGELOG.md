@@ -53,6 +53,10 @@ The baseline scales as $(f_{\rm gas}/f_b)^{-2/3}$ (Pratt et al. 2010): at the un
 `GalaxySector.red_fraction(field, params, role)` gives the quenched fraction of centrals or satellites from the halo quenching of Zu & Mandelbaum (2016, Eqs. 12–13), with the stellar-mass term of the separable forms; their masses are $M_{200m}$ (Zu & Mandelbaum 2015, Sec. 1), and every halo is translated to that definition (`ZU16_MASS_DEFINITION`).
 `GalaxySector.mean_red_fraction` gives $\bar f_q(M_*)$, the quenched fraction of all galaxies of one stellar mass, centrals and satellites weighted by their stellar-mass functions at the field's redshift.
 A quenching parameter the galaxy parameters do not carry, as `galaxy_defaults("zumandelbaum15")` does not, is taken at its `GalaxyParams` default.
+`AgnParams.log10_a_q` (default 0) is the duty cycle of a quenched host relative to a star-forming one at fixed $M_*$, applied as $D = [1 + f_q(A_q - 1)]/[1 + \bar f_q(M_*)(A_q - 1)]$ (`host_duty_ratio`) to centrals at their halo mass (`AgnSector.central_host_factor`) and to satellites inside the satellite integrals (`satellite_host_factor`), so that the number of AGN at fixed $M_*$ is unchanged; its prior, $-0.5 \pm 0.3$, is the 2–6-fold lower duty cycle of quiescent galaxies at $z < 1$ in Aird et al. (2018, Sec. 3.3).
+`AgnSector.p_active_loglx_given_m` takes `field=` (required when `log10_a_q` is non-zero) and `host=`; the accretion history (`sectors/history.py`) calls it with `host=False`.
+Not done: the halo-mass tilt of the obscured fraction for satellites (the cores of the radio sector and `xrb.py`'s satellite share do not carry the host terms either).
+At every default the X-ray, mid-IR, optical and radio outputs equal those of the previous commit bit for bit, evaluated or skipped (`tests/test_host_duty.py`, against goldens from 33459cc).
 
 **Corrections from a reference audit.**
 `RadioParams.sig_cav` is 1.30 dex, the scatter of log L at fixed jet power that the 0.78 dex orthogonal scatter of Cavagnolo et al. (2010) implies at their slope of 0.75.

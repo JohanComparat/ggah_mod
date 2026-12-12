@@ -386,7 +386,8 @@ class OpticalAgnSector:
         log10m = jnp.log10(field.m)
         lx = agn.loglx
         prob = agn.p_active_loglx_given_m(log10m, ap, galaxy_params,
-                                          h=field.cosmo.h, z=field.z)
+                                          h=field.cosmo.h, z=field.z,
+                                          field=field)
         d_cen = prob * self._population_fraction(population, lx, field.z, op,
                                                  log10m=log10m)
         if dilution:

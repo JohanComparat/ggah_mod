@@ -248,7 +248,8 @@ class TorusSector:
         agn = self.agn
         log10m = jnp.log10(field.m)
         prob = agn.p_active_loglx_given_m(log10m, ap, galaxy_params,
-                                          h=field.cosmo.h, z=field.z)
+                                          h=field.cosmo.h, z=field.z,
+                                          field=field)
         f_c = obscuration_branches(agn.loglx, field.z, op, log10m=log10m)
         out = {}
         for b in CATALOGUE_BRANCHES:

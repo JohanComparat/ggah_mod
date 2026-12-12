@@ -135,3 +135,108 @@ class TestTheRedFraction:
         ad = jax.grad(fbar)(x0)
         assert float(ad) < 0.0
         np.testing.assert_allclose(ad, fd, rtol=1e-6)
+
+
+# -- the AGN chain -------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def chain():
+    return S9.setup()
+
+
+@pytest.fixture(scope="module")
+def golden():
+    return dict(np.load(S9.GOLDEN))
+
+
+def _sat_fraction(field, agn, ap, gp):
+    n_cen, _ = agn.occupation(field, ap, gp)
+    n_sat = agn.satellite_occupation(field, ap, gp)
+    nd = field.number_density
+    return nd(n_sat) / nd(n_cen + n_sat), field.effective_bias(n_cen + n_sat)
+
+
+class TestTheNullSettingIsUnchanged:
+    """Every stage-9 parameter at its default gives the outputs of 33459cc."""
+
+    def test_the_defaults_reproduce_the_goldens_bit_for_bit(self, chain,
+                                                            golden):
+        out = S9.compute(*chain)
+        for k, v in golden.items():
+            np.testing.assert_array_equal(out[k], v, err_msg=k)
+
+    def test_the_host_terms_are_exactly_one_when_evaluated(self, chain, golden,
+                                                           monkeypatch):
+        """The path a traced fit takes, forced at the null: still bit for bit."""
+        import ggah_mod.sectors.agn as A
+        import ggah_mod.sectors.radio as R
+        for mod in (A, R):
+            if hasattr(mod, "_is_active"):
+                monkeypatch.setattr(mod, "_is_active", lambda v: True)
+        out = S9.compute(*chain)
+        for k, v in golden.items():
+            np.testing.assert_array_equal(out[k], v, err_msg=k)
+
+
+class TestTheQuenchedHostTerm:
+
+    @pytest.mark.parametrize("log10_a", [-1.0, -0.5, 0.5])
+    def test_it_conserves_the_number_at_fixed_stellar_mass(self, chain,
+                                                           log10_a):
+        """sum over hosts of n(M*, host) D(host) = n(M*), for any A_q."""
+        from ggah_mod.sectors.agn import host_duty_ratio
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        lg, dn_c, dn_s, f_bar = agn.host_population(field, gp)
+        gal = agn.galaxies
+        f_c = gal.red_fraction(field, gp, "cen", log10_mstar=lg[:, None])
+        f_s = gal.red_fraction(field, gp, "sat", log10_mstar=lg[:, None])
+        d_c = host_duty_ratio(f_c, f_bar[:, None], log10_a)
+        d_s = host_duty_ratio(f_s, f_bar[:, None], log10_a)
+        w = field.dndm[None, :]
+        n = field.integrate(w * (dn_c + dn_s), axis=-1)
+        n_d = field.integrate(w * (dn_c * d_c + dn_s * d_s), axis=-1)
+        ok = np.asarray(n) > 1e-12 * float(np.max(n))
+        np.testing.assert_allclose(np.asarray(n_d)[ok], np.asarray(n)[ok],
+                                   rtol=1e-12)
+        assert not np.allclose(d_s, 1.0)
+
+    def test_suppressing_quenched_hosts_lowers_the_bias(self, chain):
+        """At the LS10 quenching defaults (GalaxyParams) and at Zu &
+        Mandelbaum's published ones the bias falls.  The satellite fraction
+        falls at the published ones only: at the LS10 ones the centrals of
+        1e11 Msun, where the AGN are, are more often quenched (0.93) than the
+        satellites of that stellar mass (0.84)."""
+        from ggah_mod.sectors import AgnParams
+        from ggah_mod.sectors.occupation import ZU16_PUBLISHED
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+        f0, b0 = _sat_fraction(field, s["agn"], AgnParams(), gp)
+        f1, b1 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5), gp)
+        assert float(b1) < float(b0) and float(f1) > float(f0)
+        pub = {**gp, **ZU16_PUBLISHED}
+        f2, b2 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5), pub)
+        assert float(b2) < float(b0) and float(f2) < float(f0)
+
+    def test_a_host_term_needs_the_field(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        lgm = jnp.log10(field.m)
+        gp = galaxy_defaults("zumandelbaum15")
+        with pytest.raises(ValueError, match="field"):
+            s["agn"].p_active_loglx_given_m(lgm, AgnParams(log10_a_q=-0.5), gp,
+                                            h=field.cosmo.h, z=field.z)
+
+    def test_the_gradient_matches_finite_differences(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+
+        def n_sat(x):
+            return field.number_density(
+                agn.satellite_occupation(field, AgnParams(log10_a_q=x), gp))
+
+        x0, eps = -0.5, 1e-4
+        fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
+        np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
+        assert np.isfinite(float(jax.grad(n_sat)(0.0)))

@@ -65,9 +65,9 @@ def compute(field, s, ap=None, rp=None, gp=None) -> dict:
     out["radio_occ_cen"] = radio.occupation(field, rp, ap, gp, 23.0,
                                             satellites=False)
     out["radio_pjet"] = radio.mean_jet_power(field, rp, ap, gp)
-    out["radio_lf_jet"] = radio.luminosity_function(field, rp, ap, gp)[1]
+    out["radio_lf_jet"] = radio.luminosity_function(field, rp, ap, gp)
     out["radio_lf_total"] = radio.luminosity_function(field, rp, ap, gp,
-                                                      component="total")[1]
+                                                      component="total")
     return {k: np.asarray(v) for k, v in out.items()}
 
 

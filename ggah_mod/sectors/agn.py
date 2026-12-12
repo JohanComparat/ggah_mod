@@ -166,7 +166,7 @@ from .galaxies import THRESHOLD_SHMR, _is_active
 from .protocol import TracerWeights
 
 __all__ = ["AgnParams", "AgnSector", "LG_MSTAR_MIN", "LG_MSTAR_DUTY_PIVOT",
-           "DUTY_CEILING_SHARPNESS",
+           "DUTY_CEILING_SHARPNESS", "host_duty_ratio",
            "LG_MSTAR_LSTAR_PIVOT",
            "log10_duty", "duty", "AGN_PUBLISHED", "OBSCURATION_PUBLISHED", "erdf", "xlf_aird15", "xlf_ueda14",
            "XLF", "make_xlf", "obscured_fraction", "compton_thick_fraction",
@@ -1227,6 +1227,7 @@ class AgnParams(SectorParams):
     lx_sel_width: float = 0.05
     log10_flux_min: float = -13.3
     f_duty_sat: float = 0.046
+    log10_a_q: float = 0.0
 
     # No annotation: an annotated assignment in a dataclass body declares a
     # *field*, so `_STATIC: tuple = ()` would make the classification list
@@ -1410,6 +1411,27 @@ class AgnParams(SectorParams):
             "because an enhancement is a claim the data may yet make and a "
             "ceiling at 1 would refuse it by construction. PLAN.md item T7-7, "
             "step S3", "physical"),
+        "log10_a_q": Param(
+            0.0, (-2.0, 1.0), Gaussian(-0.5, 0.3), "",
+            "log10 of A_q, the duty cycle of a quenched host relative to a "
+            "star-forming one at fixed M*, applied to centrals and satellites "
+            "through host_duty_ratio with the galaxy sector's quenched "
+            "fractions (AgnSector.central_host_factor, "
+            "satellite_host_factor), normalised so that the number of AGN at "
+            "fixed M* does not change. ZERO REPRODUCES 1.7.7 EXACTLY, bit for "
+            "bit, and is the default. The prior is Aird et al. (2018, Sec. "
+            "3.3, Figs. 3 and 7): at z < 1 and M* > 1e10 Msun the fraction of "
+            "galaxies with lambda_sBHAR > 0.01 is 2-6 times lower in quiescent "
+            "than in star-forming galaxies, and about 10 times lower at "
+            "1e11-1e11.5 Msun; Aird et al. (2019, Sec. 5) find quiescent "
+            "galaxies more often active than their star formation rates "
+            "predict. -0.5 +- 0.3 spans factors 1.6-6 at 1 sigma and reaches "
+            "10 at 1.7 sigma. Aird et al. measure a duty cycle above a "
+            "threshold, which a lower Eddington-ratio break in quiescent "
+            "hosts (their Sec. 4) also lowers; this parameter moves the "
+            "normalisation only. The box runs from a 100-fold suppression to "
+            "a 10-fold enhancement",
+            "prior"),
     }
 
     @property
@@ -1491,6 +1513,33 @@ def duty(log10_mstar, p):
     raw = (jnp.power(10.0, p.log10_ferdf)
            * jnp.power(10.0, _duty_tilt(log10_mstar, p)))
     return _smooth_min(raw, 1.0, DUTY_CEILING_SHARPNESS)
+
+
+def host_duty_ratio(f_q, f_bar, log10_a):
+    r"""The duty-cycle multiplier of a host whose quenched probability is
+    ``f_q``, among galaxies whose mean quenched fraction is ``f_bar``:
+
+    .. math::
+
+        D = \frac{(1 - f_q) + f_q A}{(1 - \bar f_q) + \bar f_q A}
+          = \frac{1 + f_q (A - 1)}{1 + \bar f_q (A - 1)},\qquad A = 10^{\tt log10\_a},
+
+    with :math:`A` the duty cycle of a quenched host relative to a
+    star-forming one.
+    The average of :math:`D` over hosts whose mean :math:`f_q` is
+    :math:`\bar f_q` is one, so at fixed stellar mass the number of active
+    nuclei does not depend on :math:`A`.
+    Written in the second form, :math:`A = 1` gives :math:`D = 1` exactly.
+    The jet mode (:mod:`~ggah_mod.sectors.radio`) reads it with the roles of
+    the types swapped, ``host_duty_ratio(1 - f_q, 1 - f_bar, log10_a_sf)``.
+    """
+    a1 = jnp.power(10.0, log10_a) - 1.0
+    return (1.0 + f_q * a1) / (1.0 + f_bar * a1)
+
+
+def _log10_a_q(p):
+    """``log10_a_q`` of ``p``, zero (the null) for a parameter set without it."""
+    return getattr(p, "log10_a_q", 0.0)
 
 
 def _lstar_tilt(log10_mstar, p):
@@ -2201,19 +2250,36 @@ class AgnSector:
         return duty(self.log10_mstar(log10m, galaxy_params, h=h, z=z), p)
 
     def p_active_loglx_given_m(self, log10m, p: AgnParams, galaxy_params, *,
-                               h, z=0.0):
-        r""":math:`f_{\rm ERDF}(M_*^{\rm c})\,dP(\log L_X|M_h)/d\log L_X`: the
-        **active** central's luminosity distribution, :meth:`p_loglx_given_m`
-        times :meth:`central_duty`, shape ``(NM, N_lx)``.
+                               h, z=0.0, field=None, host=True):
+        r""":math:`f_{\rm ERDF}(M_*^{\rm c})\,D_{\rm c}(M_h)\,dP(\log L_X|M_h)/d\log L_X`:
+        the **active** central's luminosity distribution, :meth:`p_loglx_given_m`
+        times :meth:`central_duty` and the host term
+        :meth:`central_host_factor`, shape ``(NM, N_lx)``.
 
         What every central term of the sector integrates -- the occupation,
         the XLF in all its forms, the emission weights and
         :meth:`validity_cost` -- so the duty cycle is applied in one place.
         :meth:`p_loglx_given_m` stays the distribution of a black hole that is
         shining, integrating to :meth:`central_fraction`.
+
+        ``field`` is the field whose mass grid ``log10m`` is: the host term
+        needs its mass function and mass definition, and is applied whenever
+        :meth:`host_terms_active`.  ``host=False`` leaves it out, for a caller
+        whose halo masses are not the field's (the accretion history of
+        :mod:`~ggah_mod.sectors.history`); at the default parameters the term
+        is one and either way gives the same numbers.
         """
-        return (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z)
+        prob = (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z)
                 * self.central_duty(log10m, p, galaxy_params, h=h, z=z)[:, None])
+        if host and _is_active(_log10_a_q(p)):
+            if field is None:
+                raise ValueError(
+                    "the host term of the duty cycle (log10_a_q) needs the "
+                    "field whose mass grid log10m is: pass field=, or "
+                    "host=False to leave it out")
+            prob = prob * self.central_host_factor(field, p,
+                                                   galaxy_params)[:, None]
+        return prob
 
     def p_loglx_given_mstar(self, log10_mstar, p: AgnParams, *, z=0.0):
         r""":math:`dP(\log L_X|M_*)/d\log L_X` of a shining black hole in a
@@ -2804,12 +2870,85 @@ class AgnSector:
         :func:`~ggah_mod.sectors.galaxies._is_active`)."""
         return _is_active(self._satellite_duty(p))
 
+    def host_terms_active(self, p: AgnParams) -> bool:
+        r"""Whether a host term of stage 9 can move a number: ``log10_a_q``
+        non-zero, or any value under tracing (see
+        :func:`~ggah_mod.sectors.galaxies._is_active`).  At the null the terms
+        are exactly one, so skipping them changes no bit and saves their
+        cost."""
+        return _is_active(_log10_a_q(p))
+
+    def host_population(self, field, galaxy_params, *, dn_sat=None):
+        r"""``(lg_ms, dn_cen, dn_sat, f_bar)``: the galaxies of this sector's
+        hosts on its satellite grid :attr:`lg_ms_sat` (physical
+        :math:`\log_{10}M_\odot`), per host per dex, shape ``(N_*, NM)``, and
+        their quenched fraction :math:`\bar f_q(M_*)`, shape ``(N_*,)``.
+
+        The centrals are those the sector counts: log-normal about
+        :meth:`log10_mstar` with :meth:`sigma_mstar` above the stellar-mass cut,
+        without the sample completeness ``fc`` of the occupation, so their
+        integral is :meth:`central_fraction`.  The satellites are
+        :meth:`_satellite_csmf` (``dn_sat`` when the caller has it).
+        :math:`\bar f_q` is
+        :meth:`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` over
+        these two.
+        """
+        lg = self.lg_ms_sat
+        lgm = jnp.log10(field.m)
+        h = field.cosmo.h
+        mu = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
+        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        u = (lg[:, None] - mu[None, :]) / sig[None, :]
+        dn_cen = jnp.exp(-0.5 * u ** 2) / (sig[None, :] * math.sqrt(2 * math.pi))
+        if dn_sat is None:
+            _, dn_sat = self._satellite_csmf(field, galaxy_params)
+        f_bar = self.galaxies.mean_red_fraction(field, galaxy_params, lg,
+                                                dn_cen=dn_cen, dn_sat=dn_sat)
+        return lg, dn_cen, dn_sat, f_bar
+
+    def central_host_factor(self, field, p: AgnParams, galaxy_params):
+        r""":math:`D_{\rm c}(M_h)`, the host term of the central's duty cycle,
+        shape ``(NM,)``: :func:`host_duty_ratio` of the central's quenched
+        fraction :math:`f_q^{\rm c}(M_h)` (at :math:`M_*^{\rm c}(M_h)` for the
+        separable forms) and of :math:`\bar f_q` at the mean stellar mass
+        :math:`M_*^{\rm c}(M_h)` (:meth:`host_population`), with ``log10_a_q``.
+
+        Taken at the mean stellar mass, as :meth:`central_duty` is, so the
+        number of central AGN at fixed stellar mass is conserved to the extent
+        that :math:`\bar f_q` is linear over the central's scatter.
+        Exactly one at ``log10_a_q = 0``.
+        """
+        lgm = jnp.log10(field.m)
+        ms = self.log10_mstar(lgm, galaxy_params, h=field.cosmo.h, z=field.z)
+        lg, _, _, f_bar = self.host_population(field, galaxy_params)
+        f_c = self.galaxies.red_fraction(field, galaxy_params, "cen",
+                                         log10_mstar=ms)
+        return host_duty_ratio(f_c, jnp.interp(ms, lg, f_bar), p.log10_a_q)
+
+    def satellite_host_factor(self, field, p: AgnParams, galaxy_params, *,
+                              dn_sat=None):
+        r"""The host term of a satellite's duty cycle, shape ``(N_*, NM)`` on
+        :attr:`lg_ms_sat`: :func:`host_duty_ratio` of the satellite's quenched
+        fraction :math:`f_q^{\rm s}(M_h)` (and :math:`M_*`, for the separable
+        forms) and :math:`\bar f_q(M_*)`, with ``log10_a_q``.
+
+        It multiplies the conditional stellar-mass function inside every
+        satellite integral (:meth:`_satellite_kernel`), which is where the
+        host's halo mass is still there to read.  Exactly one at the null.
+        """
+        lg, _, _, f_bar = self.host_population(field, galaxy_params,
+                                               dn_sat=dn_sat)
+        f_s = self.galaxies.red_fraction(field, galaxy_params, "sat",
+                                         log10_mstar=lg[:, None])
+        return host_duty_ratio(f_s, f_bar[:, None], p.log10_a_q)
+
     def _satellite_kernel(self, field, p: AgnParams, galaxy_params):
         r"""``(lg_ms, dn, prob)``: the satellites' stellar masses and the
         luminosity distribution of an active one at each.
 
         ``dn`` is :meth:`~ggah_mod.sectors.galaxies.GalaxySector.satellite_csmf`,
-        shape ``(N_*, NM)``.  ``prob`` is
+        shape ``(N_*, NM)``, times the host term :meth:`satellite_host_factor`
+        when :meth:`host_terms_active`.  ``prob`` is
         :math:`f_{\rm ERDF}(M_*)\,dP(\log L_X|M_*)/d\log L_X`, shape
         ``(N_*, N_lx)``, the active fraction :func:`duty` at each satellite's
         own stellar mass:
@@ -2820,6 +2959,9 @@ class AgnSector:
         Centrals and satellites of equal stellar mass have the same black hole.
         """
         lg_ms, dn = self._satellite_csmf(field, galaxy_params)
+        if self.host_terms_active(p):
+            dn = dn * self.satellite_host_factor(field, p, galaxy_params,
+                                                 dn_sat=dn)
         return lg_ms, dn, self.p_active_loglx_given_mstar(lg_ms, p, z=field.z)
 
     def satellite_occupation(self, field, p: AgnParams, galaxy_params,
@@ -2831,8 +2973,10 @@ class AgnSector:
         .. math::
 
             N^{\rm AGN}_{\rm sat}(M_h) = f_{\rm duty}^{\rm sat}\int \dd\lg M_*\,
-                \frac{\dd N_{\rm sat}}{\dd\lg M_*}(M_*|M_h)\,
-                P(>L_{\min}|M_*)
+                \frac{\dd N_{\rm sat}}{\dd\lg M_*}(M_*|M_h)\,D_{\rm s}(M_*, M_h)\,P(>L_{\min}|M_*)
+
+        with :math:`D_{\rm s}` the host term of :meth:`satellite_host_factor`
+        (``log10_a_q``), one at its default.
 
         No ceiling: a host may carry several active satellites, and they are
         Poisson about its central, which is the rule the one-halo pair term
@@ -2843,7 +2987,10 @@ class AgnSector:
         tilt, ``l_blend_m_amp``: the moment is taken per stellar mass, before
         the host is integrated in, so no host mass is there to tilt by.  With a
         non-zero tilt, as at the defaults, only the central AGN are sorted
-        by halo mass.
+        by halo mass.  Applying it to satellites would need the moment on a
+        grid of host masses, an :math:`(N_*, N_M, N_{\rm lx})` cube; it is
+        not done, and the satellites' obscured fraction carries no halo-mass
+        tilt.
 
         At ``selection="catalogue"`` the moment is the catalogue's mixed
         sample (``branch=None``) or one side of it, with the untilted branch
@@ -2910,7 +3057,8 @@ class AgnSector:
         """
         log10m = jnp.log10(field.m)
         prob = self.p_active_loglx_given_m(log10m, p, galaxy_params,
-                                           h=field.cosmo.h, z=field.z)
+                                           h=field.cosmo.h, z=field.z,
+                                           field=field)
         dn_dlog10m = field.dndm * field.m * _LN10
         if observed == "aird15":
             if band != "hard":
@@ -3117,7 +3265,8 @@ class AgnSector:
                 "with AgnSector(..., obscuration='split').")
         log10m = jnp.log10(field.m)
         prob = self.p_active_loglx_given_m(log10m, p, galaxy_params,
-                                           h=field.cosmo.h, z=field.z)
+                                           h=field.cosmo.h, z=field.z,
+                                           field=field)
         dn_dlog10m = field.dndm * field.m * _LN10
         phi_b = self._branch_xlfs(field, p, galaxy_params, obsc, log10m, prob,
                                   dn_dlog10m)
@@ -3144,7 +3293,8 @@ class AgnSector:
         """
         branch = self._branch(branch)
         prob = self.p_active_loglx_given_m(jnp.log10(field.m), p, galaxy_params,
-                                           h=field.cosmo.h, z=field.z)
+                                           h=field.cosmo.h, z=field.z,
+                                           field=field)
         kw = dict(branch=branch, z=field.z, obsc=obsc, field=field,
                   log10m=jnp.log10(field.m))
         n_cen = self._moment(prob, p, 0, **kw)
@@ -3329,7 +3479,7 @@ class AgnSector:
                              "not need this.")
         prob = self.p_active_loglx_given_m(jnp.log10(field.m), params,
                                            galaxy_params, h=field.cosmo.h,
-                                           z=field.z)
+                                           z=field.z, field=field)
         if branch is not None:
             branch = self._branch(branch)
             if self.obscuration != "split":
@@ -4026,11 +4176,17 @@ class AgnSector:
         weight_c = field.dndm * frac
         if with_duty:
             weight_c = weight_c * duty(ms_c, p)
+            if _is_active(_log10_a_q(p)):
+                weight_c = weight_c * self.central_host_factor(
+                    field, p, galaxy_params)
         phi_cen = field.integrate(
             weight_c[None, :] * gauss(mean_c, sig_lm) * a_c.T, axis=-1)
 
         # -- satellites, at fixed stellar mass -------------------------------
         lg_ms, dn = self._satellite_csmf(field, galaxy_params)
+        if with_duty and self.host_terms_active(p):
+            dn = dn * self.satellite_host_factor(field, p, galaxy_params,
+                                                 dn_sat=dn)
         smf_sat = field.integrate(field.dndm[None, :] * dn, axis=-1)   # (N_*,)
         e = self._erdf_pivot(p, z)
 
@@ -4117,7 +4273,8 @@ class AgnSector:
         elif quantity in ("n_agn", "l_x"):
             power = 0 if quantity == "n_agn" else 1
             prob = self.p_active_loglx_given_m(log10m, p, galaxy_params,
-                                               h=field.cosmo.h, z=field.z)
+                                               h=field.cosmo.h, z=field.z,
+                                               field=field)
             per_cen = self._moment(prob, p, power, field=field)
             # `satellite_occupation` per stellar mass, before the M_* integral.
             lg_s, dn, prob_s = self._satellite_kernel(field, p, galaxy_params)

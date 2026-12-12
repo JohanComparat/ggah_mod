@@ -219,7 +219,10 @@ class AccretionHistory:
         r""":math:`\langle L_{\rm bol}\rangle` [erg/s] of the central AGN of
         haloes of ``log10m`` [Msun/h] at ``z``, active fraction included."""
         agn = self.agn
-        pl = agn.p_active_loglx_given_m(log10m, ap, galaxy_params, h=h, z=z)
+        # The host term of stage 9 reads the field's mass function at the
+        # observed redshift; along the history the halo is not on it.
+        pl = agn.p_active_loglx_given_m(log10m, ap, galaxy_params, h=h, z=z,
+                                        host=False)
         if agn.kbol == "duras20":
             lbol = agn._log10_lbol
         else:
