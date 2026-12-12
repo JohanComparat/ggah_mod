@@ -163,6 +163,14 @@ No parameter was adjusted.
 :alt: The type-1 ultraviolet luminosity function against Kulkarni et al. (2019).
 ```
 
+```{image} _static/validation/agn_validation_clustering.png
+:alt: Large-scale bias of mid-IR, optical and radio AGN against published measurements.
+```
+
+```{image} _static/validation/agn_validation_accretion.png
+:alt: The accretion rate of the mean history against the fitting function of Bera and Diemer (2026), and the integrated luminosity over the black-hole mass.
+```
+
 The jet duty cycle, the evolution of the bright AGN and their host masses are the parameters these comparisons point at.
 The radio defaults were placeholders and are the first to be fitted, to the radio-loud fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B` and to the luminosity functions of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K`; the clustering of mid-IR quasars {cite:p}`PetterHickoxAlexander_2023ApJ...946...27P` and the optical luminosity function {cite:p}`KulkarniWorseckHennawi_2019MNRAS.488.1035K` constrain the AGN chain beyond the redshifts of its calibration.
 
