@@ -22,6 +22,18 @@ The torus SED, the host colours and the redshift evolution of the Eddington-rati
 | {py:mod}`ggah_mod.sectors.hse` | {py:class}`~ggah_mod.sectors.hse.HydrostaticGas`, {py:func}`~ggah_mod.sectors.hse.solve_hse`, {py:func}`~ggah_mod.sectors.hse.hot_fraction`: heated gas in hydrostatic equilibrium |
 | {py:mod}`ggah_mod.sectors.history` | {py:class}`~ggah_mod.sectors.history.AccretionHistory`, {py:class}`~ggah_mod.sectors.history.HistoryParams`: the AGN energy along the mean accretion history |
 
+```{figure} _static/agn_multiband_diagram.svg
+:alt: Box diagram of the multi-band AGN model: the halo field, the galaxy sector and one population of black holes feed a radiative mode (X-ray, ultraviolet and optical, mid-infrared, radio cores) and a jet mode (radio jets); every band's selection goes to the layer-4 spectra; the mean accretion history integrates the mean power of both modes into the energy budget of the hot gas.
+
+The model as boxes.
+One population of black holes feeds two accretion modes.
+The radiative mode gives the X-ray, ultraviolet and optical, mid-infrared and radio-core emission, which share one covering factor; the jet mode gives the radio jets.
+Each band's selection enters layer 4 as mean numbers of central and satellite AGN per halo (solid arrows, at the redshift of observation).
+The accretion history follows the mean central history back in time and integrates the mean bolometric luminosity and jet power of the halo's black hole into the energy budget of the gas (dashed arrows); it does not change the emission of any band.
+Terms marked stage 9 let each band select its own centrals and satellites; at their defaults they change nothing.
+The diagram is drawn by `docs/tools/agn_multiband_diagram.py`.
+```
+
 Every snippet below runs in order after
 
 ```python
