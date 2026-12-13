@@ -157,6 +157,8 @@ _author_year_style()
 # --- Output ------------------------------------------------------------------
 html_theme = "furo"
 html_title = f"ggah_mod {release}"
+html_static_path = ["_static"]
+html_css_files = ["full_width.css"]
 html_theme_options = {
     "source_repository": "https://github.com/JohanComparat/ggah_mod/",
     "source_branch": "main",

@@ -1,0 +1,4 @@
+/* Content over the full width of the window (the theme caps it at 46 em). */
+.content { width: auto; flex: 1 1 auto; }
+.main .content { max-width: none; }
+article[role="main"] { max-width: none; }
