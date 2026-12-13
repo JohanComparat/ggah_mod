@@ -186,6 +186,9 @@ class AccretionHistory:
     def __init__(self, agn, radio=None, *, n_t: int = 24, z_max: float = 8.0):
         self.agn, self.radio = agn, radio
         self.n_t, self.z_max = int(n_t), float(z_max)
+        # Import diffmah here, outside any trace: imported first inside a jitted
+        # function, its module-level arrays become tracers and leak into later calls.
+        _diffmah()
         x, w = np.polynomial.legendre.leggauss(self.n_t)
         self._x, self._w = 0.5 * (x + 1.0), 0.5 * w
 
