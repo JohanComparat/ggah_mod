@@ -220,6 +220,32 @@ class TestTheQuenchedHostTerm:
                                ls10)
         assert float(b2) < float(b0) and float(f2) > float(f0)
 
+    @pytest.mark.parametrize("slope", [-1.0, 1.5])
+    def test_the_mass_tilt_conserves_the_number_at_fixed_stellar_mass(
+            self, chain, slope):
+        """log10 A_q(M*) = log10_a_q + slope (log10 M* - 11): the normalisation is per
+        stellar mass, so the tilt keeps n(M*) too, and it moves the satellites."""
+        from ggah_mod.sectors import AgnParams
+        from ggah_mod.sectors.agn import _log10_a_q, host_duty_ratio
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        p = AgnParams(log10_a_q=-0.5, log10_a_q_mslope=slope)
+        lg, dn_c, dn_s, f_bar = agn.host_population(field, gp)
+        gal = agn.galaxies
+        a = _log10_a_q(p, lg[:, None])
+        d_c = host_duty_ratio(gal.red_fraction(field, gp, "cen", log10_mstar=lg[:, None]),
+                              f_bar[:, None], a)
+        d_s = host_duty_ratio(gal.red_fraction(field, gp, "sat", log10_mstar=lg[:, None]),
+                              f_bar[:, None], a)
+        w = field.dndm[None, :]
+        n = field.integrate(w * (dn_c + dn_s), axis=-1)
+        n_d = field.integrate(w * (dn_c * d_c + dn_s * d_s), axis=-1)
+        ok = np.asarray(n) > 1e-12 * float(np.max(n))
+        np.testing.assert_allclose(np.asarray(n_d)[ok], np.asarray(n)[ok], rtol=1e-12)
+        n0 = agn.satellite_occupation(field, AgnParams(log10_a_q=-0.5), gp)
+        n1 = agn.satellite_occupation(field, p, gp)
+        assert not np.allclose(np.asarray(n0), np.asarray(n1))
+
     def test_a_host_term_needs_the_field(self, chain):
         from ggah_mod.sectors import AgnParams
         field, s = chain
@@ -242,6 +268,14 @@ class TestTheQuenchedHostTerm:
         fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
         np.testing.assert_allclose(jax.grad(n_sat)(x0), fd, rtol=1e-6)
         assert np.isfinite(float(jax.grad(n_sat)(0.0)))
+
+        def n_sat_tilt(x):
+            return field.number_density(agn.satellite_occupation(
+                field, AgnParams(log10_a_q=-0.5, log10_a_q_mslope=x), gp))
+
+        fd = (n_sat_tilt(-1.0 + eps) - n_sat_tilt(-1.0 - eps)) / (2 * eps)
+        np.testing.assert_allclose(jax.grad(n_sat_tilt)(-1.0), fd, rtol=1e-6)
+        assert np.isfinite(float(jax.grad(n_sat_tilt)(0.0)))
 
 
 class TestTheSatelliteHaloMassTilt:
@@ -400,15 +434,15 @@ class TestTheJetHostTerms:
         # The smooth cap overshoots one by at most 1/(1 - ln 2/64) - 1.
         assert float(jnp.max(ft)) <= 1.0 / (1.0 - np.log(2.0) / 64.0) + 1e-12
 
-    @pytest.mark.parametrize("log10_a", [-0.4, 0.5])
-    def test_the_star_forming_term_conserves_jets_at_fixed_mstar(self, chain,
-                                                                 log10_a):
+    @pytest.mark.parametrize("kw", [dict(log10_a_sf_rl=-0.4), dict(log10_a_sf_rl=0.5),
+                                    dict(log10_a_sf_rl=-0.4, log10_a_sf_rl_mslope=-1.4),
+                                    dict(log10_a_sf_rl_mslope=1.0)])
+    def test_the_star_forming_term_conserves_jets_at_fixed_mstar(self, chain, kw):
         from ggah_mod.sectors import RadioParams
         field, s = chain
         r, gp = s["radio"], galaxy_defaults("zumandelbaum15")
         _, dn = r.stellar_mass_distribution(field, gp)
-        _, dn_j = r.jet_distribution(field, RadioParams(log10_a_sf_rl=log10_a),
-                                     gp)
+        _, dn_j = r.jet_distribution(field, RadioParams(**kw), gp)
         w = field.dndm[None, :]
         n = np.asarray(field.integrate(w * dn.T, axis=-1))
         n_j = np.asarray(field.integrate(w * dn_j.T, axis=-1))
@@ -418,6 +452,7 @@ class TestTheJetHostTerms:
 
     @pytest.mark.parametrize("name,x0", [("kappa_rl", 0.3), ("f_sat_rl", 0.5),
                                          ("log10_a_sf_rl", -0.4),
+                                         ("log10_a_sf_rl_mslope", -1.4),
                                          ("gamma_sat_rl", 0.5)])
     def test_the_gradient_matches_finite_differences(self, chain, name, x0):
         from ggah_mod.sectors import AgnParams, RadioParams

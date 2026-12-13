@@ -1229,6 +1229,7 @@ class AgnParams(SectorParams):
     log10_flux_min: float = -13.3
     f_duty_sat: float = 0.046
     log10_a_q: float = 0.0
+    log10_a_q_mslope: float = 0.0
     gamma_sat: float = 0.0
     lg_mh_sat_pivot: float = 13.0
 
@@ -1435,6 +1436,17 @@ class AgnParams(SectorParams):
             "normalisation only. The box runs from a 100-fold suppression to "
             "a 10-fold enhancement",
             "prior"),
+        "log10_a_q_mslope": Param(
+            0.0, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
+            "the slope of log10 A_q in log10 M*, about M* = 1e11 Msun "
+            "(HOST_MSLOPE_PIVOT): log10 A_q(M*) = log10_a_q + slope (log10 M* "
+            "- 11), read wherever log10_a_q is. ZERO IS THE MASS-INDEPENDENT "
+            "TERM, BIT FOR BIT, and the default. Aird et al. (2018, Fig. 7; "
+            "their machine-readable duty cycles) find the quiescent-to-star-"
+            "forming ratio of f(lambda_sBHAR > 0.01) falling from about 0.6 at "
+            "1e10.25 to 0.03-0.1 at 1e11.25 Msun at 0.5 < z < 1, a slope near "
+            "-1 per dex; the prior, 0 +- 1.5, takes no sign from that",
+            "prior"),
         "gamma_sat": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
             "how the satellite duty cycle falls with the host's halo mass "
@@ -1562,9 +1574,26 @@ def host_duty_ratio(f_q, f_bar, log10_a):
     return (1.0 + f_q * a1) / (1.0 + f_bar * a1)
 
 
-def _log10_a_q(p):
-    """``log10_a_q`` of ``p``, zero (the null) for a parameter set without it."""
-    return getattr(p, "log10_a_q", 0.0)
+#: The stellar mass [physical :math:`\log_{10}M_\odot`] about which the host terms of
+#: stage 9 tilt (``AgnParams.log10_a_q_mslope``, ``RadioParams.log10_a_sf_rl_mslope``).
+HOST_MSLOPE_PIVOT = 11.0
+
+
+def _log10_a_q(p, log10_mstar=None):
+    r"""``log10_a_q`` of ``p``, zero (the null) for a parameter set without it; at
+    ``log10_mstar`` (physical :math:`\log_{10}M_\odot`), with its tilt
+    ``log10_a_q_mslope`` about :data:`HOST_MSLOPE_PIVOT`."""
+    a = getattr(p, "log10_a_q", 0.0)
+    s = getattr(p, "log10_a_q_mslope", 0.0)
+    if log10_mstar is None or not _is_active(s):
+        return a
+    return a + s * (jnp.asarray(log10_mstar) - HOST_MSLOPE_PIVOT)
+
+
+def _a_q_active(p) -> bool:
+    """Whether the radiative host term can differ from one (``log10_a_q`` or its tilt)."""
+    return (_is_active(getattr(p, "log10_a_q", 0.0))
+            or _is_active(getattr(p, "log10_a_q_mslope", 0.0)))
 
 
 def halo_mass_suppression(log10m, gamma, lg_pivot):
@@ -2336,7 +2365,7 @@ class AgnSector:
         """
         prob = (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z)
                 * self.central_duty(log10m, p, galaxy_params, h=h, z=z)[:, None])
-        if host and _is_active(_log10_a_q(p)):
+        if host and _a_q_active(p):
             if field is None:
                 raise ValueError(
                     "the host term of the duty cycle (log10_a_q) needs the "
@@ -2941,7 +2970,7 @@ class AgnSector:
         :func:`~ggah_mod.sectors.galaxies._is_active`).  At the null the terms
         are exactly one, so skipping them changes no bit and saves their
         cost."""
-        return (_is_active(_log10_a_q(p))
+        return (_a_q_active(p)
                 or _is_active(getattr(p, "gamma_sat", 0.0)))
 
     def host_population(self, field, galaxy_params, *, dn_sat=None):
@@ -3001,7 +3030,7 @@ class AgnSector:
         lg, _, _, f_bar = self.host_population(field, galaxy_params)
         f_c = self.galaxies.red_fraction(field, galaxy_params, "cen",
                                          log10_mstar=ms)
-        return host_duty_ratio(f_c, jnp.interp(ms, lg, f_bar), p.log10_a_q)
+        return host_duty_ratio(f_c, jnp.interp(ms, lg, f_bar), _log10_a_q(p, ms))
 
     def satellite_host_factor(self, field, p: AgnParams, galaxy_params, *,
                               dn_sat=None):
@@ -3021,13 +3050,13 @@ class AgnSector:
         """
         tilt = halo_mass_suppression(jnp.log10(field.m), p.gamma_sat,
                                      p.lg_mh_sat_pivot)[None, :]
-        if not _is_active(_log10_a_q(p)):
+        if not _a_q_active(p):
             return tilt
         lg, _, _, f_bar = self.host_population(field, galaxy_params,
                                                dn_sat=dn_sat)
         f_s = self.galaxies.red_fraction(field, galaxy_params, "sat",
                                          log10_mstar=lg[:, None])
-        return tilt * host_duty_ratio(f_s, f_bar[:, None], p.log10_a_q)
+        return tilt * host_duty_ratio(f_s, f_bar[:, None], _log10_a_q(p, lg[:, None]))
 
     def _satellite_kernel(self, field, p: AgnParams, galaxy_params):
         r"""``(lg_ms, dn, prob)``: the satellites' stellar masses and the
@@ -4265,7 +4294,7 @@ class AgnSector:
         weight_c = field.dndm * frac
         if with_duty:
             weight_c = weight_c * duty(ms_c, p)
-            if _is_active(_log10_a_q(p)):
+            if _a_q_active(p):
                 weight_c = weight_c * self.central_host_factor(
                     field, p, galaxy_params)
         phi_cen = field.integrate(

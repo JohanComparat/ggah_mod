@@ -60,8 +60,9 @@ of a galaxy depends on where it sits and on its star formation
 ``lg_mh_rl_pivot`` a central's rises as :math:`(1 + M_h/M_p)^{\kappa_{\rm RL}}`
 under the cap of R1, a satellite's is ``f_sat_rl`` times
 :math:`(1 + M_h/M_p)^{-\gamma_{\rm sat}^{\rm RL}}`, and a star-forming host's
-is ``10**log10_a_sf_rl`` times a quiescent one's, normalised so that the number
-of jets at fixed :math:`M_*` is unchanged.
+is ``10**log10_a_sf_rl`` times a quiescent one's at :math:`M_* = 10^{11}\,M_\odot`,
+tilted by ``log10_a_sf_rl_mslope`` per dex of :math:`M_*`, normalised so that the
+number of jets at fixed :math:`M_*` is unchanged.
 At their defaults the jets follow the galaxies, as in R1--R3.
 
 The three components are returned separately.  A luminosity function of the
@@ -89,8 +90,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, LBOL_COEF, _smooth_min,
-                  capped_boost, duty, erdf, halo_mass_suppression,
+from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, HOST_MSLOPE_PIVOT, LBOL_COEF,
+                  _smooth_min, capped_boost, duty, erdf, halo_mass_suppression,
                   host_duty_ratio, lstar_of_mstar)
 from .galaxies import _is_active
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
@@ -152,6 +153,7 @@ class RadioParams(SectorParams):
     gamma_sat_rl: float = 0.0
     kappa_rl: float = 0.0
     log10_a_sf_rl: float = 0.0
+    log10_a_sf_rl_mslope: float = 0.0
     lg_mh_rl_pivot: float = 13.0
 
     _STATIC = ()
@@ -315,7 +317,18 @@ class RadioParams(SectorParams):
             "quiescent hosts, which does not evolve; at z < 0.5 a star-forming "
             "host is therefore 2.5-4 times less often a LERG, -0.4 +- 0.3. "
             "Their stellar-mass slopes differ (beta = 1.5 against 2.5), which "
-            "this normalisation does not carry",
+            "this normalisation does not carry; log10_a_sf_rl_mslope does",
+            "prior"),
+        "log10_a_sf_rl_mslope": Param(
+            0.0, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
+            "the slope of log10 A_sf in log10 M*, about M* = 1e11 Msun "
+            "(agn.HOST_MSLOPE_PIVOT): log10 A_sf(M*) = log10_a_sf_rl + slope "
+            "(log10 M* - 11). ZERO IS THE MASS-INDEPENDENT TERM, BIT FOR BIT, "
+            "and the default. Kondapally et al. (2025, fig:lerg_frac_sfr_ms) "
+            "find star-forming hosts more often LERGs than quiescent ones below "
+            "1e11 Msun and less often above it, at 0.3 < z < 0.7: the ratio "
+            "falls by about 1.4 dex per dex of M*; the prior, 0 +- 1.5, takes "
+            "no sign from that",
             "prior"),
         "lg_mh_rl_pivot": Param(
             13.0, (12.0, 14.5), Flat(), "log10 h^-1 Msun",
@@ -593,7 +606,8 @@ class RadioSector:
         ``log10_a_sf_rl`` away from zero, or any value under tracing."""
         return (_is_active(getattr(p, "f_sat_rl", 1.0) - 1.0)
                 or any(_is_active(getattr(p, n, 0.0)) for n in
-                       ("gamma_sat_rl", "kappa_rl", "log10_a_sf_rl")))
+                       ("gamma_sat_rl", "kappa_rl", "log10_a_sf_rl",
+                        "log10_a_sf_rl_mslope")))
 
     def jet_distribution(self, field, p: RadioParams, galaxy_params, *,
                          satellites=True):
@@ -636,7 +650,8 @@ class RadioSector:
                            f_rl[None, :])
         w_s = p.f_sat_rl * halo_mass_suppression(lgm, p.gamma_sat_rl,
                                                  p.lg_mh_rl_pivot)[:, None]
-        if _is_active(p.log10_a_sf_rl):
+        slope = getattr(p, "log10_a_sf_rl_mslope", 0.0)
+        if _is_active(p.log10_a_sf_rl) or _is_active(slope):
             gal = self.agn.galaxies
             f_bar = gal.mean_red_fraction(field, galaxy_params, self.lg_ms,
                                           dn_cen=cen.T, dn_sat=sat.T)
@@ -644,8 +659,10 @@ class RadioSector:
             f_c = gal.red_fraction(field, galaxy_params, "cen", log10_mstar=ms)
             f_s = gal.red_fraction(field, galaxy_params, "sat", log10_mstar=ms)
             sf_bar = (1.0 - f_bar)[:, None]
-            w_c = w_c * host_duty_ratio(1.0 - f_c, sf_bar, p.log10_a_sf_rl).T
-            w_s = w_s * host_duty_ratio(1.0 - f_s, sf_bar, p.log10_a_sf_rl).T
+            a_sf = (p.log10_a_sf_rl if not _is_active(slope) else
+                    p.log10_a_sf_rl + slope * (ms - HOST_MSLOPE_PIVOT))
+            w_c = w_c * host_duty_ratio(1.0 - f_c, sf_bar, a_sf).T
+            w_s = w_s * host_duty_ratio(1.0 - f_s, sf_bar, a_sf).T
         dn = cen * w_c
         if satellites:
             dn = dn + sat * w_s
