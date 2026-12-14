@@ -71,6 +71,43 @@ OBSERVABLES_NUMPY_ALLOWED: dict[str, str] = {
     "transforms._log_spacing_tol":
         "construction: eps of the input grid's dtype, a function of that dtype "
         "and the grid's static geometry alone -- no array reaches it",
+    # 1.8.0, the redshift-space and non-Limber options
+    "redshift_space._r_table":
+        "construction: the r grid of the xi table, the one real_space.wp "
+        "builds, a function of the backend's n_r_tab alone",
+    "redshift_space._series_coefficients":
+        "construction: the exact Taylor coefficients of the Gaussian damping "
+        "multipoles, rationals evaluated once and memoised",
+    "redshift_space._per_mass_xi":
+        "construction: the wavenumber grid read into NumPy so the FFTLog rule "
+        "is built from concrete values; the transform itself is jnp",
+    "nonlimber._fft_size":
+        "construction: an FFT length from a static node count",
+    "nonlimber.fine_chi_grid":
+        "construction: the fine logarithmic chi grid, from the projection "
+        "grid's concrete distances and a static multipole",
+    "nonlimber._rules":
+        "construction: the FFTLog coefficients of every multipole stacked, "
+        "functions of (ell, kernel, q, N, Delta, x_0) alone -- memoised",
+    "nonlimber._grid_params":
+        "construction: the static grid's size, spacing and origin, and the "
+        "check that it is logarithmic",
+    "nonlimber.transfer":
+        "construction: the static multipoles grouped by FFTLog bias, and the "
+        "permutation that restores their order",
+    "nonlimber.c_ell_linear_nonlimber":
+        "construction: the static multipoles and the fine grid as NumPy",
+    "nonlimber.c_ell_linear_limber":
+        "construction: the static multipoles and the fine grid as NumPy",
+    "nonlimber._within_kernels":
+        "construction: which nodes of the static fine grid lie inside the "
+        "kernels' concrete grids; the whole grid when they are traced",
+    "nonlimber.non_limber_correction":
+        "construction: the static multipoles, and which of them lie below "
+        "ell_max",
+    "spec._OptionTerms.non_limber":
+        "construction: the statistic's static multipoles, and which of them "
+        "lie below ell_max",
 }
 
 

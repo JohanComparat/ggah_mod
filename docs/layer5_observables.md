@@ -135,9 +135,56 @@ $$ (eq-king)
 with `beams.EROSITA_KING` the eROSITA values.
 No pixel window is applied.
 
+## Redshift-space distortions and the non-Limber correction
+
+Three options, all off by default, put the clustering in redshift space: the projected correlation function measured to a finite $\pi_{\max}$, the Legendre multipoles $\xi_\ell$, and the angular power spectrum of number counts without the Limber approximation.
+With every option off, each statistic of this page is that of version 1.7.7, bit for bit.
+
+### Projected correlation function and multipoles
+
+A $w_p$ measured in redshift space to $\pi_{\max}$ keeps part of the redshift-space distortions {cite:p}`Kaiser_1987MNRAS.227....1K`, since the coherent infall moves pairs from beyond the aperture into it.
+`wp(..., rsd=...)` integrates the redshift-space correlation function instead of the real-space one,
+
+$$
+w_p(r_p) = 2\int_0^{\pi_{\max}}\sum_{\ell=0,2,4}\xi_\ell(s)\,L_\ell(\mu)\,{\rm d}\pi,\qquad s = \sqrt{r_p^2+\pi^2},\ \mu = \pi/s,
+$$ (eq-wp-rsd)
+
+with every multipole obtained from the order-zero transform and its volume averages $\bar\xi$, $\bar{\bar\xi}$ {cite:p}`Hamilton_1992ApJ...385L...5H`, so both Hankel engines serve it.
+Two Kaiser models are provided, and neither is a default:
+
+| `model` | Kaiser factor applied to | $\beta$ or bias |
+|---|---|---|
+| `"vdb13"` | the full one-halo plus two-halo $\xi_{ab}$ {cite:t}`vandenBoschMoreCacciato_2013MNRAS.430..725V` (Eqs. 51--56) | $\beta_i = f/\bar b_i$, $\bar b_i = \mathcal I_i(k_{\min})$ |
+| `"halo"` | the two-halo term only, $[\mathcal I_a(k) + f\mu^2][\mathcal I_b(k) + f\mu^2]P_{\rm L}$ | the scale-dependent $\mathcal I(k)$ |
+
+We include `"vdb13"` because its authors validated it on mocks, to about two per cent, and `"halo"` because its bias is the scale-dependent one of the two-halo term.
+With `model="halo"`, `fog=True` adds the fingers of God: the one-halo pairs that contain a satellite move along the line of sight by a Gaussian of dispersion $\sigma_v(M)(1+z)/100E(z)$, or $\sqrt2$ times that for two satellites, with $\sigma_v$ from {py:func}`~ggah_mod.sectors.kinematics.halo_velocity_dispersion`; central galaxies are at rest in their halo.
+{py:func}`~ggah_mod.spectra.redshift_space.redshift_space_terms` builds what the projection needs from the field and the sectors, with the growth rate $f$ given explicitly.
+
+```python
+from ggah_mod.cosmology.growth import growth_rate
+f = growth_rate(0.25, PLANCK18, pk, variant="cold")
+terms = SP.redshift_space_terms(field, "galaxies", "galaxies", sectors, params, f=f, model="vdb13")
+print(OB.wp(rp, (K, p_gg.total), pi_max=40.0, rsd=terms, backend=DIFFERENTIABLE))
+print(OB.xi_multipoles(rp, (K, p_gg.total), terms, ells=(0, 2), backend=DIFFERENTIABLE))
+```
+
+### Angular power spectrum of number counts
+
+`Cl(..., non_limber=True)` adds to the Limber halo-model $C_\ell$ the difference between the exact and the Limber projection of the linear two-halo term {cite:p}`FangKrauseEifler_2020JCAP...05..010F`,
+
+$$
+\Delta C_\ell = \frac{2}{\pi}\int{\rm d}k\,k^2P_{\rm L}(k)\,\Delta^a_\ell(k)\,\Delta^b_\ell(k) - C_\ell^{\rm L},\qquad
+\Delta_\ell(k) = \int{\rm d}\chi\,W(\chi)D(\chi)\left[b(\chi)j_\ell(k\chi) - f(\chi)j_\ell''(k\chi)\right],
+$$ (eq-nonlimber)
+
+and `rsd="kaiser"` keeps the second term of $\Delta_\ell$, the Kaiser term, which the Limber approximation cancels.
+The transforms in $\chi$ are FFTLog with the kernels $j_\ell$ and $j_\ell''$, the correction is zero above `non_limber_ell_max` (by default 1000), and it applies to number-counts kernels only.
+`WTheta` takes the same two options.
+
 ## The data vector
 
-An {py:class}`~ggah_mod.observables.spec.ObservableSpec` lists the statistics, each a static declaration: its tracers, its bins, its redshift or its kernels and beams (`Wp`, `DeltaSigma`, `Xi`, `TauKsz`, `Cl`, `WTheta`).
+An {py:class}`~ggah_mod.observables.spec.ObservableSpec` lists the statistics, each a static declaration: its tracers, its bins, its redshift or its kernels and beams (`Wp`, `DeltaSigma`, `Xi`, `XiMultipole`, `TauKsz`, `Cl`, `WTheta`).
 {py:func}`~ggah_mod.observables.spec.make_model` resolves it into the pairs of tracers and the redshifts it needs, builds the fields once per call through `fields_at`, and returns `params -> (dict, vector)`.
 The dictionary is keyed by name, and a JAX dictionary is sorted by key, so a Fisher matrix takes the concatenated vector, in the order of the specification (`model.plan.slices`).
 The model compiles under `jax.jit` when `k=` gives it concrete wavenumbers.
