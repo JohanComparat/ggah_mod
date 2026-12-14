@@ -91,3 +91,26 @@ class TestTheSlope:
         # the kernel is moved by linear interpolation on its luminosity grid, so the
         # finite difference carries a few 1e-5 of truncation
         np.testing.assert_allclose(jax.grad(n)(x0), fd, rtol=1e-4)
+
+
+class TestTheBreakTwin:
+    """``log10_lstar_mh_slope`` moves the luminosities as ``log10_mbh_mh_slope`` does,
+    and leaves the black-hole masses alone."""
+
+    def test_its_luminosities_equal_the_black_hole_term(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        nb = field.number_density(_bright(field, agn, AgnParams(log10_mbh_mh_slope=0.8), gp))
+        nl = field.number_density(_bright(field, agn, AgnParams(log10_lstar_mh_slope=0.8), gp))
+        np.testing.assert_allclose(nl, nb, rtol=1e-12)
+
+    def test_it_leaves_the_black_hole_masses(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        kw = dict(h=field.cosmo.h, z=field.z, field=field)
+        lgm = jnp.log10(field.m)
+        np.testing.assert_array_equal(
+            agn.mean_log10_mbh(lgm, AgnParams(), gp, **kw),
+            agn.mean_log10_mbh(lgm, AgnParams(log10_lstar_mh_slope=0.8), gp, **kw))

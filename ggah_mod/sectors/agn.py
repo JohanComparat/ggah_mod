@@ -1213,6 +1213,7 @@ class AgnParams(SectorParams):
     sig_bh: float = 0.314
     rho: float = 0.0
     log10_mbh_mh_slope: float = 0.0
+    log10_lstar_mh_slope: float = 0.0
     log10_lstar: float = -0.967
     log10_lstar_mslope: float = -2.219
     delta1: float = 0.319
@@ -1274,6 +1275,15 @@ class AgnParams(SectorParams):
             "stellar mass (Ferrarese 2002; Bogdan & Goulding 2015; Marasco et "
             "al. 2021). Centrals only. ZERO IS THE STELLAR-MASS RELATION ALONE, "
             "BIT FOR BIT, and the default",
+            "prior"),
+        "log10_lstar_mh_slope": Param(
+            0.0, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
+            "the dependence of a central's Eddington-ratio break on its halo at "
+            "fixed stellar mass: log lambda* gains slope (log M_h - <log M_h | "
+            "M_*>) (AgnSector.central_halo_offset). The luminosity twin of "
+            "log10_mbh_mh_slope: every luminosity of a central moves as it does, "
+            "the black-hole masses do not. Centrals only. ZERO IS THE "
+            "HALO-INDEPENDENT BREAK, BIT FOR BIT, and the default",
             "prior"),
         "log10_lstar": Param(-0.967, (-2.8, 0.5), Gaussian(-0.8861, 0.20),
                              "log10 lambda_Edd",
@@ -1611,6 +1621,11 @@ def _a_q_active(p) -> bool:
 def _mbh_mh_active(p) -> bool:
     """Whether a central's black-hole mass reads its halo (``log10_mbh_mh_slope``)."""
     return _is_active(getattr(p, "log10_mbh_mh_slope", 0.0))
+
+
+def _lstar_mh_active(p) -> bool:
+    """Whether a central's Eddington-ratio break reads its halo (``log10_lstar_mh_slope``)."""
+    return _is_active(getattr(p, "log10_lstar_mh_slope", 0.0))
 
 
 def halo_mass_suppression(log10m, gamma, lg_pivot):
@@ -2207,6 +2222,18 @@ class AgnSector:
              * jnp.exp(-0.5 * ((ms[:, None] - ms[None, :]) / sig[None, :]) ** 2))
         return lgm - jnp.sum(g * lgm[None, :], axis=1) / jnp.sum(g, axis=1)
 
+    def _lstar_halo_term(self, p, field, galaxy_params, log10m):
+        r"""``log10_lstar_mh_slope`` times :meth:`central_halo_offset` [dex], the shift of a
+        central's Eddington-ratio break; zero without a field at a slope of exactly 0."""
+        slope = p.log10_lstar_mh_slope
+        if field is None or jnp.size(field.m) != jnp.size(log10m):
+            if isinstance(slope, (int, float)) and slope == 0:
+                return 0.0
+            raise ValueError(
+                "log10_lstar_mh_slope ties the central's Eddington-ratio break to its "
+                "halo and needs the field whose mass grid log10m is: pass field=")
+        return slope * self.central_halo_offset(field, galaxy_params)
+
     def _mbh_central(self, ms, p, z, field, galaxy_params, log10m):
         r""":math:`\langle\log M_{\rm BH}\rangle` of the central of each halo of
         ``log10m``: :meth:`_mbh` at its mean stellar mass ``ms``, plus
@@ -2371,6 +2398,10 @@ class AgnSector:
         # the inversion behind log10_mstar is the costly step of this method.
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
         mean_bh = self._mbh_central(ms, p, z, field, galaxy_params, log10m)
+        if _lstar_mh_active(p):
+            # the kernel moves with the break, so the break's halo term moves the
+            # luminosities as a black-hole term would, and leaves M_BH alone
+            mean_bh = mean_bh + self._lstar_halo_term(p, field, galaxy_params, log10m)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         if self.erdf_window == "absolute":
             t_grid, k = self._kernel_absolute(p, self._sigma_lx(p, sig_ms),
@@ -4333,6 +4364,11 @@ class AgnSector:
         # -- centrals, at fixed halo mass ------------------------------------
         log10m = jnp.log10(field.m)
         ms_c = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
+        if _lstar_mh_active(p) and not (isinstance(p.log10_lstar_mh_slope, (int, float))
+                                        and p.log10_lstar_mh_slope == 0):
+            raise NotImplementedError(
+                "the selected black-hole mass function does not take "
+                "log10_lstar_mh_slope: its central luminosities are built from M_BH")
         mean_c = self._mbh_central(ms_c, p, z, field, galaxy_params, log10m)
         sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h)
         sig_lm = self._sigma_lm(p, sig_ms)

@@ -61,6 +61,7 @@ A quenching parameter the galaxy parameters do not carry, as `galaxy_defaults("z
 It acts on the central's luminosity kernel, its mean black-hole mass, the black-hole mass functions and the energetics, which now take `field=`; a non-zero slope without the field is refused.
 Satellites keep the stellar-mass relation.
 At zero every output is unchanged bit for bit (`tests/test_mbh_mh.py`, and the stage-9 goldens).
+`AgnParams.log10_lstar_mh_slope` (same box and prior) is its luminosity twin: it shifts a central's Eddington-ratio break by the slope times the same halo offset, so every central luminosity moves as with `log10_mbh_mh_slope` while the black-hole masses do not; the selected black-hole mass function refuses it.
 The ratios of AGN fractions in star-forming and quiescent hosts change with stellar mass: Aird et al. (2018) for the X-ray duty cycle, Kondapally et al. (2025, `fig:lerg_frac_sfr_ms`) for LERGs, which are more frequent in star-forming hosts below $10^{11}\,M_\odot$ and less frequent above.
 The normalisation stays per stellar mass, so the tilt moves AGN between host types without changing their number at any $M_*$.
 The optical and mid-IR AGN inherit the radiative terms through the AGN sector's satellite kernel and central distribution.
