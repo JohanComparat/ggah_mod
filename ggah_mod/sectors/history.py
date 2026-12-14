@@ -215,14 +215,14 @@ class AccretionHistory:
                                  cosmic_time(0.0, cosmo)[0])
         return jnp.log10(field.m)[:, None] + (1.0 + p.growth_stretch) * dlg
 
-    def mean_lbol(self, log10m, ap, galaxy_params, *, h, z):
+    def mean_lbol(self, log10m, ap, galaxy_params, *, h, z, halo_offset=None):
         r""":math:`\langle L_{\rm bol}\rangle` [erg/s] of the central AGN of
         haloes of ``log10m`` [Msun/h] at ``z``, active fraction included."""
         agn = self.agn
         # The host term of stage 9 reads the field's mass function at the
         # observed redshift; along the history the halo is not on it.
         pl = agn.p_active_loglx_given_m(log10m, ap, galaxy_params, h=h, z=z,
-                                        host=False)
+                                        host=False, halo_offset=halo_offset)
         if agn.kbol == "duras20":
             lbol = agn._log10_lbol
         else:
@@ -269,10 +269,16 @@ class AccretionHistory:
         t_cool = jnp.power(10.0, p.log10_t_cool)
         to_energy = SEC_PER_GYR * h / ERG_PER_MSUN_KMS2      # erg/s Gyr -> Msun/h (km/s)^2
         e_rad = e_qso = e_kin = e_heat = jnp.zeros_like(field.m)
+        # A central's halo terms of the black hole and the break (log10_mbh_mh_slope,
+        # log10_lstar_mh_slope) read its halo's offset from the mean halo of its
+        # stellar mass; along the history the progenitor keeps its descendant's.
+        from .agn import _lstar_mh_active, _mbh_mh_active
+        offset = (self.agn.central_halo_offset(field, galaxy_params)
+                  if _mbh_mh_active(ap) or _lstar_mh_active(ap) else None)
         for i in range(self.n_t):
             zi, lg = z[i], lgm[:, i]
             mi = jnp.power(10.0, lg)
-            lbol = self.mean_lbol(lg, ap, galaxy_params, h=h, z=zi)
+            lbol = self.mean_lbol(lg, ap, galaxy_params, h=h, z=zi, halo_offset=offset)
             w = dt[i] * to_energy
             e_rad = e_rad + lbol * w
             if budget is None:

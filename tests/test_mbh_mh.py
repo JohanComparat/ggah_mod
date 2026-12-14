@@ -114,3 +114,18 @@ class TestTheBreakTwin:
         np.testing.assert_array_equal(
             agn.mean_log10_mbh(lgm, AgnParams(), gp, **kw),
             agn.mean_log10_mbh(lgm, AgnParams(log10_lstar_mh_slope=0.8), gp, **kw))
+
+
+def test_an_explicit_offset_is_the_fields(chain):
+    """The accretion history passes its descendant's offset: on the field's own grid
+    that is the offset the field gives."""
+    from ggah_mod.sectors import AgnParams
+    field, s = chain
+    agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+    lgm = jnp.log10(field.m)
+    kw = dict(h=field.cosmo.h, z=field.z, host=False)
+    for ap in (AgnParams(log10_mbh_mh_slope=0.7), AgnParams(log10_lstar_mh_slope=0.7)):
+        a = agn.p_active_loglx_given_m(lgm, ap, gp, field=field, **kw)
+        b = agn.p_active_loglx_given_m(lgm, ap, gp,
+                                       halo_offset=agn.central_halo_offset(field, gp), **kw)
+        np.testing.assert_array_equal(a, b)

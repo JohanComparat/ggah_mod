@@ -2222,10 +2222,12 @@ class AgnSector:
              * jnp.exp(-0.5 * ((ms[:, None] - ms[None, :]) / sig[None, :]) ** 2))
         return lgm - jnp.sum(g * lgm[None, :], axis=1) / jnp.sum(g, axis=1)
 
-    def _lstar_halo_term(self, p, field, galaxy_params, log10m):
+    def _lstar_halo_term(self, p, field, galaxy_params, log10m, halo_offset=None):
         r"""``log10_lstar_mh_slope`` times :meth:`central_halo_offset` [dex], the shift of a
         central's Eddington-ratio break; zero without a field at a slope of exactly 0."""
         slope = p.log10_lstar_mh_slope
+        if halo_offset is not None:
+            return slope * halo_offset
         if field is None or jnp.size(field.m) != jnp.size(log10m):
             if isinstance(slope, (int, float)) and slope == 0:
                 return 0.0
@@ -2234,7 +2236,7 @@ class AgnSector:
                 "halo and needs the field whose mass grid log10m is: pass field=")
         return slope * self.central_halo_offset(field, galaxy_params)
 
-    def _mbh_central(self, ms, p, z, field, galaxy_params, log10m):
+    def _mbh_central(self, ms, p, z, field, galaxy_params, log10m, halo_offset=None):
         r""":math:`\langle\log M_{\rm BH}\rangle` of the central of each halo of
         ``log10m``: :meth:`_mbh` at its mean stellar mass ``ms``, plus
         ``log10_mbh_mh_slope`` times :meth:`central_halo_offset` when that slope is
@@ -2242,6 +2244,8 @@ class AgnSector:
         mean = self._mbh(ms, p, z)
         if not _mbh_mh_active(p):
             return mean
+        if halo_offset is not None:
+            return mean + p.log10_mbh_mh_slope * halo_offset
         if field is None or jnp.size(field.m) != jnp.size(log10m):
             if isinstance(p.log10_mbh_mh_slope, (int, float)) and p.log10_mbh_mh_slope == 0:
                 return mean
@@ -2387,7 +2391,7 @@ class AgnSector:
         return x, g / jnp.sum(g, axis=-1, keepdims=True)
 
     def p_loglx_given_m(self, log10m, p: AgnParams, galaxy_params, *, h,
-                        z=0.0, field=None):
+                        z=0.0, field=None, halo_offset=None):
         r""":math:`dP(\log L_X|M_h)/d\log L_X` of the **central**, shape ``(NM, N_lx)``,
         times :meth:`central_fraction`: a central below the stellar-mass cut
         hosts no AGN.  The kernel is placed at :meth:`mean_log10_mbh` and at the
@@ -2397,11 +2401,13 @@ class AgnSector:
         # mean_log10_mbh, with the stellar mass it reads kept for the break:
         # the inversion behind log10_mstar is the costly step of this method.
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        mean_bh = self._mbh_central(ms, p, z, field, galaxy_params, log10m)
+        mean_bh = self._mbh_central(ms, p, z, field, galaxy_params, log10m,
+                                    halo_offset)
         if _lstar_mh_active(p):
             # the kernel moves with the break, so the break's halo term moves the
             # luminosities as a black-hole term would, and leaves M_BH alone
-            mean_bh = mean_bh + self._lstar_halo_term(p, field, galaxy_params, log10m)
+            mean_bh = mean_bh + self._lstar_halo_term(p, field, galaxy_params, log10m,
+                                                      halo_offset)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         if self.erdf_window == "absolute":
             t_grid, k = self._kernel_absolute(p, self._sigma_lx(p, sig_ms),
@@ -2431,7 +2437,8 @@ class AgnSector:
         return duty(self.log10_mstar(log10m, galaxy_params, h=h, z=z), p)
 
     def p_active_loglx_given_m(self, log10m, p: AgnParams, galaxy_params, *,
-                               h, z=0.0, field=None, host=True):
+                               h, z=0.0, field=None, host=True,
+                               halo_offset=None):
         r""":math:`f_{\rm ERDF}(M_*^{\rm c})\,D_{\rm c}(M_h)\,dP(\log L_X|M_h)/d\log L_X`:
         the **active** central's luminosity distribution, :meth:`p_loglx_given_m`
         times :meth:`central_duty` and the host term
@@ -2451,7 +2458,7 @@ class AgnSector:
         is one and either way gives the same numbers.
         """
         prob = (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z,
-                                     field=field)
+                                     field=field, halo_offset=halo_offset)
                 * self.central_duty(log10m, p, galaxy_params, h=h, z=z)[:, None])
         if host and _a_q_active(p):
             if field is None:
