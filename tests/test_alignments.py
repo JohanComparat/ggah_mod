@@ -211,10 +211,10 @@ class TestOnlyRedGalaxiesAlignByDefault:
     aligns, with the amplitude of Fortuna et al. (2025) scaled by the red
     galaxies' mean host halo mass; the blue galaxies do not."""
 
-    def test_the_default_is_red_with_fortunas_amplitude(self):
+    def test_the_default_is_red_with_the_paper_amplitude(self):
         assert S.IntrinsicAlignmentSector().population == "red"
         p = S.IaParams()
-        assert (p.a_ia, p.beta_m, p.log10_mh_pivot) == (5.74, 0.44, 13.5)
+        assert (p.a_ia, p.beta_m, p.log10_mh_pivot) == (3.319, 0.599, 13.5)
         with pytest.raises(ValueError, match="unknown population"):
             S.IntrinsicAlignmentSector(population="blue")
 
@@ -223,7 +223,7 @@ class TestOnlyRedGalaxiesAlignByDefault:
         """Their A_IA,total (Eq. 12) at the prior's means, times the NLA
         normalisation."""
         g = 0.8
-        a_total = 5.74 * f_r * (10.0 ** (log10_mh - 13.5)) ** 0.44
+        a_total = 3.319 * f_r * (10.0 ** (log10_mh - 13.5)) ** 0.599
         p = S.IaParams(z_pivot=z)     # no redshift term: eta_ia = 0 either way
         b = float(alignment_bias(z, g, p, f_r, log10_mh))
         assert b == pytest.approx(-a_total * C1_RHO_CRIT * 0.3 / g, rel=1e-12)
@@ -256,7 +256,7 @@ class TestOnlyRedGalaxiesAlignByDefault:
         gi_all = np.asarray(SP.spectrum(field, "galaxies", "alignments", sectors, q).total)
         gi_red = np.asarray(SP.spectrum(field, "galaxies", "alignments",
                                         dict(sectors, alignments=red), q).total)
-        want = float(f_red) * 10.0 ** (0.44 * (float(log10_mh) - 13.5))
+        want = float(f_red) * 10.0 ** (0.599 * (float(log10_mh) - 13.5))
         assert np.allclose(gi_red / gi_all, want, rtol=1e-10)
 
     def test_given_numbers_take_precedence(self, field, setup):
@@ -265,7 +265,7 @@ class TestOnlyRedGalaxiesAlignByDefault:
         q = dict(params["alignments"], params=S.IaParams(), f_red=0.2, log10_mh=13.5)
         w = red.weights(field, q)
         a = S.IntrinsicAlignmentSector(population="all").weights(
-            field, dict(q, params=S.IaParams(a_ia=5.74 * 0.2)))
+            field, dict(q, params=S.IaParams(a_ia=3.319 * 0.2)))
         assert np.allclose(np.asarray(w.w_extended), np.asarray(a.w_extended), rtol=1e-12)
 
     def test_the_quenching_reaches_the_amplitude(self, field, growth):

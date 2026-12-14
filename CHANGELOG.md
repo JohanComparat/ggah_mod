@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 (unreleased)
+
+**The defaults of the intrinsic alignments.**
+`IaParams()` now gives $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$, the best fit adopted in Paper II, in place of the early-type fit of Fortuna et al. (2025), $5.74$ and $0.44$, which Wright et al. (2025) adopt as their prior.
+Every prediction with an `IntrinsicAlignmentSector` at its default parameters changes accordingly; passing `IaParams(a_ia=5.74, beta_m=0.44)` restores the earlier one.
+
 ## 1.8.0 (2026-12-14)
 
 Three options put the clustering in redshift space; all are off by default, and with every one off each statistic is that of 1.7.7 bit for bit (`tests/test_options_off_is_177.py`, against arrays 1.7.7 wrote).
