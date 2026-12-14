@@ -1212,6 +1212,7 @@ class AgnParams(SectorParams):
     al_bh: float = 1.055
     sig_bh: float = 0.314
     rho: float = 0.0
+    log10_mbh_mh_slope: float = 0.0
     log10_lstar: float = -0.967
     log10_lstar_mslope: float = -2.219
     delta1: float = 0.319
@@ -1263,6 +1264,17 @@ class AgnParams(SectorParams):
             "'Model 2'. Bounded below 1 because the M_BH|M_h variance would "
             "otherwise collapse to zero and the kernel become a delta",
             "definitional"),
+        "log10_mbh_mh_slope": Param(
+            0.0, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
+            "the dependence of a central's black-hole mass on its halo at fixed "
+            "stellar mass: <log M_BH> gains slope (log M_h - <log M_h | M_*>), "
+            "<log M_h | M_*> the mean halo mass of centrals of that stellar mass "
+            "(AgnSector.central_halo_offset). Black-hole masses track the halo "
+            "(its velocity dispersion, its hot gas) at least as tightly as the "
+            "stellar mass (Ferrarese 2002; Bogdan & Goulding 2015; Marasco et "
+            "al. 2021). Centrals only. ZERO IS THE STELLAR-MASS RELATION ALONE, "
+            "BIT FOR BIT, and the default",
+            "prior"),
         "log10_lstar": Param(-0.967, (-2.8, 0.5), Gaussian(-0.8861, 0.20),
                              "log10 lambda_Edd",
                              "ERDF break; above 0.5 the typical AGN would be "
@@ -1594,6 +1606,11 @@ def _a_q_active(p) -> bool:
     """Whether the radiative host term can differ from one (``log10_a_q`` or its tilt)."""
     return (_is_active(getattr(p, "log10_a_q", 0.0))
             or _is_active(getattr(p, "log10_a_q_mslope", 0.0)))
+
+
+def _mbh_mh_active(p) -> bool:
+    """Whether a central's black-hole mass reads its halo (``log10_mbh_mh_slope``)."""
+    return _is_active(getattr(p, "log10_mbh_mh_slope", 0.0))
 
 
 def halo_mass_suppression(log10m, gamma, lg_pivot):
@@ -2147,7 +2164,8 @@ class AgnSector:
         """
         return self.galaxies.log10_mstar_msun(log10m, galaxy_params, h=h, z=z)
 
-    def mean_log10_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0):
+    def mean_log10_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0,
+                       field=None):
         r""":math:`\langle\log M_\bullet\rangle` from the selected chain.
 
         ``powell`` takes the stellar mass this sector computes.  ``trinity``
@@ -2166,7 +2184,45 @@ class AgnSector:
         field pass its redshift; the ones that do not take it explicitly.
         """
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        return self._mbh(ms, p, z)
+        return self._mbh_central(ms, p, z, field, galaxy_params, log10m)
+
+    def central_halo_offset(self, field, galaxy_params):
+        r""":math:`\log M_h - \langle\log M_h|M_*^{\rm c}(M_h)\rangle`, shape ``(NM,)``:
+        how far a halo lies above the mean halo of the centrals of its own mean stellar
+        mass.
+
+        The mean is over the field's mass function and the central's stellar-mass
+        scatter :meth:`sigma_mstar`, :math:`P(M_h'|M_*) \propto
+        \frac{dn}{d\ln M_h'}\,\mathcal N(M_*; M_*^{\rm c}(M_h'),\sigma_{M_*}(M_h'))`.
+        It is near zero where the stellar-to-halo relation is steep and grows above
+        :math:`10^{12}\,h^{-1}M_\odot`, where it flattens and haloes of very different
+        masses share a stellar mass.  It reads only the galaxy sector and the field.
+        """
+        lgm = jnp.log10(field.m)
+        h = field.cosmo.h
+        ms = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
+        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        w = field.dndm * field.m
+        g = (w[None, :] / sig[None, :]
+             * jnp.exp(-0.5 * ((ms[:, None] - ms[None, :]) / sig[None, :]) ** 2))
+        return lgm - jnp.sum(g * lgm[None, :], axis=1) / jnp.sum(g, axis=1)
+
+    def _mbh_central(self, ms, p, z, field, galaxy_params, log10m):
+        r""":math:`\langle\log M_{\rm BH}\rangle` of the central of each halo of
+        ``log10m``: :meth:`_mbh` at its mean stellar mass ``ms``, plus
+        ``log10_mbh_mh_slope`` times :meth:`central_halo_offset` when that slope is
+        on.  The offset needs the field whose mass grid ``log10m`` is."""
+        mean = self._mbh(ms, p, z)
+        if not _mbh_mh_active(p):
+            return mean
+        if field is None or jnp.size(field.m) != jnp.size(log10m):
+            if isinstance(p.log10_mbh_mh_slope, (int, float)) and p.log10_mbh_mh_slope == 0:
+                return mean
+            raise ValueError(
+                "log10_mbh_mh_slope ties the central's black hole to its halo and "
+                "needs the field whose mass grid log10m is: pass field=")
+        return mean + p.log10_mbh_mh_slope * self.central_halo_offset(field,
+                                                                       galaxy_params)
 
     def sigma_mstar(self, log10m, galaxy_params, *, h):
         r""":math:`\sigma_{M_*}(M_h)`, the scatter of a central's
@@ -2304,7 +2360,7 @@ class AgnSector:
         return x, g / jnp.sum(g, axis=-1, keepdims=True)
 
     def p_loglx_given_m(self, log10m, p: AgnParams, galaxy_params, *, h,
-                        z=0.0):
+                        z=0.0, field=None):
         r""":math:`dP(\log L_X|M_h)/d\log L_X` of the **central**, shape ``(NM, N_lx)``,
         times :meth:`central_fraction`: a central below the stellar-mass cut
         hosts no AGN.  The kernel is placed at :meth:`mean_log10_mbh` and at the
@@ -2314,7 +2370,7 @@ class AgnSector:
         # mean_log10_mbh, with the stellar mass it reads kept for the break:
         # the inversion behind log10_mstar is the costly step of this method.
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        mean_bh = self._mbh(ms, p, z)
+        mean_bh = self._mbh_central(ms, p, z, field, galaxy_params, log10m)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         if self.erdf_window == "absolute":
             t_grid, k = self._kernel_absolute(p, self._sigma_lx(p, sig_ms),
@@ -2363,7 +2419,8 @@ class AgnSector:
         :mod:`~ggah_mod.sectors.history`); at the default parameters the term
         is one and either way gives the same numbers.
         """
-        prob = (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z)
+        prob = (self.p_loglx_given_m(log10m, p, galaxy_params, h=h, z=z,
+                                     field=field)
                 * self.central_duty(log10m, p, galaxy_params, h=h, z=z)[:, None])
         if host and _a_q_active(p):
             if field is None:
@@ -3685,7 +3742,8 @@ class AgnSector:
     # ==================================================================
     # The black holes themselves, rather than the ones that are shining
     # ==================================================================
-    def mean_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0):
+    def mean_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0,
+                 field=None):
         r""":math:`\langle M_{\rm BH}\rangle(M_h)` of the **central** [Msun], **not**
         :math:`10^{\langle\log M_{\rm BH}\rangle}`.
 
@@ -3716,7 +3774,7 @@ class AgnSector:
         ``mean_mbh + mean_mbh_satellites``, every black hole in the halo, as
         :meth:`omega_bh` counts them.
         """
-        lg = self.mean_log10_mbh(log10m, p, galaxy_params, h=h, z=z)
+        lg = self.mean_log10_mbh(log10m, p, galaxy_params, h=h, z=z, field=field)
         sig = self._sigma_lm(p, self.sigma_mstar(log10m, galaxy_params, h=h))
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         return (jnp.power(10.0, lg) * jnp.exp(0.5 * (jnp.log(10.0) * sig) ** 2)
@@ -3775,7 +3833,7 @@ class AgnSector:
             return jnp.exp(-0.5 * x ** 2) / (sig * jnp.sqrt(2.0 * jnp.pi))
 
         lg_mean = self.mean_log10_mbh(jnp.log10(field.m), p, galaxy_params,
-                                      h=field.cosmo.h, z=field.z)
+                                      h=field.cosmo.h, z=field.z, field=field)
         frac = self.central_fraction(jnp.log10(field.m), p, galaxy_params,
                                      h=field.cosmo.h, z=field.z)
         phi_cen = field.integrate(
@@ -4275,7 +4333,7 @@ class AgnSector:
         # -- centrals, at fixed halo mass ------------------------------------
         log10m = jnp.log10(field.m)
         ms_c = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        mean_c = self._mbh(ms_c, p, z)
+        mean_c = self._mbh_central(ms_c, p, z, field, galaxy_params, log10m)
         sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h)
         sig_lm = self._sigma_lm(p, sig_ms)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
@@ -4381,7 +4439,7 @@ class AgnSector:
 
         if quantity == "omega_bh":
             per_cen = self.mean_mbh(log10m, p, galaxy_params,
-                                    h=field.cosmo.h, z=field.z)
+                                    h=field.cosmo.h, z=field.z, field=field)
             # `mean_mbh_satellites` per stellar mass, before the M_* integral.
             lg_s, dn = self._satellite_csmf(field, galaxy_params)
             sig = self._sigma_bh_at_fixed_mstar(p)
@@ -4463,6 +4521,6 @@ class AgnSector:
         how a pair of errors can hide inside a number that looks right.
         """
         mbh = (self.mean_mbh(jnp.log10(field.m), p, galaxy_params,
-                             h=field.cosmo.h, z=field.z)
+                             h=field.cosmo.h, z=field.z, field=field)
                + self.mean_mbh_satellites(field, p, galaxy_params)) * field.cosmo.h
         return field.integrate(field.dndm * mbh) / C.RHO_CRIT0

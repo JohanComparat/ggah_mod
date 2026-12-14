@@ -248,7 +248,7 @@ class AccretionHistory:
         terms = self.terms(field, ap, galaxy_params, energetics, budget=None,
                            p=p)
         mbh = self.agn.mean_mbh(jnp.log10(field.m), ap, galaxy_params,
-                                h=field.cosmo.h, z=field.z)
+                                h=field.cosmo.h, z=field.z, field=field)
         from .energetics import C2_KMS2
         return terms.e_rad / (energetics.eps_radiative * mbh * field.cosmo.h
                               * C2_KMS2)

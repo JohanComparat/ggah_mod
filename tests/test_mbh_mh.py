@@ -1,0 +1,93 @@
+r"""``AgnParams.log10_mbh_mh_slope``: a central's black hole reads its halo.
+
+The contract: the halo offset is near zero where the stellar-to-halo relation is
+steep and positive above it; the slope at zero is the stellar-mass relation bit for
+bit (the golden test of ``test_host_duty`` covers the forced-active path); a positive
+slope raises the black-hole mass of massive haloes and the bias of luminous AGN; a
+slope without the field is refused; the gradient agrees with finite differences.
+"""
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from ggah_mod.sectors.galaxies import galaxy_defaults
+
+import _stage9_outputs as S9
+
+
+@pytest.fixture(scope="module")
+def chain():
+    return S9.setup()
+
+
+def _bright(field, agn, ap, gp, lx=43.5):
+    """Centrals and satellites above ``lx`` (intrinsic 2-10 keV)."""
+    import dataclasses
+    q = dataclasses.replace(ap, log10lx_min=lx)
+    n_cen, _ = agn.occupation(field, q, gp)
+    return n_cen + agn.satellite_occupation(field, q, gp)
+
+
+class TestTheHaloOffset:
+
+    def test_it_is_small_below_the_knee_and_positive_above(self, chain):
+        field, s = chain
+        gp = galaxy_defaults("zumandelbaum15")
+        d = np.asarray(s["agn"].central_halo_offset(field, gp))
+        lgm = np.log10(np.asarray(field.m))
+        assert np.all(np.abs(d[lgm < 11.5]) < 0.15)
+        assert np.all(d[lgm > 13.5] > 0.3)
+        assert np.all(np.diff(d[lgm > 12.5]) > 0)
+
+
+class TestTheSlope:
+
+    def test_zero_is_the_stellar_mass_relation(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        lgm = jnp.log10(field.m)
+        kw = dict(h=field.cosmo.h, z=field.z)
+        np.testing.assert_array_equal(
+            agn.mean_log10_mbh(lgm, AgnParams(), gp, **kw),
+            agn.mean_log10_mbh(lgm, AgnParams(log10_mbh_mh_slope=0.0), gp, **kw,
+                               field=field))
+
+    def test_a_positive_slope_heavies_massive_haloes_and_raises_the_bias(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        lgm = jnp.log10(field.m)
+        kw = dict(h=field.cosmo.h, z=field.z, field=field)
+        m0 = np.asarray(agn.mean_log10_mbh(lgm, AgnParams(), gp, **kw))
+        m1 = np.asarray(agn.mean_log10_mbh(lgm, AgnParams(log10_mbh_mh_slope=1.0), gp, **kw))
+        d = np.asarray(agn.central_halo_offset(field, gp))
+        np.testing.assert_allclose(m1 - m0, d, atol=1e-12)
+        b0 = float(field.effective_bias(_bright(field, agn, AgnParams(), gp)))
+        b1 = float(field.effective_bias(
+            _bright(field, agn, AgnParams(log10_mbh_mh_slope=1.0), gp)))
+        assert b1 > b0 + 0.02
+
+    def test_it_needs_the_field(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+        with pytest.raises(ValueError, match="field"):
+            agn.mean_log10_mbh(jnp.log10(field.m), AgnParams(log10_mbh_mh_slope=0.5),
+                               gp, h=field.cosmo.h, z=field.z)
+
+    def test_the_gradient_matches_finite_differences(self, chain):
+        from ggah_mod.sectors import AgnParams
+        field, s = chain
+        agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
+
+        def n(beta):
+            return field.number_density(
+                _bright(field, agn, AgnParams(log10_mbh_mh_slope=beta), gp, lx=44.0))
+        x0, e = 0.5, 1e-4
+        fd = (n(x0 + e) - n(x0 - e)) / (2 * e)
+        # the kernel is moved by linear interpolation on its luminosity grid, so the
+        # finite difference carries a few 1e-5 of truncation
+        np.testing.assert_allclose(jax.grad(n)(x0), fd, rtol=1e-4)

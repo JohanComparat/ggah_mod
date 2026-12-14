@@ -1320,7 +1320,7 @@ class HotGasDPM:
         # the "dpl" energy is a law in halo mass, and reads no black hole
         m_bh = (None if self.energetics.agn_energy == "dpl" else
                 agn.mean_mbh(jnp.log10(field.m), agn_params, everyone,
-                             h=field.cosmo.h, z=field.z)
+                             h=field.cosmo.h, z=field.z, field=field)
                 + agn.mean_mbh_satellites(field, agn_params, everyone))
         m_cold = self._neutral_gas(field, coldgas_params, everyone)
         if self.budget is not None:
@@ -1353,7 +1353,7 @@ class HotGasDPM:
         everyone = _every_star(galaxies_params)
         m_star = sum(budget_stellar_mass(agn, field, agn_params, everyone))
         m_bh = (agn.mean_mbh(jnp.log10(field.m), agn_params, everyone,
-                             h=field.cosmo.h, z=field.z)
+                             h=field.cosmo.h, z=field.z, field=field)
                 + agn.mean_mbh_satellites(field, agn_params, everyone))
         m_cold = self._neutral_gas(field, coldgas_params, everyone)
         return self.budget.terms(field, m_star=m_star, m_bh=m_bh,
