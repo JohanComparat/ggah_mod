@@ -73,7 +73,11 @@ class TestTransfers:
         _, both = NL.transfer([300.0, 1.0, 20.0, 1.5], cf, w, kind="spherical_dd")
         for i, ell in enumerate((300.0, 1.0, 20.0, 1.5)):
             _, one = NL.transfer([ell], cf, w, kind="spherical_dd")
-            assert np.array_equal(np.asarray(both[i]), np.asarray(one[0]))
+            # Equal to round-off, not bit for bit: XLA may batch the FFTs of
+            # several rows differently (3e-10 of the peak on GitHub's runners).
+            ref = np.asarray(one[0])
+            np.testing.assert_allclose(np.asarray(both[i]), ref, rtol=0,
+                                       atol=1e-8 * np.max(np.abs(ref)))
 
 
 class TestTheCorrection:
