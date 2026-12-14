@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.0 (unreleased)
+## 1.8.0 (2026-12-14)
 
 Three options put the clustering in redshift space; all are off by default, and with every one off each statistic is that of 1.7.7 bit for bit (`tests/test_options_off_is_177.py`, against arrays 1.7.7 wrote).
 
