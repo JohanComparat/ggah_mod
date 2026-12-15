@@ -974,7 +974,8 @@ class HotGasDPM:
     # -- the four Fourier views ---------------------------------------------
 
     def amplitude_from_budget(self, m, z, cosmo, p: DpmParams, f_budget, *,
-                              conc, m_pivot=1e14, aperture=None, mdef=None):
+                              conc, m_pivot=1e14, aperture=None, mdef=None,
+                              normalise=True):
         r"""The shared amplitude :math:`A(M)` an energy-predicted budget asks for.
 
         .. math::
@@ -1001,6 +1002,14 @@ class HotGasDPM:
         ``A = 1`` everywhere, which a budget proportional to the profile gives,
         reproduces the shipped model exactly.
 
+        With ``normalise=False`` the ratio is returned as it is, so the profile
+        holds the budget's gas at every mass.
+        :meth:`weights` takes it for the mass and density views, whose
+        amplitude is the gas mass the baryon budget books
+        (:meth:`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas`); the
+        pressure and X-ray views keep the normalised one.
+        The two differ by :meth:`closure_profile_ratio`.
+
         Returns
         -------
         array (NM,)
@@ -1010,6 +1019,8 @@ class HotGasDPM:
         m = jnp.atleast_1d(jnp.asarray(m))
         f_prof = self.f_gas(m, z, cosmo, p, aperture, conc=conc, mdef=mdef)
         ratio = jnp.asarray(f_budget) / f_prof
+        if not normalise:
+            return ratio
         # Interpolate the RATIO at the pivot, not the budget -- dividing an
         # interpolated budget by a separately evaluated profile leaves a
         # residual where the two are exactly proportional, and `A = 1` has to
@@ -1251,6 +1262,27 @@ class HotGasDPM:
         hot = f_ret - m_star / field.m
         return hot if m_cold is None else hot - m_cold / field.m
 
+    def closure_stars(self, field, agn_params, galaxies_params):
+        r"""``(f_star_cen, f_star_sat)``, the stellar fractions of the baryon
+        budget, on the mass grid.
+
+        The stars whose supernovae the closure counts, and which it subtracts
+        from the retained baryons: :func:`budget_stellar_mass` of every star
+        (:func:`_every_star`), divided by the halo mass.
+        A :class:`~ggah_mod.sectors.matter.BaryonSplit` of a closure-coupled
+        model takes these, not
+        :meth:`~ggah_mod.sectors.galaxies.GalaxySector.stellar_fraction`: that
+        one counts the occupation's centrals at their median stellar mass above
+        the occupation's threshold, and at the default parameters it holds
+        0.41, 0.57, 0.71, 0.89 and 0.97 of these stars at :math:`10^{11}`,
+        :math:`10^{12}`, :math:`10^{13}`, :math:`10^{14}` and
+        :math:`10^{15}\,h^{-1}M_\odot`.
+        """
+        agn, _ = self._peer_sectors()
+        cen, sat = budget_stellar_mass(agn, field, agn_params,
+                                       _every_star(galaxies_params))
+        return cen / field.m, sat / field.m
+
     def _closure(self, field, agn_params, galaxies_params, coldgas_params=None):
         """``(f_retained, m_star, m_cold, q)`` of the energy closure on the mass
         grid, as :meth:`feedback_budget` forms them; ``q`` as
@@ -1263,6 +1295,7 @@ class HotGasDPM:
         # stars and black holes released, whatever a survey later selected.
         everyone = _every_star(galaxies_params)
         # stars and black holes over one population (budget_stellar_mass)
+        # (the same call as closure_stars, kept in mass units bit for bit)
         m_star = sum(budget_stellar_mass(agn, field, agn_params, everyone))
         # the "dpl" energy is a law in halo mass, and reads no black hole
         m_bh = (None if self.energetics.agn_energy == "dpl" else
@@ -1348,7 +1381,7 @@ class HotGasDPM:
         return self.agn, self.galaxies
 
     def _feedback_amplitude(self, field, params, agn_params, galaxies_params,
-                            coldgas_params=None):
+                            coldgas_params=None, normalise=True):
         """``A(M)`` from the feedback closure, or ``None`` when it is off.
 
         ``None`` rather than an array of ones, so that every shipped number is
@@ -1368,7 +1401,28 @@ class HotGasDPM:
             field.m, field.z, field.cosmo, params,
             self.feedback_budget(field, params, agn_params, galaxies_params,
                                  coldgas_params),
-            conc=field.conc, m_pivot=self.feedback_pivot, mdef=field.mdef)
+            conc=field.conc, m_pivot=self.feedback_pivot, mdef=field.mdef,
+            normalise=normalise)
+
+    def closure_profile_ratio(self, field, params: DpmParams, agn_params,
+                              galaxies_params, coldgas_params=None):
+        r"""The DPM's hot gas over the closure's, at the pivot mass.
+
+        The pressure and X-ray views carry the closure's mass dependence at the
+        level of the fitted anchors (:meth:`amplitude_from_budget`); the mass
+        and density views carry the closure's gas itself.
+        The two differ by this one number, the same at every mass by
+        construction.
+        It compares the X-ray level with the energy budget: at the default
+        parameters it is 0.99 at z = 0, 0.90 at z = 0.2 and 1.93 at z = 1.
+        """
+        a = self._feedback_amplitude(field, params, agn_params,
+                                     galaxies_params, coldgas_params,
+                                     normalise=False)
+        if a is None:
+            raise ValueError("closure_profile_ratio needs feedback='closure'")
+        return jnp.interp(jnp.log10(jnp.asarray(self.feedback_pivot)),
+                          jnp.log10(field.m), 1.0 / a)
 
     def weights(self, field, params: DpmParams,
                 view: str = "pressure", *, agn_params=None,
@@ -1382,9 +1436,10 @@ class HotGasDPM:
         With neither, the amplitudes are this sector's own free parameters.
         With both, and a sector built with ``feedback="closure"``, the energy
         the AGN and the stars released sets the halo's baryon budget, and the
-        budget sets the amplitude's mass dependence through
-        :meth:`amplitude_from_budget`; the level stays with the fitted anchor,
-        which keeps the two efficiencies identifiable.
+        budget sets the amplitude through :meth:`amplitude_from_budget`: the
+        mass and density views hold the closure's gas at every mass, and the
+        pressure and X-ray views its mass dependence, with the level at the
+        fitted anchor, which keeps the two efficiencies identifiable.
         Optional peers keep a gas spectrum with no galaxy sector in it possible.
         """
         views = {"pressure": (self.pressure_uk, self.y_amplitude),
@@ -1398,8 +1453,12 @@ class HotGasDPM:
                              f"{sorted(views)}")
         uk_fn, amp_fn = views[view]
         m, z, cosmo = field.m, field.z, field.cosmo
+        # The mass and density views carry the closure's gas, the one the baryon
+        # budget books; pressure and X-ray carry its mass dependence at the
+        # anchors' level (amplitude_from_budget).
         a = self._feedback_amplitude(field, params, agn_params, galaxies_params,
-                                     coldgas_params)
+                                     coldgas_params,
+                                     normalise=view in ("pressure", "xray"))
         # The field's own definition and concentration, not this sector's idea
         # of either: the profiles sit on the halo's scale radius r_delta/c.
         amp = amp_fn(m, z, cosmo, params, mdef=field.mdef, conc=field.conc,

@@ -211,6 +211,12 @@ class BaryonSplit:
         Not clipped: a negative value means the halo has been given more
         baryons than exist, which calls for different parameters, and a
         ``maximum`` would also kill the gradient.
+    eta_ej : float or None
+        The ejection radius :math:`r_{\rm ej}/R_\Delta` the energy closure
+        charged for, when the split is the closure's
+        (:meth:`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas`), so the
+        ejecta sector can place the gas at the same radius; ``None`` otherwise.
+        Static: it is fixed when the gas sector is built.
     """
 
     f_collisionless: jnp.ndarray
@@ -219,15 +225,16 @@ class BaryonSplit:
     f_star_sat: jnp.ndarray
     f_cold: jnp.ndarray
     f_ejected: jnp.ndarray
+    eta_ej: float | None = None
 
     # ----------------------------------------------------------------- pytree
     def tree_flatten(self):
         return ((self.f_collisionless, self.f_hot, self.f_star_cen,
-                 self.f_star_sat, self.f_cold, self.f_ejected), ())
+                 self.f_star_sat, self.f_cold, self.f_ejected), (self.eta_ej,))
 
     @classmethod
     def tree_unflatten(cls, aux, children):
-        return cls(*children)
+        return cls(*children, *aux)
 
     def replace(self, **kw) -> "BaryonSplit":
         """A copy with some fractions changed."""
