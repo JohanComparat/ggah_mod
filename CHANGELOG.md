@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.2 (unreleased)
+## 1.8.1 (2026-12-15)
 
 **The AGN laws of halo mass read $M_{200{\rm m}}$ in every mass definition.**
 `eps_agn_dpl` and `e_agn_dpl` were fitted in $M_{200{\rm m}}$, and `f_retained_energy` applied them to the mass of the field's own definition.
@@ -12,8 +12,6 @@ The constant `energetics.AGN_LAW_MDEF` names the definition.
 The closure's retained fraction is 7.6 times the sigmoid's gas fraction at $10^{12}\,h^{-1}{\rm M}_\odot$ and z = 0.202 (3.6 was quoted), and its hot gas 5.0 and 2.3 times the sigmoid's at $10^{12}$ and $10^{13}$ (0.93 and 1.7).
 With `catinella18` the neutral gas is 1.4% and 0.4% of the hot phase at $10^{13}$ and $10^{14}$ (2% and 0.3%).
 Adding the stars to the retained fraction no longer puts any halo above $f_{\rm b}$ at the defaults (56 of 256 nodes were quoted), and the neutral gas counted as expellable no longer makes the hot gas negative; the docstrings state the double count without those numbers.
-
-## 1.8.1 (2026-12-15)
 
 **The defaults of the intrinsic alignments.**
 `IaParams()` now gives $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$, the best fit adopted in Paper II, in place of the early-type fit of Fortuna et al. (2025), $5.74$ and $0.44$, which Wright et al. (2025) adopt as their prior.
