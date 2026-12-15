@@ -68,6 +68,9 @@ class TestTheDefinitionIsDeclaredInOnePlace:
         "mass_function.py": "CALIBRATION does the same for the abundance",
         "field.py": "HaloField's dataclass default, which make_field always "
                     "overrides from the flavour",
+        "energetics.py": "AGN_LAW_MDEF records the definition eps_agn_dpl and "
+                         "e_agn_dpl were fitted in; f_retained_energy "
+                         "translates the caller's mass to it",
     }
 
     def test_no_new_module_hard_codes_a_definition(self):

@@ -37,20 +37,18 @@ The closure balances the energy to displace baryons, so
 included.
 The parametrised forms were calibrated against FLAMINGO, which measures a gas
 fraction.
-The difference is :math:`f_\star`, up to 0.028 of the halo mass; a caller who
-adds :math:`f_\star` to the retained fraction counts it twice, and at the
-default parameters (z = 0, the 256 mass nodes of ``DIFFERENTIABLE``) puts
-:math:`f_\star + f_{\rm gas}` above :math:`f_b^{\rm cosmic}` on 56 of them,
-worst by a factor 1.041 at :math:`10^{16}\,M_\odot/h`, with the excess taken
-out of the dark matter.
+The difference is :math:`f_\star`, up to 0.028 of the halo mass at the
+default parameters (z = 0, at :math:`10^{12}\,M_\odot/h`); a caller who adds
+:math:`f_\star` to the retained fraction counts it twice.
 
 :func:`f_retained_energy` therefore feeds
 :meth:`~ggah_mod.sectors.matter.BaryonSplit.from_retained`, and the
 ``f_gas_*`` family feeds :meth:`~ggah_mod.sectors.matter.BaryonSplit.from_hot`.
-At the default parameters and z = 0.202 the closure's retained fraction is 3.6
-times the sigmoid's gas fraction at :math:`10^{12}\,M_\odot/h`, mostly this
-difference of definition: the closure's hot gas, the stars subtracted, is 0.93
-of the sigmoid's there and 1.7 times it at :math:`10^{13}`.
+At the default parameters and z = 0.202 the closure's retained fraction is 7.6
+times the sigmoid's gas fraction at :math:`10^{12}\,M_\odot/h`, and the
+closure's hot gas, the stars subtracted, is 5.0 times the sigmoid's there and
+2.3 times it at :math:`10^{13}`: beyond the difference of definition, the two
+routes describe different gas.
 
 Gas mass fraction and the gas profiles
 --------------------------------------
@@ -368,8 +366,9 @@ def eps_agn_dpl(m, log10_eps_agn_p=-1.104, log10_m_eps_p=13.281, a_eps_lo=1.405,
     ----------
     m : array (NM,) [Msun/h]
         Halo mass.
-        The law was fitted in :math:`M_{\rm 200m}`; it is applied to the mass of
-        the field's own definition, and is held fixed in redshift.
+        The law was fitted in :math:`M_{\rm 200m}`, and
+        :func:`f_retained_energy` translates the field's mass to it; the law
+        is held fixed in redshift.
     log10_eps_agn_p : float
         :math:`\log_{10}` of the coupling at the break.
     log10_m_eps_p : float
@@ -410,8 +409,9 @@ def e_agn_dpl(m, log10_e_agn_p=59.88, log10_m_agn_p=11.84, a_agn_lo=3.28,
     ----------
     m : array (NM,) [Msun/h]
         Halo mass.
-        The law was fitted in :math:`M_{\rm 200m}`; it is applied to the mass of
-        the field's own definition, and is held fixed in redshift.
+        The law was fitted in :math:`M_{\rm 200m}`, and
+        :func:`f_retained_energy` translates the field's mass to it; the law
+        is held fixed in redshift.
     log10_e_agn_p : float
         :math:`\log_{10}` of the energy at the break [erg].
     log10_m_agn_p : float
@@ -579,6 +579,33 @@ def binding_bracket(conc, eta_ej=None, profile="nfw"):
     return inner - jnp.log1p(eta * c) / (eta * mu)
 
 
+#: The mass definition the AGN laws of halo mass (:func:`eps_agn_dpl`,
+#: :func:`e_agn_dpl`) were fitted in.
+AGN_LAW_MDEF = "200m"
+
+
+def _m_200m(m, z, cosmo, mdef, conc):
+    r"""The halo mass in :data:`AGN_LAW_MDEF` [Msun/h], from ``m`` in ``mdef``.
+
+    The identity when ``mdef`` is 200m (the backends' default), so that case
+    is exact; otherwise an NFW translation
+    (:func:`~ggah_mod.halos.mass_definitions.translate_mass`) at the
+    concentration ``conc`` of ``mdef``.
+    """
+    from ..halos.mass_definitions import parse_mass_def, translate_mass
+    if mdef is None:
+        from ..backend import ACCURATE
+        mdef = ACCURATE.mdef
+    if parse_mass_def(mdef) == parse_mass_def(AGN_LAW_MDEF):
+        return m
+    if conc is None:
+        raise ValueError(
+            f"the AGN coupling was fitted in M_{AGN_LAW_MDEF}, and the halo "
+            f"mass is in {mdef!r}: translating it needs `conc`, the "
+            "concentration in that definition")
+    return translate_mass(m, conc, mdef, AGN_LAW_MDEF, z, cosmo)[0]
+
+
 def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
                       m_bh=None,
                       params: "EnergeticsParams" = None,
@@ -594,10 +621,7 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
     so it returns :math:`f_b^{\rm cosmic} - \Delta f_b`: every baryon still in
     the halo, stars included.
     It is not a gas fraction (the name ``f_gas_energy`` was dropped for that
-    reason); adding :math:`f_\star` on top puts :math:`f_\star + f_{\rm gas}`
-    above :math:`f_b^{\rm cosmic}` on 56 of the 256 mass nodes of
-    ``DIFFERENTIABLE`` at the default parameters and z = 0, worst by a factor
-    1.041 at :math:`10^{16}\,M_\odot/h`.
+    reason), and adding :math:`f_\star` on top counts the stars twice.
     :meth:`~ggah_mod.sectors.matter.BaryonSplit.from_retained` takes it.
 
     The coefficients come from :class:`EnergeticsParams`, with the keywords
@@ -607,9 +631,8 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
 
     The parametrised forms above calibrate a gas fraction (FLAMINGO's) and feed
     :meth:`~ggah_mod.sectors.matter.BaryonSplit.from_hot`, so the two routes
-    are not two estimates of one quantity, and the factor 3.6 between them at
-    :math:`10^{12}\,M_\odot/h` (the default parameters, z = 0.202) is mostly a
-    difference of definition.
+    are not two estimates of one quantity (see the module's *Retained baryons
+    and gas fractions*).
 
     Parameters
     ----------
@@ -664,14 +687,11 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
         Approached asymptotically, never clipped to.
     m_cold : array (NM,) [Msun/h], optional
         Neutral gas per halo, HI + H2 with helium (``ColdGasSector.m_neutral``).
-        It cannot be expelled either (from 0.9.5): the budget unbinds the hot
-        atmosphere, and gas cold enough to be atomic or molecular sits in the
-        galaxies' discs.
-        Counted as expellable, it makes the implied hot gas negative where the
-        closure keeps less than the stars and the neutral gas together: -0.017
-        of :math:`f_b` at 1e10.9-1e11.4 Msun/h with ``catinella18`` at the
-        default parameters, z = 0.
-        ``None`` reproduces 0.9.4 bit for bit.
+        It cannot be expelled either: the budget unbinds the hot atmosphere,
+        and gas cold enough to be atomic or molecular sits in the galaxies'
+        discs, so the expelled fraction is capped at the baryons that are
+        neither stars nor neutral gas.
+        ``None`` caps it at the non-stellar baryons.
     return_ratio : bool
         When true, return ``(f_retained, q)`` (or ``(f_retained, f_expelled,
         q)`` with ``return_expelled``), with
@@ -680,8 +700,10 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
         of baryons, which :meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_shape`
         reads.
     conc : array (NM,), optional
-        The halo concentration :math:`R_\Delta/r_{\rm s}`, read when
-        ``params.binding`` is not ``"point"`` (:func:`binding_bracket`).
+        The halo concentration :math:`R_\Delta/r_{\rm s}` in ``mdef``, read
+        when ``params.binding`` is not ``"point"`` (:func:`binding_bracket`),
+        and to translate the halo mass to :data:`AGN_LAW_MDEF` for the
+        ``"eps_dpl"`` and ``"dpl"`` modes when ``mdef`` is another definition.
     return_expelled : bool
         When true, return ``(f_retained, f_expelled)`` instead of just the
         first.
@@ -722,8 +744,10 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
             "mode (the default since 1.7.0) reads the coupling eps_agn_dpl of the "
             "halo mass.  Pass params=EnergeticsParams(agn_energy='soltan') to "
             "fit a single coupling.")
+    # The AGN laws of halo mass were fitted in M_200m: read them there.
+    m_fit = _m_200m(m, z, cosmo, mdef, conc) if p.agn_energy != "soltan" else m
     if p.agn_energy == "dpl":
-        e_agn = e_agn_dpl(m, p.log10_e_agn_p, p.log10_m_agn_p, p.a_agn_lo,
+        e_agn = e_agn_dpl(m_fit, p.log10_e_agn_p, p.log10_m_agn_p, p.a_agn_lo,
                           p.a_agn_hi, cosmo.h)
     else:
         if m_bh is None:
@@ -735,7 +759,7 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
                 "an integrated history.")
         # m_bh is physical Msun; m, m_star and so E_bind and E_SN are Msun/h.
         if p.agn_energy == "eps_dpl":
-            e_agn = (eps_agn_dpl(m, p.log10_eps_agn_p, p.log10_m_eps_p,
+            e_agn = (eps_agn_dpl(m_fit, p.log10_eps_agn_p, p.log10_m_eps_p,
                                  p.a_eps_lo, p.a_eps_hi)
                      * e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, 0.0,
                                     eps_radiative))
