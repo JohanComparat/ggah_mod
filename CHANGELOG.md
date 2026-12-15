@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.1 (unreleased)
+## 1.8.1 (2026-12-15)
 
 **The defaults of the intrinsic alignments.**
 `IaParams()` now gives $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$, the best fit adopted in Paper II, in place of the early-type fit of Fortuna et al. (2025), $5.74$ and $0.44$, which Wright et al. (2025) adopt as their prior.
