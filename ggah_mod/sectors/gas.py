@@ -1207,8 +1207,9 @@ class HotGasDPM:
         the non-stellar baryons, so the result is at least the retained floor
         and never negative.
         Neutral gas is subtracted only when the sector is built with a
-        ``coldgas`` peer (below); at the default parameters and z = 0.202 it is
-        2% of the hot phase at 10^13 h^-1 Msun and 0.3% at 10^14.
+        ``coldgas`` peer (below); with ``catinella18`` at the default parameters
+        and z = 0.202 it is 1.4% of the hot phase at 10^13 h^-1 Msun and 0.4% at
+        10^14.
 
         The AGN sector's mean black-hole mass gives
         :math:`E_{\rm AGN} = \epsilon_{\rm AGN}(M)\epsilon_{\rm r}M_\bullet c^2`,
@@ -1237,10 +1238,7 @@ class HotGasDPM:
         counts centrals above it.
         A galaxy x tSZ fit hands the sample's parameters over for its galaxy
         leg; counting only the selected galaxies' stars, for M* > 10^11, would
-        lose most of the supernova energy of 10^12 haloes: at z = 0 the closure
-        amplitude there would be 2.7 times high at epsilon_AGN = 0.01, and close
-        to right at the default, where the black holes alone saturate the
-        budget.
+        lose most of the supernova energy of 10^12 haloes.
         The budget therefore reads the threshold at the floor of its declared
         box, 8.5 in h^-2 Msun, where it has converged (it is the same from 9.0
         down), so no caller can pass a selection into it.
@@ -1307,8 +1305,7 @@ class HotGasDPM:
                                        m_bh=m_bh, params=self.energetics,
                                        mdef=field.mdef, m_cold=m_cold,
                                        return_ratio=True,
-                                       conc=(None if self.energetics.binding == "point"
-                                             else field.conc))
+                                       conc=field.conc)
         return f_ret, m_star, m_cold, q
 
     #: The density shape the hot gas takes where no energy displaced it in
