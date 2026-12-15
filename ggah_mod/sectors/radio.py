@@ -91,7 +91,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from .agn import (AgnParams, DUTY_CEILING_SHARPNESS, HOST_MSLOPE_PIVOT, LBOL_COEF,
-                  _smooth_min, capped_boost, duty, erdf, halo_mass_suppression,
+                  _smooth_min, capped_boost, duty, erdf, erdf_agn, halo_mass_suppression,
                   host_duty_ratio, lstar_of_mstar)
 from .galaxies import _is_active
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
@@ -524,11 +524,11 @@ class RadioSector:
                    * mu[:, None, None] - const) / a)
         lstar = lstar_of_mstar(ms, ap, z)
         grid = self.agn.loglam
-        e_grid = erdf(grid[None, :], lstar[:, None], ap.delta1, ap.delta2)
+        e_grid = erdf_agn(grid[None, :], lstar[:, None], ap)
         norm = jnp.trapezoid(e_grid, grid, axis=-1)
         inside = (loglam >= grid[0]) & (loglam <= grid[-1])
-        e = erdf(jnp.clip(loglam, grid[0], grid[-1]),
-                 lstar[:, None, None], ap.delta1, ap.delta2)
+        e = erdf_agn(jnp.clip(loglam, grid[0], grid[-1]),
+                     lstar[:, None, None], ap)
         e = jnp.where(inside, e, 0.0) / norm[:, None, None]
         dens = jnp.sum(e * self._gh_w, axis=-1) / a
         return dens * self.agn._duty_above_cut(ms, ap)[:, None]

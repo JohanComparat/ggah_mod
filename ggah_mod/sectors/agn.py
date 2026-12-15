@@ -1083,6 +1083,23 @@ def erdf(loglam, log10_lstar, delta1, delta2):
     return 1.0 / (jnp.power(x, delta1) + jnp.power(x, delta2))
 
 
+def erdf_agn(loglam, log10_lstar, p):
+    r"""The radiative ERDF of ``p``: :func:`erdf` times the exponential cutoff
+    :math:`\exp(-a\,\lambda/\lambda_*)`, :math:`a` = ``erdf_cut``.
+
+    The cutoff sits at a fixed ratio :math:`\lambda_*/a` above the break, so it
+    moves with the break and with the black-hole mass, halo term included: in
+    luminosity it rises with halo mass.  ``erdf_cut = 0`` is :func:`erdf`, bit
+    for bit, and the default.
+    """
+    e = erdf(loglam, log10_lstar, p.delta1, p.delta2)
+    a = getattr(p, "erdf_cut", 0.0)
+    if not _is_active(a):
+        return e
+    x = jnp.power(10.0, jnp.asarray(loglam) - log10_lstar)
+    return e * jnp.exp(-a * x)
+
+
 # =========================================================================
 # Parameters
 # =========================================================================
@@ -1214,6 +1231,7 @@ class AgnParams(SectorParams):
     rho: float = 0.0
     log10_mbh_mh_slope: float = 0.0
     log10_lstar_mh_slope: float = 0.0
+    erdf_cut: float = 0.0
     log10_lstar: float = -0.967
     log10_lstar_mslope: float = -2.219
     delta1: float = 0.319
@@ -1313,6 +1331,16 @@ class AgnParams(SectorParams):
         "delta1": Param(0.319, (0.0, 1.5), Gaussian(0.30, 0.15), "",
                         "faint-end ERDF slope; must be below delta2 for the "
                         "break to be a break", "physical"),
+        "erdf_cut": Param(
+            0.0, (0.0, 10.0), Flat(), "",
+            "exponential cutoff of the ERDF, exp(-erdf_cut lambda/lambda*): the "
+            "cutoff is at lambda*/erdf_cut, so it follows the break and the "
+            "black-hole mass, and in luminosity rises with halo mass. A tail "
+            "whose shape does not depend on the host leaves the bias flat with "
+            "luminosity; a cutoff that rises with the host makes it rise "
+            "(Paper III, Eq. p3-cutoff). ZERO IS THE BROKEN POWER LAW, BIT FOR "
+            "BIT, and the default",
+            "prior"),
         "delta2": Param(2.365, (1.5, 6.0), Gaussian(3.70, 0.66), "",
                         "bright-end ERDF slope; > 1 for a finite integral",
                         "definitional"),
@@ -2343,10 +2371,9 @@ class AgnSector:
         r"""The Eddington-ratio distribution at the pivot stellar mass on the
         :math:`\log\lambda` grid, per dex, normalised so that its sum times the
         grid spacing is one: the first factor of :meth:`_kernel`."""
-        e = erdf(self.loglam,
-                 lstar_of_z(z, p.log10_lstar, p.gam_lam,
-                            p.gam_lam_hi, p.z_lam),
-                 p.delta1, p.delta2)
+        e = erdf_agn(self.loglam,
+                     lstar_of_z(z, p.log10_lstar, p.gam_lam,
+                                p.gam_lam_hi, p.z_lam), p)
         return e / (jnp.sum(e) * self.dlam)
 
     def _kernel_absolute(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
@@ -2363,7 +2390,7 @@ class AgnSector:
         """
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         ls = lstar_of_mstar(ms, p, z)
-        e = erdf(self.loglam[None, :], ls[:, None], p.delta1, p.delta2)
+        e = erdf_agn(self.loglam[None, :], ls[:, None], p)
         e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
         _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
         k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g)
