@@ -228,3 +228,69 @@ class TestParameters:
         ad = float(jax.grad(f)(2.0))
         fd = float((f(2.0 + 1e-6) - f(2.0 - 1e-6)) / 2e-6)
         assert ad != 0.0 and ad == pytest.approx(fd, rel=1e-5)
+
+
+class TestTheClosureSplit:
+    """With ``feedback="closure"`` the split is the closure's: its stars, its
+    neutral gas, its expelled baryons, and the DPM's mass view holds its gas."""
+
+    GAL = GalaxySector("zumandelbaum15")
+    GP = galaxy_defaults("zumandelbaum15")
+    AP = AgnParams()
+
+    def _gas(self, **kw):
+        return HotGasDPM(backend=DIFFERENTIABLE, feedback="closure",
+                         agn=AgnSector(self.GAL), galaxies=self.GAL, **kw)
+
+    @pytest.mark.parametrize("z", [0.0, 1.0])
+    def test_it_sums_to_the_cosmic_fraction_and_expels_nothing_negative(self, z):
+        """At z = 1 the pivot-normalised profile held 1.93 times the closure's
+        gas, and a split built from it expelled -0.14 of the halo mass."""
+        fld = make_field(PLANCK18, DIFFERENTIABLE, make_pk("emu_pk"), z=z)
+        gas = self._gas()
+        s = EjectaSector.split_from_gas(fld, gas, DpmParams(),
+                                        agn_params=self.AP,
+                                        galaxies_params=self.GP)
+        f_b = float(MT.cosmic_baryon_fraction(PLANCK18))
+        np.testing.assert_allclose(np.asarray(s.f_baryon), f_b, atol=1e-7)
+        assert float(jnp.min(s.f_ejected)) > 0.0
+        # its stars are the closure's
+        f_cen, f_sat = gas.closure_stars(fld, self.AP, self.GP)
+        np.testing.assert_array_equal(np.asarray(s.f_star_cen), np.asarray(f_cen))
+        np.testing.assert_array_equal(np.asarray(s.f_star_sat), np.asarray(f_sat))
+        # and its hot gas is what the closure's budget leaves, and the mass view's
+        np.testing.assert_allclose(
+            np.asarray(s.f_hot),
+            np.asarray(gas.feedback_budget(fld, DpmParams(), self.AP, self.GP)),
+            rtol=1e-6)
+        w = gas.weights(fld, DpmParams(), view="mass", agn_params=self.AP,
+                        galaxies_params=self.GP)
+        np.testing.assert_allclose(np.asarray(w.at_large_scales()),
+                                   np.asarray(s.f_hot * fld.m), rtol=1e-5)
+
+    def test_a_second_count_of_the_stars_is_refused(self, field):
+        with pytest.raises(ValueError, match="closure_stars"):
+            EjectaSector.split_from_gas(field, self._gas(), DpmParams(),
+                                        f_star_cen=0.01, agn_params=self.AP,
+                                        galaxies_params=self.GP)
+
+    def test_a_cold_gas_peer_is_forwarded(self, field):
+        from ggah_mod.sectors.coldgas import ColdGasParams, ColdGasSector
+        gas = self._gas(coldgas=ColdGasSector("catinella18", galaxies=self.GAL))
+        s = EjectaSector.split_from_gas(field, gas, DpmParams(),
+                                        agn_params=self.AP,
+                                        galaxies_params=self.GP,
+                                        coldgas_params=ColdGasParams())
+        assert float(jnp.max(s.f_cold)) > 0.0
+        np.testing.assert_allclose(
+            np.asarray(s.f_baryon),
+            float(MT.cosmic_baryon_fraction(PLANCK18)), atol=1e-7)
+
+    def test_the_pressure_view_keeps_the_anchors_level(self, field):
+        """Pressure and X-ray carry the closure's mass dependence only: their
+        amplitude at the pivot is the one without feedback."""
+        gas = self._gas()
+        a = gas._feedback_amplitude(field, DpmParams(), self.AP, self.GP)
+        lp = np.log10(gas.feedback_pivot)
+        np.testing.assert_allclose(
+            float(jnp.interp(lp, jnp.log10(field.m), a)), 1.0, rtol=1e-6)

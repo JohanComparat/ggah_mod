@@ -162,9 +162,9 @@ class EjectaSector:
                              w_unresolved=self.unresolved_weight(field, split, uk))
 
     @staticmethod
-    def split_from_gas(field, gas, gas_params, *, f_star_cen=0.0,
-                       f_star_sat=0.0, f_cold=0.0, agn_params=None,
-                       galaxies_params=None):
+    def split_from_gas(field, gas, gas_params, *, f_star_cen=None,
+                       f_star_sat=None, f_cold=None, agn_params=None,
+                       galaxies_params=None, coldgas_params=None):
         r"""Build the :class:`~ggah_mod.sectors.matter.BaryonSplit` whose hot gas
         is the DPM's.
 
@@ -174,17 +174,52 @@ class EjectaSector:
         Built from two independent models the sum is not
         :math:`f_b - f_\star - f_{\rm cold}`, and the difference is gas counted
         twice or not at all.
-        This builds the split from the DPM's own gas fraction (``from_hot`` with
-        :math:`M_{\rm gas}/M`), so the ejected gas is exactly what the hot
-        atmosphere does not hold, and the composite's :math:`k\to0` amplitude
-        closes on the budget.
 
-        The feedback peers are forwarded so a closure-coupled gas sector is
-        read with the amplitude its spectrum uses.
+        **Without feedback** (``gas.feedback == "none"``) this builds the split
+        from the DPM's own gas fraction (``from_hot`` with :math:`M_{\rm gas}/M`),
+        so the ejected gas is exactly what the hot atmosphere does not hold, and
+        the composite's :math:`k\to0` amplitude closes on the budget.
+        The stellar and cold-gas fractions are the caller's, zero by default.
+
+        **With the energy closure** the split is the closure's
+        (:meth:`~ggah_mod.sectors.matter.BaryonSplit.from_retained` of its
+        retained fraction), with its own stars
+        (:meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_stars`) and neutral gas,
+        so the stars that released the energy are the stars booked, and the
+        ejected gas is what the energy expelled.
+        The DPM's mass and density views carry the closure's hot gas at every
+        mass in this mode, so the composite still closes.
+        Stellar or cold-gas fractions passed in this mode are refused, since
+        they would be a second count.
         """
         from .matter import BaryonSplit, cosmic_baryon_fraction
+        f_b = cosmic_baryon_fraction(field.cosmo)
+        if gas.feedback == "closure":
+            given = [n for n, v in (("f_star_cen", f_star_cen),
+                                    ("f_star_sat", f_star_sat),
+                                    ("f_cold", f_cold)) if v is not None]
+            if given:
+                raise ValueError(
+                    f"split_from_gas: {', '.join(given)} passed for a gas sector "
+                    "with feedback='closure'.  The closure counts its own stars "
+                    "(HotGasDPM.closure_stars) and neutral gas, and the split "
+                    "books those; a second count would put the difference in "
+                    "the ejected gas.")
+            if agn_params is None or galaxies_params is None:
+                # raises, with the message every closure caller gives
+                gas._feedback_amplitude(field, gas_params, agn_params,
+                                        galaxies_params, coldgas_params)
+            f_ret, _, m_cold, _ = gas._closure(field, agn_params,
+                                               galaxies_params, coldgas_params)
+            f_cen, f_sat = gas.closure_stars(field, agn_params, galaxies_params)
+            return BaryonSplit.from_retained(
+                f_b, f_ret, f_star_cen=f_cen, f_star_sat=f_sat,
+                f_cold=0.0 if m_cold is None else m_cold / field.m)
+        f_star_cen = 0.0 if f_star_cen is None else f_star_cen
+        f_star_sat = 0.0 if f_star_sat is None else f_star_sat
+        f_cold = 0.0 if f_cold is None else f_cold
         a = gas._feedback_amplitude(field, gas_params, agn_params,
-                                    galaxies_params)
+                                    galaxies_params, coldgas_params)
         f_hot = gas.gas_mass(field.m, field.z, field.cosmo, gas_params,
                              mdef=field.mdef, conc=field.conc,
                              amplitude=a) / field.m

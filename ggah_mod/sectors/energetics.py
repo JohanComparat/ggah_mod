@@ -52,23 +52,20 @@ times the sigmoid's gas fraction at :math:`10^{12}\,M_\odot/h`, mostly this
 difference of definition: the closure's hot gas, the stars subtracted, is 0.93
 of the sigmoid's there and 1.7 times it at :math:`10^{13}`.
 
-Gas mass fraction only
-----------------------
+Gas mass fraction and the gas profiles
+--------------------------------------
 
-The closure predicts the gas mass fraction and nothing else; the X-ray and tSZ
-amplitudes stay free parameters of :mod:`ggah_mod.sectors.gas`.
-The DPM temperature is :math:`T = P_e/n_e`, and :math:`P_e` does not depend on
-the electron-density normalisation.
-Rescaling :math:`n_{e,0.3}` by :math:`A` to match an energy-predicted
-:math:`f_{\rm gas}` would move every halo's temperature as :math:`1/A` and
-de-calibrate the :math:`kT`--:math:`M` relation, and the X-ray emissivity would
-scale as :math:`A^{2-p}`, with :math:`p` the local slope of :math:`\Lambda(T)`,
-rather than as :math:`A^2`.
-
-So :math:`f_{\rm gas}` has one definition, this one, and the gas sector's own
-profile integral is a diagnostic: the ratio of the two says whether the X-ray
-amplitude and the feedback budget agree.
-It is reported, not imposed.
+The closure predicts the gas mass fraction.
+In :class:`~ggah_mod.sectors.gas.HotGasDPM` with ``feedback="closure"``, the
+mass and density views carry this gas at every mass, and the pressure and
+X-ray views carry its mass dependence at the level of the fitted anchors
+(:meth:`~ggah_mod.sectors.gas.HotGasDPM.amplitude_from_budget`).
+The amplitude multiplies :math:`n_e` and :math:`P_e` together, so the DPM
+temperature :math:`T = P_e/n_e` and the :math:`kT`--:math:`M` relation keep
+their calibration.
+The two levels differ by one number,
+:meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_profile_ratio`, which says
+whether the X-ray amplitude and the feedback budget agree.
 
 Soft saturation
 ---------------

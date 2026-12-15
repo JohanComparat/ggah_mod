@@ -6,6 +6,17 @@
 `IaParams()` now gives $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$, the best fit adopted in Paper II, in place of the early-type fit of Fortuna et al. (2025), $5.74$ and $0.44$, which Wright et al. (2025) adopt as their prior.
 Every prediction with an `IntrinsicAlignmentSector` at its default parameters changes accordingly; passing `IaParams(a_ia=5.74, beta_m=0.44)` restores the earlier one.
 
+**The baryon split of the energy closure is the closure's own.**
+With `HotGasDPM(feedback="closure")`, `EjectaSector.split_from_gas` returns `BaryonSplit.from_retained` of the closure's retained fraction, with the closure's stars and neutral gas.
+It used to build the split from the DPM's gas mass at the pivot-normalised amplitude, whose level is that of the X-ray anchors: at the default parameters the profile held 0.99, 0.90 and 1.93 times the closure's hot gas at z = 0, 0.2 and 1, and the ejected fraction reached −0.14 of the halo mass at z = 1.
+It now stays positive (0.002 at the lowest, at z = 1), and the six fractions sum to $f_{\rm b}$ to $2\times10^{-8}$.
+- The mass and density views of a closure-coupled `HotGasDPM` hold the closure's hot gas at every mass (`amplitude_from_budget(..., normalise=False)`), so `gas:density` plus `ejecta:mass` closes on the split; the pressure and X-ray views are unchanged.
+- `HotGasDPM.closure_profile_ratio` returns the ratio of the two levels at the pivot mass.
+- `HotGasDPM.closure_stars` returns the stellar fractions the closure counts, those of `budget_stellar_mass`; the split books these, and refuses `f_star_cen`, `f_star_sat` or `f_cold` passed in closure mode.
+  `GalaxySector.stellar_fraction(satellites=True)` holds 0.41, 0.57, 0.71, 0.89 and 0.97 of them at $10^{11}$ to $10^{15}\,h^{-1}{\rm M}_\odot$.
+- `split_from_gas` takes `coldgas_params`, so a gas sector built with a cold-gas peer can be split.
+- The closure itself, `feedback_budget` and every view with `feedback="none"` are unchanged.
+
 ## 1.8.0 (2026-12-14)
 
 Three options put the clustering in redshift space; all are off by default, and with every one off each statistic is that of 1.7.7 bit for bit (`tests/test_options_off_is_177.py`, against arrays 1.7.7 wrote).
