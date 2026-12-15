@@ -294,3 +294,17 @@ class TestTheClosureSplit:
         lp = np.log10(gas.feedback_pivot)
         np.testing.assert_allclose(
             float(jnp.interp(lp, jnp.log10(field.m), a)), 1.0, rtol=1e-6)
+
+    def test_the_ejecta_sit_where_the_closure_paid_to_move_them(self, field):
+        """The closure's eta_ej rides on the split; another radius is refused."""
+        s = EjectaSector.split_from_gas(field, self._gas(), DpmParams(),
+                                        agn_params=self.AP,
+                                        galaxies_params=self.GP)
+        assert s.eta_ej == 2.0
+        EjectaSector().weights(field, {"split": s, "eta_ej": 2.0})
+        with pytest.raises(ValueError, match="eta_ej"):
+            EjectaSector().weights(field, {"split": s, "eta_ej": 4.0})
+        # a split under jit keeps it, and a traced radius is not compared
+        assert jax.jit(lambda t: t)(s).eta_ej == 2.0
+        jax.jit(lambda e: EjectaSector().weights(
+            field, {"split": s, "eta_ej": e}).w_extended)(3.0)

@@ -15,6 +15,7 @@ It now stays positive (0.002 at the lowest, at z = 1), and the six fractions sum
 - `HotGasDPM.closure_stars` returns the stellar fractions the closure counts, those of `budget_stellar_mass`; the split books these, and refuses `f_star_cen`, `f_star_sat` or `f_cold` passed in closure mode.
   `GalaxySector.stellar_fraction(satellites=True)` holds 0.41, 0.57, 0.71, 0.89 and 0.97 of them at $10^{11}$ to $10^{15}\,h^{-1}{\rm M}_\odot$.
 - `split_from_gas` takes `coldgas_params`, so a gas sector built with a cold-gas peer can be split.
+- `BaryonSplit.eta_ej` carries the ejection radius the closure charged for (`HotGasDPM.energetics.eta_ej`), and `EjectaSector.weights` refuses a split whose radius differs from its own `eta_ej`, so the gas sits where the closure paid to move it.
 - The closure itself, `feedback_budget` and every view with `feedback="none"` are unchanged.
 
 ## 1.8.0 (2026-12-14)

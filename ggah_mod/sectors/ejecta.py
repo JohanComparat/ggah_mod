@@ -153,6 +153,7 @@ class EjectaSector:
                 "ejected fraction it draws is the same one the matter field "
                 "subtracted.  Recomputing it here would be a second definition "
                 "of one number.")
+        self._check_eta(split, eta)
 
         amp = self.mass(field, split)
         uk = ejected_uk(field.k, field.r_delta, eta_ej=eta)
@@ -160,6 +161,22 @@ class EjectaSector:
                              norm=jnp.asarray(1.0), discrete=False,
                              bias_weight=None, name=f"ejecta:{view}",
                              w_unresolved=self.unresolved_weight(field, split, uk))
+
+    @staticmethod
+    def _check_eta(split, eta):
+        """Refuse an ejection radius other than the one the closure charged
+        for (``split.eta_ej``); a traced radius has no value to compare."""
+        import jax
+        if split.eta_ej is None or isinstance(eta, jax.core.Tracer):
+            return
+        if abs(float(eta) - split.eta_ej) > 1e-12:
+            raise ValueError(
+                f"the ejecta sector places the gas at eta_ej = {float(eta)}, "
+                f"but the energy closure that built this split charged for "
+                f"moving it to eta_ej = {split.eta_ej} "
+                "(HotGasDPM.energetics.eta_ej).  Use one radius: set the "
+                "ejecta's eta_ej to the closure's, or build the gas sector "
+                "with EnergeticsParams(eta_ej=...).")
 
     @staticmethod
     def split_from_gas(field, gas, gas_params, *, f_star_cen=None,
@@ -214,7 +231,8 @@ class EjectaSector:
             f_cen, f_sat = gas.closure_stars(field, agn_params, galaxies_params)
             return BaryonSplit.from_retained(
                 f_b, f_ret, f_star_cen=f_cen, f_star_sat=f_sat,
-                f_cold=0.0 if m_cold is None else m_cold / field.m)
+                f_cold=0.0 if m_cold is None else m_cold / field.m).replace(
+                    eta_ej=float(gas.energetics.eta_ej))
         f_star_cen = 0.0 if f_star_cen is None else f_star_cen
         f_star_sat = 0.0 if f_star_sat is None else f_star_sat
         f_cold = 0.0 if f_cold is None else f_cold
