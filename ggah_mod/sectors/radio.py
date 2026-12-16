@@ -524,11 +524,11 @@ class RadioSector:
                    * mu[:, None, None] - const) / a)
         lstar = lstar_of_mstar(ms, ap, z)
         grid = self.agn.loglam
-        e_grid = erdf_agn(grid[None, :], lstar[:, None], ap)
+        e_grid = erdf_agn(grid[None, :], lstar[:, None], ap, ms[:, None])
         norm = jnp.trapezoid(e_grid, grid, axis=-1)
         inside = (loglam >= grid[0]) & (loglam <= grid[-1])
         e = erdf_agn(jnp.clip(loglam, grid[0], grid[-1]),
-                     lstar[:, None, None], ap)
+                     lstar[:, None, None], ap, ms[:, None, None])
         e = jnp.where(inside, e, 0.0) / norm[:, None, None]
         dens = jnp.sum(e * self._gh_w, axis=-1) / a
         return dens * self.agn._duty_above_cut(ms, ap)[:, None]

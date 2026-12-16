@@ -151,6 +151,7 @@ occupations, the XLF, the weights, :meth:`AgnSector.mean_mbh`,
 
 from __future__ import annotations
 
+import dataclasses
 import math
 
 import jax
@@ -1083,16 +1084,24 @@ def erdf(loglam, log10_lstar, delta1, delta2):
     return 1.0 / (jnp.power(x, delta1) + jnp.power(x, delta2))
 
 
-def erdf_agn(loglam, log10_lstar, p):
+def erdf_agn(loglam, log10_lstar, p, log10_mstar=None):
     r"""The radiative ERDF of ``p``: :func:`erdf` times the exponential cutoff
     :math:`\exp(-a\,\lambda/\lambda_*)`, :math:`a` = ``erdf_cut``.
 
     The cutoff sits at a fixed ratio :math:`\lambda_*/a` above the break, so it
     moves with the break and with the black-hole mass, halo term included: in
     luminosity it rises with halo mass.  ``erdf_cut = 0`` is :func:`erdf`, bit
-    for bit, and the default.
+    for bit, and the default.  With ``log10_mstar`` (broadcast against
+    ``log10_lstar``) the bright-end slope is
+    :math:`\delta_2 + {\tt delta2\_mslope}\,(\log M_* - 10.5)`, floored at
+    :math:`\delta_1 + 0.3`.
     """
-    e = erdf(loglam, log10_lstar, p.delta1, p.delta2)
+    d2 = p.delta2
+    if log10_mstar is not None and _delta2_tilt_active(p):
+        # the bright-end slope tilted with stellar mass (delta2_mslope), floored above delta1
+        d2 = jnp.maximum(p.delta2 + p.delta2_mslope * (jnp.asarray(log10_mstar) - DELTA2_MSTAR_PIVOT),
+                         p.delta1 + 0.3)
+    e = erdf(loglam, log10_lstar, p.delta1, d2)
     a = getattr(p, "erdf_cut", 0.0)
     if not _is_active(a):
         return e
@@ -1232,6 +1241,12 @@ class AgnParams(SectorParams):
     log10_mbh_mh_slope: float = 0.0
     log10_lstar_mh_slope: float = 0.0
     erdf_cut: float = 0.0
+    delta2_mslope: float = 0.0
+    lo_frac: float = 0.0
+    lo_lg_mh_pivot: float = 12.5
+    lo_lg_ms_pivot: float = 10.8
+    lo_dlstar: float = 0.0
+    lo_delta2: float = 2.0
     log10_lstar: float = -0.967
     log10_lstar_mslope: float = -2.219
     delta1: float = 0.319
@@ -1331,6 +1346,34 @@ class AgnParams(SectorParams):
         "delta1": Param(0.319, (0.0, 1.5), Gaussian(0.30, 0.15), "",
                         "faint-end ERDF slope; must be below delta2 for the "
                         "break to be a break", "physical"),
+        "delta2_mslope": Param(
+            0.0, (-3.0, 3.0), Gaussian(0.0, 1.0), "",
+            "tilt of the ERDF bright-end slope with stellar mass: delta2 + "
+            "delta2_mslope (log M* - 10.5), floored at delta1 + 0.3, centrals at the "
+            "mean stellar mass of their halo, satellites at their own. Negative: a "
+            "shallower bright tail in massive hosts, which makes the bias rise with "
+            "luminosity (Paper III, Eq. p3-delta2m). ZERO IS ONE TAIL FOR EVERY HOST, "
+            "BIT FOR BIT, and the default",
+            "prior"),
+        "lo_frac": Param(
+            0.0, (0.0, 1.0), Flat(), "",
+            "maximum weight of a second Eddington-ratio population (accretion mode), "
+            "reached in massive hosts: w = lo_frac / (1 + exp(-(x - pivot)/0.25)), "
+            "x = log10 M_h of a central (lo_lg_mh_pivot) or log10 M* of a satellite "
+            "(lo_lg_ms_pivot). The population has its break moved by lo_dlstar dex "
+            "and its bright-end slope lo_delta2. ZERO IS ONE POPULATION, BIT FOR BIT, "
+            "and the default",
+            "prior"),
+        "lo_lg_mh_pivot": Param(12.5, (11.0, 15.0), Flat(), "log10 Msun/h",
+                                "halo mass where a central's second-population "
+                                "weight is lo_frac / 2", "prior"),
+        "lo_lg_ms_pivot": Param(10.8, (9.5, 12.0), Flat(), "log10 Msun",
+                                "stellar mass where a satellite's second-population "
+                                "weight is lo_frac / 2", "prior"),
+        "lo_dlstar": Param(0.0, (-3.0, 3.0), Flat(), "dex",
+                           "shift of the second population's ERDF break", "prior"),
+        "lo_delta2": Param(2.0, (0.5, 6.0), Flat(), "",
+                           "bright-end slope of the second population's ERDF", "prior"),
         "erdf_cut": Param(
             0.0, (0.0, 10.0), Flat(), "",
             "exponential cutoff of the ERDF, exp(-erdf_cut lambda/lambda*): the "
@@ -1649,6 +1692,39 @@ def _a_q_active(p) -> bool:
 def _mbh_mh_active(p) -> bool:
     """Whether a central's black-hole mass reads its halo (``log10_mbh_mh_slope``)."""
     return _is_active(getattr(p, "log10_mbh_mh_slope", 0.0))
+
+
+#: Pivot stellar mass of ``delta2_mslope`` [log10 Msun].
+DELTA2_MSTAR_PIVOT = 10.5
+
+
+def _known_nonzero(v) -> bool:
+    """Whether ``v`` is a concrete non-zero number (False for a tracer)."""
+    try:
+        return float(v) != 0.0
+    except Exception:  # noqa: BLE001 -- a tracer has no value
+        return False
+
+
+def _delta2_tilt_active(p) -> bool:
+    """Whether the ERDF bright-end slope depends on stellar mass (``delta2_mslope``)."""
+    return _is_active(getattr(p, "delta2_mslope", 0.0))
+
+
+def _two_modes_active(p) -> bool:
+    """Whether a second Eddington-ratio population is mixed in (``lo_frac``)."""
+    return _is_active(getattr(p, "lo_frac", 0.0))
+
+
+def _low_mode(p):
+    """``p`` with the second population's ERDF: break moved by ``lo_dlstar``, slope ``lo_delta2``."""
+    return dataclasses.replace(p, log10_lstar=p.log10_lstar + p.lo_dlstar,
+                               delta2=p.lo_delta2, lo_frac=0.0)
+
+
+def _mode_weight(x, p, pivot):
+    """The second population's weight at ``x`` (log10 M_h or log10 M*)."""
+    return p.lo_frac / (1.0 + jnp.exp(-(jnp.asarray(x) - pivot) / 0.25))
 
 
 def _lstar_mh_active(p) -> bool:
@@ -2390,7 +2466,7 @@ class AgnSector:
         """
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         ls = lstar_of_mstar(ms, p, z)
-        e = erdf_agn(self.loglam[None, :], ls[:, None], p)
+        e = erdf_agn(self.loglam[None, :], ls[:, None], p, ms[:, None])
         e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
         _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
         k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g)
@@ -2399,6 +2475,13 @@ class AgnSector:
         t = (self.loglam[0] - half * self.dlam
              + jnp.arange(k.shape[-1]) * self.dlam)
         return t, k
+
+    def _require_one_erdf(self, p, what: str):
+        if (_known_nonzero(getattr(p, "delta2_mslope", 0.0))
+                or _known_nonzero(getattr(p, "lo_frac", 0.0))):
+            raise NotImplementedError(
+                f"{what} reads one Eddington-ratio distribution for every host; "
+                f"delta2_mslope and lo_frac are not supported there")
 
     def _require_shifted(self, what: str):
         if self.erdf_window != "shifted":
@@ -2436,13 +2519,41 @@ class AgnSector:
             mean_bh = mean_bh + self._lstar_halo_term(p, field, galaxy_params, log10m,
                                                       halo_offset)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
+        sig = self._sigma_lx(p, sig_ms)
+        t_grid, k = self._kernel_at(p, sig, ms, z=z)
+        if _two_modes_active(p):
+            w = _mode_weight(log10m, p, p.lo_lg_mh_pivot)[:, None]
+            k = (1.0 - w) * k + w * self._kernel_at(_low_mode(p), sig, ms, z=z)[1]
         if self.erdf_window == "absolute":
-            t_grid, k = self._kernel_absolute(p, self._sigma_lx(p, sig_ms),
-                                              ms, z=z)
-            return self._shift(t_grid, k, p, mean_bh, ms,
-                               tilt=False) * frac[:, None]
-        t_grid, k = self._kernel(p, self._sigma_lx(p, sig_ms), z=z)
+            return self._shift(t_grid, k, p, mean_bh, ms, tilt=False) * frac[:, None]
         return self._shift(t_grid, k, p, mean_bh, ms) * frac[:, None]
+
+    def _kernel_at(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
+        r"""``(t, k)``, one kernel row per stellar mass: :meth:`_kernel_absolute`
+        at ``erdf_window="absolute"``; else :meth:`_kernel` (shift-invariant), or,
+        with ``delta2_mslope``, :meth:`_kernel_rows`."""
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        if self.erdf_window == "absolute":
+            return self._kernel_absolute(p, jnp.broadcast_to(sig, ms.shape), ms, z=z)
+        if _delta2_tilt_active(p):
+            return self._kernel_rows(p, sig, ms, z=z)
+        t, k = self._kernel(p, sig, z=z)
+        return t, jnp.broadcast_to(k, ms.shape + k.shape[-1:])
+
+    def _kernel_rows(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
+        r"""The shifted-window kernel of :meth:`_kernel` with one ERDF per
+        stellar mass (its bright-end slope tilted by ``delta2_mslope``), the
+        break at the pivot as in :meth:`_erdf_pivot`; :meth:`_shift` then places
+        each row at its own break."""
+        ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
+        ls = lstar_of_z(z, p.log10_lstar, p.gam_lam, p.gam_lam_hi, p.z_lam)
+        e = erdf_agn(self.loglam[None, :], ls, p, ms[:, None])
+        e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
+        _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
+        k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g) / self.dlam
+        half = self.loglam.size // 2
+        t = self.loglam[0] - half * self.dlam + jnp.arange(k.shape[-1]) * self.dlam
+        return t, k
 
     #: :func:`log10_duty` and :func:`duty`, the active fraction at a stellar
     #: mass, and :func:`lstar_of_mstar`, the Eddington-ratio break at one, as
@@ -2513,11 +2624,14 @@ class AgnSector:
         """
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         mean_bh = self._mbh(ms, p, z)
+        sig = self._sigma_bh_at_fixed_mstar(p)
+        t_grid, k = self._kernel_at(p, sig, ms, z=z)
+        if _two_modes_active(p):
+            # a satellite's own host is not known here: its weight reads its stellar mass
+            w = _mode_weight(ms, p, p.lo_lg_ms_pivot)[:, None]
+            k = (1.0 - w) * k + w * self._kernel_at(_low_mode(p), sig, ms, z=z)[1]
         if self.erdf_window == "absolute":
-            sig = jnp.broadcast_to(self._sigma_bh_at_fixed_mstar(p), ms.shape)
-            t_grid, k = self._kernel_absolute(p, sig, ms, z=z)
             return self._shift(t_grid, k, p, mean_bh, ms, tilt=False)
-        t_grid, k = self._kernel(p, self._sigma_bh_at_fixed_mstar(p), z=z)
         return self._shift(t_grid, k, p, mean_bh, ms)
 
     def p_active_loglx_given_mstar(self, log10_mstar, p: AgnParams, *, z=0.0):
@@ -4088,6 +4202,7 @@ class AgnSector:
         sig = self._sigma_bh_at_fixed_mstar(p)
         x, g = self._gauss_nodes(sig)
         self._require_shifted("joint_mbh_lx")
+        self._require_one_erdf(p, "this method")
         e = self._erdf_pivot(p, z)
         # Where the kernel itself is non-zero: `_shift` interpolates it on its
         # own t-grid with zeros outside, so the joint is zero there too.
@@ -4148,6 +4263,7 @@ class AgnSector:
         mean = self._mbh(ms, p, z)
         tilt = _lstar_tilt(ms, p)
         x, g = self._gauss_nodes(self._sigma_bh_at_fixed_mstar(p))
+        self._require_one_erdf(p, "this method")
         e = self._erdf_pivot(p, z)
         y = ((mean + tilt)[:, None, None] + x[None, :, None]
              + self.loglam[None, None, :])
@@ -4408,6 +4524,7 @@ class AgnSector:
         sig_lm = self._sigma_lm(p, sig_ms)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         beta, tau = self._central_bh_conditional(p, sig_ms)
+        self._require_one_erdf(p, "this method")
         t_grid, k_tau = self._kernel(p, tau, z=z)                # (NM, N_t)
 
         def a_cen(args):
@@ -4434,6 +4551,7 @@ class AgnSector:
             dn = dn * self.satellite_host_factor(field, p, galaxy_params,
                                                  dn_sat=dn)
         smf_sat = field.integrate(field.dndm[None, :] * dn, axis=-1)   # (N_*,)
+        self._require_one_erdf(p, "this method")
         e = self._erdf_pivot(p, z)
 
         def a_sat(tilt):
