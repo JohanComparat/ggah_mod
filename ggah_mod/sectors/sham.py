@@ -62,7 +62,7 @@ __all__ = [
     "mstar_universemachine",
     "SHMR", "make_shmr", "SHMR_CALIBRATION", "SHMR_MASS_UNITS",
     "halo_mass_to_relation", "stellar_mass_to_msun",
-    "f_early_type", "scatter_zu15", "SIGMA_LNMSTAR_FLOOR",
+    "f_early_type", "scatter_zu15", "SIGMA_LNMSTAR_FLOOR", "LG_MSTAR_HI",
 ]
 
 _LN10 = jnp.log(10.0)
@@ -82,8 +82,16 @@ _LN10 = jnp.log(10.0)
 # Zu & Mandelbaum (2015) -- the workhorse
 # =========================================================================
 
+#: Pivot of :func:`mh_from_mstar_zu15`'s high-mass slope change ``delta_hi``,
+#: :math:`\log_{10}(M_*/h^{-2}M_\odot)`: :math:`10^{11.34}\,M_\odot` at
+#: :math:`h = 0.674`, the middle of the Planck Collaboration (2013, Int. XI)
+#: locally-brightest-galaxy stacks.
+LG_MSTAR_HI = 11.0
+
+
 @jax.jit
-def mh_from_mstar_zu15(log10m_star, lg_m1h, lg_m0star, beta, delta, gamma):
+def mh_from_mstar_zu15(log10m_star, lg_m1h, lg_m0star, beta, delta, gamma,
+                       delta_hi=0.0):
     r"""Zu & Mandelbaum (2015) Eq. 19: :math:`\log_{10}M_h(\log_{10}M_*)`.
 
     .. math::
@@ -98,19 +106,28 @@ def mh_from_mstar_zu15(log10m_star, lg_m1h, lg_m0star, beta, delta, gamma):
     :func:`mh_from_mstar_leauthaud12`).
     The two are not interchangeable and the difference is a factor 2.3 in the
     high-mass turnover.
+
+    ``delta_hi`` adds :math:`\delta_{\rm hi}\max[0,\ \log_{10}M_* - \log_{10}M_{*,\rm hi}]`,
+    with the pivot :data:`LG_MSTAR_HI`: a change of the high-mass slope of
+    :math:`\log_{10}M_h(\log_{10}M_*)` above the pivot, which the published
+    form does not have.
+    Its neutral value, 0, is Eq. 19.
+    A positive value puts the most massive galaxies in more massive haloes.
     """
     x = jnp.asarray(log10m_star) - lg_m0star
     t = jnp.power(10.0, x)
     t_neg_gamma = jnp.power(jnp.maximum(t, 1e-30), -gamma)
-    return lg_m1h + beta * x + (jnp.power(t, delta) / (1.0 + t_neg_gamma)
-                                - 0.5) / _LN10
+    return (lg_m1h + beta * x + (jnp.power(t, delta) / (1.0 + t_neg_gamma)
+                                 - 0.5) / _LN10
+            + delta_hi * jnp.maximum(jnp.asarray(log10m_star) - LG_MSTAR_HI, 0.0))
 
 
 def mstar_from_mh_zu15(log10m_h, lg_m1h, lg_m0star, beta, delta, gamma,
-                       lo=4.0, hi=13.0):
+                       lo=4.0, hi=13.0, delta_hi=0.0):
     r"""Inverse of :func:`mh_from_mstar_zu15`, with its gradient."""
     return invert_monotone(
-        lambda ms: mh_from_mstar_zu15(ms, lg_m1h, lg_m0star, beta, delta, gamma),
+        lambda ms: mh_from_mstar_zu15(ms, lg_m1h, lg_m0star, beta, delta, gamma,
+                                      delta_hi),
         log10m_h, lo, hi)
 
 

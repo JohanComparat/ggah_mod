@@ -389,7 +389,7 @@ def n_sat_lange25(log10m, log10mmin, sigma_logm, log10m0, log10m1, alpha,
 
 
 def n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
-               gamma, sigma_lnmstar, eta, fc):
+               gamma, sigma_lnmstar, eta, fc, delta_hi=0.0):
     r"""Zu & Mandelbaum (2015) Eq. 21: centrals above a stellar-mass threshold.
 
     .. math::
@@ -401,8 +401,12 @@ def n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
     :math:`\sigma_{\ln M_*}` is a genuine log-normal width in :math:`\ln M_*`,
     hence both the :math:`\sqrt2` and the :math:`\ln 10`.
     It is not the same symbol as Zheng's :math:`\sigma_{\log M}`.
+    ``delta_hi`` is the high-mass slope change of
+    :func:`~ggah_mod.sectors.sham.mh_from_mstar_zu15`; 0, its neutral value,
+    is Eq. 19.
     """
-    ms = mstar_from_mh_zu15(log10m, lg_m1h, lg_m0star, beta, delta, gamma)
+    ms = mstar_from_mh_zu15(log10m, lg_m1h, lg_m0star, beta, delta, gamma,
+                            delta_hi=delta_hi)
     sigma = scatter_zu15(log10m, sigma_lnmstar, eta, lg_m1h)
     return 0.5 * fc * erfc(
         (log10m_star_thresh - ms) * _LN10 / (_SQRT2 * sigma))
@@ -410,7 +414,7 @@ def n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
 
 def n_sat_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
                gamma, sigma_lnmstar, eta, fc, bsat, beta_sat, bcut, beta_cut,
-               alpha_sat):
+               alpha_sat, delta_hi=0.0):
     r"""Zu & Mandelbaum (2015) Eq. 22.
 
     .. math::
@@ -425,12 +429,12 @@ def n_sat_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
     Eq. 19, so no inversion is needed for this leg.
     """
     log10m_min = mh_from_mstar_zu15(log10m_star_thresh, lg_m1h, lg_m0star,
-                                    beta, delta, gamma)
+                                    beta, delta, gamma, delta_hi)
     m_min_norm = jnp.power(10.0, log10m_min - 12.0)
     msat = bsat * jnp.power(m_min_norm, beta_sat) * 1e12
     mcut = bcut * jnp.power(m_min_norm, beta_cut) * 1e12
     nc = n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
-                    gamma, sigma_lnmstar, eta, fc)
+                    gamma, sigma_lnmstar, eta, fc, delta_hi)
     m_h = jnp.power(10.0, jnp.asarray(log10m))
     return nc * jnp.power(m_h / msat, alpha_sat) * jnp.exp(-mcut / m_h)
 
@@ -487,38 +491,40 @@ def quenched_fraction_zu16(log10m, lg_mh_q, mu):
 
 
 def n_cen_zu16_red(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
-                   gamma, sigma_lnmstar, eta, fc, lg_mh_qc, mu_c):
+                   gamma, sigma_lnmstar, eta, fc, lg_mh_qc, mu_c,
+                   delta_hi=0.0):
     r"""Red centrals: the 2015 occupation times the 2016 red fraction."""
     return n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta,
-                      delta, gamma, sigma_lnmstar, eta, fc) * \
+                      delta, gamma, sigma_lnmstar, eta, fc, delta_hi) * \
         quenched_fraction_zu16(log10m, lg_mh_qc, mu_c)
 
 
 def n_cen_zu16_blue(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
-                    gamma, sigma_lnmstar, eta, fc, lg_mh_qc, mu_c):
+                    gamma, sigma_lnmstar, eta, fc, lg_mh_qc, mu_c,
+                   delta_hi=0.0):
     r"""Blue centrals: the complement, so red and blue sum to the 2015 total."""
     return n_cen_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta,
-                      delta, gamma, sigma_lnmstar, eta, fc) * \
+                      delta, gamma, sigma_lnmstar, eta, fc, delta_hi) * \
         (1.0 - quenched_fraction_zu16(log10m, lg_mh_qc, mu_c))
 
 
 def n_sat_zu16_red(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
                    gamma, sigma_lnmstar, eta, fc, bsat, beta_sat, bcut,
-                   beta_cut, alpha_sat, lg_mh_qs, mu_s):
+                   beta_cut, alpha_sat, lg_mh_qs, mu_s, delta_hi=0.0):
     r"""Red satellites, with their own critical mass and index."""
     return n_sat_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta,
                       delta, gamma, sigma_lnmstar, eta, fc, bsat, beta_sat,
-                      bcut, beta_cut, alpha_sat) * \
+                      bcut, beta_cut, alpha_sat, delta_hi) * \
         quenched_fraction_zu16(log10m, lg_mh_qs, mu_s)
 
 
 def n_sat_zu16_blue(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta, delta,
                     gamma, sigma_lnmstar, eta, fc, bsat, beta_sat, bcut,
-                    beta_cut, alpha_sat, lg_mh_qs, mu_s):
+                    beta_cut, alpha_sat, lg_mh_qs, mu_s, delta_hi=0.0):
     r"""Blue satellites."""
     return n_sat_zu15(log10m, log10m_star_thresh, lg_m1h, lg_m0star, beta,
                       delta, gamma, sigma_lnmstar, eta, fc, bsat, beta_sat,
-                      bcut, beta_cut, alpha_sat) * \
+                      bcut, beta_cut, alpha_sat, delta_hi) * \
         (1.0 - quenched_fraction_zu16(log10m, lg_mh_qs, mu_s))
 
 
@@ -667,8 +673,9 @@ def colour_bin_occupation(n_cen_above, n_sat_above, lo, hi, f_cen_env, f_sat_env
 
 
 def _zu15_args(p):
-    return {k: p[k] for k in ("lg_m1h", "lg_m0star", "beta", "delta", "gamma",
-                              "sigma_lnmstar", "eta", "fc")}
+    return {**{k: p[k] for k in ("lg_m1h", "lg_m0star", "beta", "delta", "gamma",
+                                 "sigma_lnmstar", "eta", "fc")},
+            "delta_hi": p.get("delta_hi", 0.0)}
 
 
 def separable_threshold_occupation(log10m, log10m_star_thresh, p, *, colour,

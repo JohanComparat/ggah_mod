@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (feature/shmr-highmass)
+
+**A high-mass slope change of the Zu & Mandelbaum SHMR, `delta_hi`. Off by default; every number is unchanged bit for bit.**
+`sham.mh_from_mstar_zu15` adds $\delta_{\rm hi}\max[0, \log_{10}M_* - 11.0]$ ($h^{-2}M_\odot$, `sham.LG_MSTAR_HI`) to Eq. 19, so that centrals above $10^{11.34}\,M_\odot$ can sit in more massive haloes than Eq. 19 allows.
+`mstar_from_mh_zu15`, `n_cen_zu15`, `n_sat_zu15` and the four `zumandelbaum16` occupations take it as a keyword, default 0; `GalaxyParams.delta_hi` declares it, with the box (−0.5, 3) and a flat prior.
+`tests/test_shmr_delta_hi.py` checks that 0 is the published relation bit for bit and that a non-zero value moves only the haloes whose central lies above the pivot.
+
 ## Unreleased (feature/agn-multiband-budget)
 
 **The AGN feedback budget split by channel, with heat split off before ejection. Off by default; every 1.7.7 number is unchanged bit for bit.**

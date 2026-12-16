@@ -270,6 +270,9 @@ class GalaxyParams(SectorParams):
     lensing across eight stellar-mass samples, so fixing any of them at its
     posterior mean would import a constraint from that data set without
     importing its covariance.
+    One more, ``delta_hi``, is in neither paper: a change of the high-mass
+    slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`, whose
+    neutral value 0 is the published model.
 
     The thirteen iHOD defaults are not Zu \& Mandelbaum's (0.8.5, refitted
     in 1.1.0).
@@ -296,7 +299,7 @@ class GalaxyParams(SectorParams):
     are :data:`~ggah_mod.sectors.occupation.ZU15_LS10_110`, and the 0.8.5 ones
     :data:`~ggah_mod.sectors.occupation.ZU15_LS10_085`.
 
-    The eighteenth field, :attr:`log10m_star_thresh`, is the sample selection
+    The last field, :attr:`log10m_star_thresh`, is the sample selection
     and not a model parameter: it says which galaxies are being described.
     It is bounded by validity (the published samples span
     :math:`8.5 < \lg M_* < 12.0`), and it is a parameter rather than a static
@@ -311,6 +314,7 @@ class GalaxyParams(SectorParams):
     beta: float = 0.605
     delta: float = 0.684
     gamma: float = 2.177
+    delta_hi: float = 0.0
     # -- scatter and the central duty cycle ----------------------------------
     sigma_lnmstar: float = 0.734
     eta: float = -0.143
@@ -359,6 +363,14 @@ class GalaxyParams(SectorParams):
             2.177, (-0.1, 4.9), Flat(), "",
             "Paper I Table 2 uniform prior; controls the intermediate-mass "
             "behaviour", "prior"),
+        "delta_hi": Param(
+            0.0, (-0.5, 3.0), Flat(), "",
+            "Not in Paper I: a change of the slope of log10 M_h(log10 M*) "
+            "above log10 M* = 11.0 (h^-2 Msun; sham.LG_MSTAR_HI), added so that "
+            "the most massive centrals can sit in more massive haloes than Eq. 19 "
+            "allows; 0 is Eq. 19.  At the defaults the slope of Eq. 19 at the "
+            "pivot is 2.9, so -0.5 keeps M_h(M*) increasing; 3 doubles it",
+            "physical"),
         "sigma_lnmstar": Param(
             0.734, (0.01, 3.0), Flat(), "",
             "Paper I Table 2 uniform prior; a log-normal width, so zero is "
