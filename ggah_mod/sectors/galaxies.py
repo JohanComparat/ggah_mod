@@ -270,9 +270,11 @@ class GalaxyParams(SectorParams):
     lensing across eight stellar-mass samples, so fixing any of them at its
     posterior mean would import a constraint from that data set without
     importing its covariance.
-    One more, ``delta_hi``, is in neither paper: a change of the high-mass
-    slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`, whose
-    neutral value 0 is the published model.
+    Two more are in neither paper: ``delta_hi``, a change of the high-mass
+    slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`, and
+    ``eta_hi``, a second slope of the scatter of Eq. 20 above
+    :data:`~ggah_mod.sectors.sham.LG_MH_ETA_HI`; at their neutral value 0
+    the model is the published one.
 
     The thirteen iHOD defaults are not Zu \& Mandelbaum's (0.8.5, refitted
     in 1.1.0).
@@ -318,6 +320,7 @@ class GalaxyParams(SectorParams):
     # -- scatter and the central duty cycle ----------------------------------
     sigma_lnmstar: float = 0.734
     eta: float = -0.143
+    eta_hi: float = 0.0
     fc: float = 0.726
     # -- satellites (Paper I, Eq. 22) ----------------------------------------
     bsat: float = 11.28
@@ -379,6 +382,15 @@ class GalaxyParams(SectorParams):
             -0.143, (-0.4, 0.4), Flat(), "",
             "Paper I Table 2 uniform prior; the slope with which the scatter "
             "runs with halo mass", "prior"),
+        "eta_hi": Param(
+            0.0, (-1.0, 1.5), Flat(), "",
+            "Not in Paper I: a second slope of the scatter above "
+            "log10 M_h = 13.5 (h^-1 Msun; sham.LG_MH_ETA_HI), added to eta; 0 "
+            "is Eq. 20.  The box is wider than eta's (-0.4, 0.4) because a "
+            "linear test against the Planck 2013 Y-M* stacks asks for +0.5; "
+            "-1 lets the scatter reach the floor by 10^14.5 at the default "
+            "sigma_lnmstar, and 1.5 doubles it by 10^14.5",
+            "physical"),
         "fc": Param(
             0.726, (0.1, 1.0), Flat(), "",
             "Not in Paper I, whose central occupation has no amplitude: an "
@@ -749,7 +761,7 @@ class GalaxySector:
         if THRESHOLD_SHMR[self.model][0] == "zu15":
             native = halo_mass_to_relation(log10m, THRESHOLD_MASS_UNITS[self.model], h)
             return scatter_zu15(native, p["sigma_lnmstar"], p["eta"],
-                                p["lg_m1h"]) / jnp.log(10.0)
+                                p["lg_m1h"], p.get("eta_hi", 0.0)) / jnp.log(10.0)
         if self.model == "leauthaud12":
             return jnp.full_like(log10m, p["sigma_logmstar"], dtype=float)
         return jnp.full_like(log10m, p["width_logmstar"] / jnp.sqrt(2.0), dtype=float)

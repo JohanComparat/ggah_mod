@@ -62,7 +62,7 @@ __all__ = [
     "mstar_universemachine",
     "SHMR", "make_shmr", "SHMR_CALIBRATION", "SHMR_MASS_UNITS",
     "halo_mass_to_relation", "stellar_mass_to_msun",
-    "f_early_type", "scatter_zu15", "SIGMA_LNMSTAR_FLOOR", "LG_MSTAR_HI",
+    "f_early_type", "scatter_zu15", "SIGMA_LNMSTAR_FLOOR", "LG_MSTAR_HI", "LG_MH_ETA_HI",
 ]
 
 _LN10 = jnp.log(10.0)
@@ -136,8 +136,13 @@ def mstar_from_mh_zu15(log10m_h, lg_m1h, lg_m0star, beta, delta, gamma,
 SIGMA_LNMSTAR_FLOOR = 0.01
 
 
+#: Pivot of :func:`scatter_zu15`'s second slope ``eta_hi``,
+#: :math:`\log_{10}(M_h/h^{-1}M_\odot)`: group and cluster haloes.
+LG_MH_ETA_HI = 13.5
+
+
 @jax.jit
-def scatter_zu15(log10m_h, sigma_lnmstar, eta, lg_m1h):
+def scatter_zu15(log10m_h, sigma_lnmstar, eta, lg_m1h, eta_hi=0.0):
     r"""Zu & Mandelbaum (2015) Eq. 20: scatter in :math:`\ln M_*` at fixed halo mass.
 
     .. math::
@@ -163,9 +168,16 @@ def scatter_zu15(log10m_h, sigma_lnmstar, eta, lg_m1h):
     cluster.  :data:`SIGMA_LNMSTAR_FLOOR` is the prior's own lower bound, so the
     floor never binds at a width the prior admits as a constant; above it the
     function is the published one bit for bit.
+
+    ``eta_hi`` adds :math:`\eta_{\rm hi}\max[0,\ \log_{10}M_h - 13.5]`
+    (:data:`LG_MH_ETA_HI`) inside the floor: a second slope in group and
+    cluster haloes, which the published form does not have.
+    Its neutral value, 0, is Eq. 20.
     """
-    return jnp.maximum(SIGMA_LNMSTAR_FLOOR, sigma_lnmstar + eta * jnp.maximum(
-        jnp.asarray(log10m_h) - lg_m1h, 0.0))
+    x = jnp.asarray(log10m_h)
+    return jnp.maximum(SIGMA_LNMSTAR_FLOOR, sigma_lnmstar
+                       + eta * jnp.maximum(x - lg_m1h, 0.0)
+                       + eta_hi * jnp.maximum(x - LG_MH_ETA_HI, 0.0))
 
 
 # =========================================================================
