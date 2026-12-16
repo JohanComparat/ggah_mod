@@ -2247,6 +2247,8 @@ class AgnSector:
             raise ValueError(f"unknown erdf_window {erdf_window!r}; expected "
                              f"'shifted' or 'absolute'")
         self.erdf_window = str(erdf_window)
+        #: apply delta2_mslope and lo_frac also when traced (:meth:`_host_erdf_on`)
+        self.host_erdf = False
         if self.kbol == "duras20":
             # Constants of the sector: Duras et al.'s coefficients are not
             # parameters, so the inverse is taken once, on the static grid.
@@ -2521,7 +2523,7 @@ class AgnSector:
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         sig = self._sigma_lx(p, sig_ms)
         t_grid, k = self._kernel_at(p, sig, ms, z=z)
-        if _two_modes_active(p):
+        if self._host_erdf_on(p, "lo_frac"):
             w = _mode_weight(log10m, p, p.lo_lg_mh_pivot)[:, None]
             k = (1.0 - w) * k + w * self._kernel_at(_low_mode(p), sig, ms, z=z)[1]
         if self.erdf_window == "absolute":
@@ -2535,10 +2537,25 @@ class AgnSector:
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
         if self.erdf_window == "absolute":
             return self._kernel_absolute(p, jnp.broadcast_to(sig, ms.shape), ms, z=z)
-        if _delta2_tilt_active(p):
+        if self._host_erdf_on(p, "delta2_mslope"):
             return self._kernel_rows(p, sig, ms, z=z)
         t, k = self._kernel(p, sig, z=z)
         return t, jnp.broadcast_to(k, ms.shape + k.shape[-1:])
+
+    def _host_erdf_on(self, p, name):
+        r"""Whether the host-dependent ERDF ``name`` (``delta2_mslope`` or
+        ``lo_frac``) is applied: when its value is a non-zero number, or, under
+        ``jit``/``grad`` where it is a tracer, when the sector was built with
+        ``host_erdf=True``.  A traced fit of the one-ERDF model so keeps the
+        shift-invariant kernel and its cost."""
+        v = getattr(p, name, 0.0)
+        if _known_nonzero(v):
+            return True
+        try:
+            float(v)
+            return False
+        except Exception:  # noqa: BLE001 -- a tracer
+            return bool(getattr(self, "host_erdf", False))
 
     def _kernel_rows(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
         r"""The shifted-window kernel of :meth:`_kernel` with one ERDF per
@@ -2626,7 +2643,7 @@ class AgnSector:
         mean_bh = self._mbh(ms, p, z)
         sig = self._sigma_bh_at_fixed_mstar(p)
         t_grid, k = self._kernel_at(p, sig, ms, z=z)
-        if _two_modes_active(p):
+        if self._host_erdf_on(p, "lo_frac"):
             # a satellite's own host is not known here: its weight reads its stellar mass
             w = _mode_weight(ms, p, p.lo_lg_ms_pivot)[:, None]
             k = (1.0 - w) * k + w * self._kernel_at(_low_mode(p), sig, ms, z=z)[1]
