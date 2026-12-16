@@ -2895,7 +2895,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
                                    "joint_mbh_lx"}
         # _kernel_at picks the kernel of p_loglx_given_m and p_loglx_given_mstar
         # (shift-invariant, per stellar mass with delta2_mslope, or absolute)
-        assert calls["_kernel"] == {"_kernel_at", "active_bhmf"}
+        assert calls["_kernel"] == {"_kernel_at", "_kernel_rows", "active_bhmf"}
         assert calls["_kernel_at"] == {"p_loglx_given_m", "p_loglx_given_mstar"}
         assert calls["_sigma_lx"] == {"p_loglx_given_m"}
         assert calls["_sigma_lm"] == {"mean_mbh", "black_hole_mass_function",

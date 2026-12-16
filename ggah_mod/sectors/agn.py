@@ -2557,20 +2557,33 @@ class AgnSector:
         except Exception:  # noqa: BLE001 -- a tracer
             return bool(getattr(self, "host_erdf", False))
 
+    #: Stellar masses of the node kernels of :meth:`_kernel_rows` [log10 Msun].
+    _D2_NODES_MSTAR = (8.0, 8.75, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0, 12.75)
+
     def _kernel_rows(self, p: AgnParams, sig, log10_mstar, *, z=0.0):
-        r"""The shifted-window kernel of :meth:`_kernel` with one ERDF per
-        stellar mass (its bright-end slope tilted by ``delta2_mslope``), the
-        break at the pivot as in :meth:`_erdf_pivot`; :meth:`_shift` then places
-        each row at its own break."""
+        r"""The shifted-window kernel of :meth:`_kernel` with the bright-end
+        slope tilted by ``delta2_mslope``: the shift-invariant kernel of
+        :meth:`_kernel` at the slope of each of the stellar masses
+        :attr:`_D2_NODES_MSTAR`, interpolated linearly in stellar mass to each
+        row (clamped at the end nodes).  Nine kernels of the cost of one, where a
+        convolution per row would hold an (N_M, N_t, N_t) array under ``jacfwd``.
+        :meth:`_shift` then places each row at its own break."""
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
-        ls = lstar_of_z(z, p.log10_lstar, p.gam_lam, p.gam_lam_hi, p.z_lam)
-        e = erdf_agn(self.loglam[None, :], ls, p, ms[:, None])
-        e = e / (jnp.sum(e, axis=-1, keepdims=True) * self.dlam)
-        _, g = self._gauss_nodes(jnp.broadcast_to(sig, ms.shape))
-        k = jax.vmap(lambda ee, gg: _convolve_full(ee * self.dlam, gg))(e, g) / self.dlam
-        half = self.loglam.size // 2
-        t = self.loglam[0] - half * self.dlam + jnp.arange(k.shape[-1]) * self.dlam
-        return t, k
+        nodes = jnp.asarray(self._D2_NODES_MSTAR)
+        ks = []
+        for mn in self._D2_NODES_MSTAR:
+            d2 = jnp.maximum(p.delta2 + p.delta2_mslope * (mn - DELTA2_MSTAR_PIVOT),
+                             p.delta1 + 0.3)
+            t, k = self._kernel(dataclasses.replace(p, delta2=d2, delta2_mslope=0.0), sig, z=z)
+            ks.append(jnp.broadcast_to(k, ms.shape + k.shape[-1:]))
+        ks = jnp.stack(ks)                                        # (N_node, N, N_t)
+        x = jnp.clip(ms, nodes[0], nodes[-1])
+        # hat functions on the (uneven) nodes
+        lo = jnp.clip(jnp.searchsorted(nodes, x, side="right") - 1, 0, nodes.size - 2)
+        f = (x - nodes[lo]) / (nodes[lo + 1] - nodes[lo])
+        w = (jax.nn.one_hot(lo, nodes.size).T * (1.0 - f)[None, :]
+             + jax.nn.one_hot(lo + 1, nodes.size).T * f[None, :])
+        return t, jnp.einsum("jn,jnt->nt", w, ks)
 
     #: :func:`log10_duty` and :func:`duty`, the active fraction at a stellar
     #: mass, and :func:`lstar_of_mstar`, the Eddington-ratio break at one, as
