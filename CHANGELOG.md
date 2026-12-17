@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (eta_zslope)
+
+**The slope of the iHOD scatter may evolve with redshift, `eta_zslope`. Off by default; every number is unchanged bit for bit.**
+`GalaxyParams.eta_zslope` makes $\eta(z) = \eta + \eta_z\log_{10}(1+z)$, kept inside the box of `eta` (−0.4, 0.4) at every redshift by `evolve_in_redshift`; `eta` keeps meaning its $z = 0$ value.
+The box is ±8 per dex of $1+z$, and the prior is flat.
+`GalaxySector` resolves it at the field's redshift in `occupation`, `satellite_uk`, `stellar_fraction`, `weights` and the conditional stellar-mass functions, and at the caller's in `log10_mstar_scatter` (new keyword `z`) and the mean relations.
+`AgnSector.sigma_mstar` takes `z` too, and every AGN, radio and gas method that reads the galaxies' scatter passes its own.
+A fit of the LS10 × DESI-BGS stellar-mass bins in four redshift slices between $z$ = 0.05 and 0.35 prefers a positive slope, a scatter that falls less steeply with halo mass at higher redshift; the value is not yet a default.
+`evolve_in_redshift` moves to `sectors/evolution.py`, shared by the AGN and galaxy sectors; `sectors.agn` still exports it.
+`tests/test_eta_zslope.py` checks the neutral value bit for bit, $z = 0$ unchanged under a slope, the box, and the scatter read by the AGN sector.
+
 ## Unreleased (agn-redshift-terms)
 
 **The bright end of the Eddington-ratio distribution and the AGN duty cycle may evolve with redshift.**

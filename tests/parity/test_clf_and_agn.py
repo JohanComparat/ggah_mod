@@ -131,7 +131,7 @@ class TestAgnKernel:
             lambda lm, _gp, h=None, z=None:
             mstar_girelli20(lm - np.log10(0.6736), 0.135))
         # And its scatter of M_* at fixed halo mass, 0.20 dex at every mass.
-        sector.sigma_mstar = lambda lm, _gp, h=None: jnp.full_like(lm, 0.20)
+        sector.sigma_mstar = lambda lm, _gp, h=None, z=None: jnp.full_like(lm, 0.20)
         # The reference's break is the same at every stellar mass.
         # Its other terms are those the reference does not have (the pre-137n defaults).
         p = agn_params_pre137n(mu_bh=7.76, al_bh=0.67, sig_bh=0.33,

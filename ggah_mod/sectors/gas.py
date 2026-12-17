@@ -641,7 +641,7 @@ def budget_stellar_mass(agn, field, agn_params, galaxies_params):
     lgm = jnp.log10(field.m)
     h, z = field.cosmo.h, field.z
     ms = agn.log10_mstar(lgm, galaxies_params, h=h, z=z)
-    sig = agn.sigma_mstar(lgm, galaxies_params, h=h)
+    sig = agn.sigma_mstar(lgm, galaxies_params, h=h, z=field.z)
     frac = agn.central_fraction(lgm, agn_params, galaxies_params, h=h, z=z)
     cen = frac * jnp.power(10.0, ms) * jnp.exp(0.5 * (jnp.log(10.0) * sig) ** 2)
     lg_ms, dn = agn._satellite_csmf(field, galaxies_params)

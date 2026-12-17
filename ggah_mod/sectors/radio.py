@@ -587,7 +587,7 @@ class RadioSector:
         lgm = jnp.log10(field.m)
         h, z = field.cosmo.h, field.z
         mu = self.agn.log10_mstar(lgm, galaxy_params, h=h, z=z)
-        sig = jnp.maximum(self.agn.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        sig = jnp.maximum(self.agn.sigma_mstar(lgm, galaxy_params, h=h, z=field.z), 1e-3)
         u = (self.lg_ms[None, :] - mu[:, None]) / sig[:, None]
         cen = jnp.exp(-0.5 * u ** 2) / (sig[:, None] * math.sqrt(2 * math.pi))
         cut = (self.lg_ms >= self.agn.lg_mstar_min)[None, :]

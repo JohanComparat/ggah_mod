@@ -156,6 +156,8 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import erf, erfc
 
+from .evolution import evolve_in_redshift
+
 from ..cosmology import constants as C
 from ..numerics import invert_monotone, require_x64
 from .calibration import (Calibration, check_sector_calibration,
@@ -1181,34 +1183,6 @@ def lstar_of_z(z, log10_lstar, gam_lam, gam_lam_hi, z_lam):
         return jnp.power(u, gam_lam) + jnp.power(u, -gam_lam_hi)
 
     return log10_lstar - jnp.log10(f(x) / f(x0))
-
-
-def evolve_in_redshift(value, zslope, z, bounds):
-    r"""A parameter linear in :math:`\log_{10}(1+z)`, kept inside its box.
-
-    .. math::
-
-        v(z) = {\rm clip}\big(v + s\log_{10}(1+z),\ \min(v_{\rm lo}, v),\
-                                \max(v_{\rm hi}, v)\big),
-
-    with :math:`[v_{\rm lo}, v_{\rm hi}]` = ``bounds``, the box of the
-    parameter.  The bright-end slope of the ERDF (``delta2``,
-    ``delta2_zslope``, :meth:`AgnSector._erdf_pivot`) and the active fraction
-    (``log10_ferdf``, ``log10_ferdf_zslope``, :func:`duty`) evolve this way.
-
-    **Exact at zero.**  At ``zslope`` = 0, or at :math:`z = 0`, the sum is
-    :math:`v + 0` and the clip leaves it unchanged, so the value is ``value``
-    to the last bit, inside the box or not: the box of the clip is widened to
-    hold ``value`` itself.  ``value`` keeps meaning the local, :math:`z = 0`
-    one, which is what its prior constrains, as for :func:`lstar_of_z`.
-    The clip stops the term from carrying the slope or the fraction out of
-    their boxes at high redshift (a fraction above one, a bright end that no
-    longer breaks), where its gradient is zero.
-    """
-    lo, hi = bounds
-    v = value + zslope * jnp.log10(1.0 + jnp.asarray(z))
-    return jnp.clip(v, jnp.minimum(lo, value), jnp.maximum(hi, value))
-
 
 
 #: The bolometric correction to the hard (2--10 keV) band at
@@ -2390,7 +2364,7 @@ class AgnSector:
         lgm = jnp.log10(field.m)
         h = field.cosmo.h
         ms = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
-        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-3)
+        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h, z=field.z), 1e-3)
         w = field.dndm * field.m
         g = (w[None, :] / sig[None, :]
              * jnp.exp(-0.5 * ((ms[:, None] - ms[None, :]) / sig[None, :]) ** 2))
@@ -2429,7 +2403,7 @@ class AgnSector:
         return mean + p.log10_mbh_mh_slope * self.central_halo_offset(field,
                                                                        galaxy_params)
 
-    def sigma_mstar(self, log10m, galaxy_params, *, h):
+    def sigma_mstar(self, log10m, galaxy_params, *, h, z=None):
         r""":math:`\sigma_{M_*}(M_h)`, the scatter of a central's
         :math:`\log_{10}M_*` at fixed halo mass [dex], for halo masses in
         :math:`M_\odot/h`: the galaxy sector's
@@ -2437,8 +2411,9 @@ class AgnSector:
         as the mean relation is (:meth:`log10_mstar`), so the AGN and the
         galaxies of one spectrum share both.  It sets
         :meth:`central_fraction`, :meth:`_sigma_lm` and :meth:`_sigma_lx`.
+        ``z`` resolves the galaxy parameters that evolve (``eta_zslope``).
         """
-        return self.galaxies.log10_mstar_scatter(log10m, galaxy_params, h=h)
+        return self.galaxies.log10_mstar_scatter(log10m, galaxy_params, h=h, z=z)
 
     def _sigma_lm(self, p: AgnParams, sigma_mstar):
         r"""Width of :math:`\log M_{\rm BH}` at fixed halo mass, with
@@ -2626,7 +2601,7 @@ class AgnSector:
         hosts no AGN.  The kernel is placed at :meth:`mean_log10_mbh` and at the
         Eddington-ratio break of the mean stellar mass :math:`M_*^{\rm c}(M_h)`
         that relation reads (:meth:`_shift`)."""
-        sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h)
+        sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h, z=z)
         # mean_log10_mbh, with the stellar mass it reads kept for the break:
         # the inversion behind log10_mstar is the costly step of this method.
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
@@ -2817,7 +2792,7 @@ class AgnSector:
         the centrals that remain is not re-conditioned on the cut.
         """
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        sig = jnp.maximum(self.sigma_mstar(log10m, galaxy_params, h=h), 1e-6)
+        sig = jnp.maximum(self.sigma_mstar(log10m, galaxy_params, h=h, z=z), 1e-6)
         return 0.5 * erfc((self.lg_mstar_min - ms) / (jnp.sqrt(2.0) * sig))
 
     def _satellite_csmf(self, field, galaxy_params):
@@ -3382,7 +3357,7 @@ class AgnSector:
         lgm = jnp.log10(field.m)
         h = field.cosmo.h
         ms = self.log10_mstar(lgm, galaxy_params, h=h, z=field.z)
-        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h), 1e-6)
+        sig = jnp.maximum(self.sigma_mstar(lgm, galaxy_params, h=h, z=field.z), 1e-6)
         frac = 0.5 * erfc((self.lg_mstar_min - ms) / (jnp.sqrt(2.0) * sig))
         d = lg[1] - lg[0]
         x = (ms - lg[0]) / d
@@ -4104,7 +4079,7 @@ class AgnSector:
         :meth:`omega_bh` counts them.
         """
         lg = self.mean_log10_mbh(log10m, p, galaxy_params, h=h, z=z, field=field)
-        sig = self._sigma_lm(p, self.sigma_mstar(log10m, galaxy_params, h=h))
+        sig = self._sigma_lm(p, self.sigma_mstar(log10m, galaxy_params, h=h, z=z))
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         return (jnp.power(10.0, lg) * jnp.exp(0.5 * (jnp.log(10.0) * sig) ** 2)
                 * frac)
@@ -4168,7 +4143,7 @@ class AgnSector:
         phi_cen = field.integrate(
             (field.dndm * frac)[None, :] * gauss(lg_mean, self._sigma_lm(
                 p, self.sigma_mstar(jnp.log10(field.m), galaxy_params,
-                                    h=field.cosmo.h))),
+                                    h=field.cosmo.h, z=field.z))),
             axis=-1)
         lg_ms, dn = self._satellite_csmf(field, galaxy_params)
         smf_sat = field.integrate(field.dndm[None, :] * dn, axis=-1)   # (N_*,)
@@ -4670,7 +4645,7 @@ class AgnSector:
                 "the selected black-hole mass function does not take "
                 "log10_lstar_mh_slope: its central luminosities are built from M_BH")
         mean_c = self._mbh_central(ms_c, p, z, field, galaxy_params, log10m)
-        sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h)
+        sig_ms = self.sigma_mstar(log10m, galaxy_params, h=h, z=z)
         sig_lm = self._sigma_lm(p, sig_ms)
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         beta, tau = self._central_bh_conditional(p, sig_ms)

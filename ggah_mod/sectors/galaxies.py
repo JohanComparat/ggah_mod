@@ -60,6 +60,7 @@ from .occupation import (OCCUPATION, OCC_CALIBRATION, QUENCHING_FORMS,
                          occupation_defaults, quenched_fraction_mstar,
                          quenched_fraction_zu16, separable_env_fractions,
                          separable_red_fraction, separable_threshold_occupation)
+from .evolution import evolve_in_redshift
 from .params import Flat, Param, SectorParams, sector_params
 from .protocol import TracerWeights
 from .sham import (SHMR, SHMR_CALIBRATION, SHMR_MASS_UNITS,
@@ -321,6 +322,7 @@ class GalaxyParams(SectorParams):
     sigma_lnmstar: float = 0.734
     eta: float = -0.143
     eta_hi: float = 0.0
+    eta_zslope: float = 0.0
     fc: float = 0.726
     # -- satellites (Paper I, Eq. 22) ----------------------------------------
     bsat: float = 11.28
@@ -390,6 +392,17 @@ class GalaxyParams(SectorParams):
             "linear test against the Planck 2013 Y-M* stacks asks for +0.5; "
             "-1 lets the scatter reach the floor by 10^14.5 at the default "
             "sigma_lnmstar, and 1.5 doubles it by 10^14.5",
+            "physical"),
+        "eta_zslope": Param(
+            0.0, (-8.0, 8.0), Flat(), "per dex of 1+z",
+            "Not in Paper I: how eta changes with redshift, eta(z) = eta + "
+            "eta_zslope log10(1+z), kept inside eta's box at every redshift "
+            "(evolve_in_redshift); 0 is the redshift-independent Eq. 20, bit "
+            "for bit, and eta keeps meaning its z = 0 value.  A fit of the "
+            "LS10 x DESI-BGS mass bins in four redshift slices "
+            "(0.05 < z < 0.35) prefers a positive slope: a scatter that falls "
+            "less steeply with halo mass at higher redshift.  The box, +-8 per "
+            "dex of 1+z, moves eta by up to 2.4 at z = 1",
             "physical"),
         "fc": Param(
             0.726, (0.1, 1.0), Flat(), "",
@@ -589,9 +602,15 @@ class GalaxySector:
 
     # ------------------------------------------------------------ occupation
     @staticmethod
-    def _as_dict(params) -> dict:
-        """Accept a mapping or a :class:`SectorParams`; return a mapping."""
-        return dict(params if isinstance(params, dict) else params.as_dict())
+    def _as_dict(params, z=None) -> dict:
+        """Accept a mapping or a :class:`SectorParams`; return a mapping, with
+        the parameters that evolve (``eta_zslope``) resolved at redshift ``z``
+        and their slopes dropped.  Without ``z`` the parameters are as given."""
+        p = dict(params if isinstance(params, dict) else params.as_dict())
+        if z is not None and "eta_zslope" in p and "eta" in p:
+            p["eta"] = evolve_in_redshift(p["eta"], p.pop("eta_zslope"), z,
+                                          GalaxyParams._PARAMS["eta"].bounds)
+        return p
 
     def occupation(self, field, params):
         r"""The mean central and satellite occupations on the field's mass grid.
@@ -601,7 +620,7 @@ class GalaxySector:
         a ``DEFAULTS`` entry carrying more than one of the pair needs (several
         do) is not an error.
         """
-        p = self._as_dict(params)
+        p = self._as_dict(params, getattr(field, "z", None))
         log10m = self._native_log10m(field)
         missing = [n for n in set(self._cen_req) | set(self._sat_req)
                    if n not in p]
@@ -651,7 +670,7 @@ class GalaxySector:
         uses :func:`~ggah_mod.halos.profiles.satellite_uk`'s own defaults when
         they are not, which give NFW exactly.
         """
-        p = self._as_dict(params)
+        p = self._as_dict(params, getattr(field, "z", None))
         kw = {n: p[n] for n in SATELLITE_PROFILE_PARAMS if n in p}
         return satellite_uk(field.k, field.r_delta, field.conc,
                             n_gl=self._backend.n_gl, **kw)
@@ -694,7 +713,7 @@ class GalaxySector:
         at the field's redshift rather than at its signature default,
         :math:`z = 0`.
         """
-        p = self._as_dict(params)
+        p = self._as_dict(params, z)
         name, rename, _ = self._relation()
         fn = make_shmr(name)
         req, opt = _accepted(fn)
@@ -732,7 +751,7 @@ class GalaxySector:
             halo_mass_to_relation(log10m, units, h), params, h=h, z=z)
         return stellar_mass_to_msun(native, units, h)
 
-    def log10_mstar_scatter(self, log10m, params, *, h):
+    def log10_mstar_scatter(self, log10m, params, *, h, z=None):
         r""":math:`\sigma_{\log M_\star}(M_h)`, the scatter of a central's
         :math:`\log_{10}M_\star` at fixed halo mass [dex], for halo masses
         ``log10m`` in :math:`M_\odot/h`, shape of ``log10m``.
@@ -756,7 +775,7 @@ class GalaxySector:
                 f"GalaxySector({self.model!r}) carries no stellar-mass scatter: "
                 f"only the threshold occupations {sorted(THRESHOLD_SHMR)} "
                 f"distribute a central's stellar mass at fixed halo mass")
-        p = self._as_dict(params)
+        p = self._as_dict(params, z)
         log10m = jnp.asarray(log10m)
         if THRESHOLD_SHMR[self.model][0] == "zu15":
             native = halo_mass_to_relation(log10m, THRESHOLD_MASS_UNITS[self.model], h)
@@ -865,7 +884,7 @@ class GalaxySector:
                 raise ValueError("a satellite's red fraction at the separable "
                                  "forms needs its stellar mass, log10_mstar")
             log10_mstar = self.log10_mstar_msun(jnp.log10(field.m), params,
-                                                h=field.cosmo.h, z=field.z)
+                                                h=field.cosmo.h, z=getattr(field, "z", None))
         # The mass term is written in the zu15 relation's stellar units.
         native = (jnp.asarray(log10_mstar)
                   - stellar_mass_to_msun(0.0, SHMR_MASS_UNITS["zu15"],
@@ -978,7 +997,7 @@ class GalaxySector:
         log10m = jnp.log10(field.m)
         h, z = field.cosmo.h, field.z
         log10_mstar = self.log10_mstar(log10m, params, h=h, z=z)
-        p = self._as_dict(params)
+        p = self._as_dict(params, getattr(field, "z", None))
         n_cen, n_sat = self.occupation(field, params)
         f_cen = n_cen * jnp.power(10.0, log10_mstar) / field.m
 
@@ -1050,7 +1069,7 @@ class GalaxySector:
         Only a threshold occupation is a conditional stellar-mass function, so
         any other raises.
         """
-        return self._csmf(self._native_log10m(field), params, "sat")
+        return self._csmf(self._native_log10m(field), params, "sat", z=getattr(field, "z", None))
 
     def satellite_csmf_msun(self, field, params, lg_ms_msun=None):
         r"""As :meth:`satellite_csmf`, with the stellar-mass axis in *physical*
@@ -1072,7 +1091,7 @@ class GalaxySector:
         # linear in its argument with unit slope.
         native = lg_ms_msun - stellar_mass_to_msun(0.0, units, field.cosmo.h)
         _, dn = self._csmf(self._native_log10m(field), params, "sat",
-                           lg_ms=native)
+                           lg_ms=native, z=getattr(field, "z", None))
         return lg_ms_msun, dn
 
     def central_csmf(self, field, params):
@@ -1084,7 +1103,7 @@ class GalaxySector:
         :math:`f_{\rm c}\,\mathcal N(\lg M_*;\ \lg M_*^{\rm c}(M_h),\
         \sigma_{\ln M_*}/\ln 10)`, which is how it is tested.
         """
-        return self._csmf(self._native_log10m(field), params, "cen")
+        return self._csmf(self._native_log10m(field), params, "cen", z=getattr(field, "z", None))
 
     def central_csmf_msun(self, field, params, lg_ms_msun=None):
         r"""As :meth:`central_csmf`, with the stellar-mass axis in *physical*
@@ -1102,7 +1121,7 @@ class GalaxySector:
         lg_ms_msun = jnp.asarray(lg_ms_msun)
         native = lg_ms_msun - stellar_mass_to_msun(0.0, units, field.cosmo.h)
         _, dn = self._csmf(self._native_log10m(field), params, "cen",
-                           lg_ms=native)
+                           lg_ms=native, z=getattr(field, "z", None))
         return lg_ms_msun, dn
 
     def stellar_mass_function(self, field, params, *, msun: bool = False):
@@ -1122,8 +1141,8 @@ class GalaxySector:
         the axis leaves it unchanged.  Only a threshold occupation has one.
         """
         log10m = self._native_log10m(field)
-        lg_ms, dn_cen = self._csmf(log10m, params, "cen")
-        _, dn_sat = self._csmf(log10m, params, "sat")
+        lg_ms, dn_cen = self._csmf(log10m, params, "cen", z=getattr(field, "z", None))
+        _, dn_sat = self._csmf(log10m, params, "sat", z=getattr(field, "z", None))
         phi_cen = field.integrate(field.dndm[None, :] * dn_cen, axis=-1)
         phi_sat = field.integrate(field.dndm[None, :] * dn_sat, axis=-1)
         if msun:
@@ -1131,7 +1150,7 @@ class GalaxySector:
                 lg_ms, THRESHOLD_MASS_UNITS[self.model], field.cosmo.h)
         return lg_ms, phi_cen, phi_sat
 
-    def _csmf(self, log10m, params, which: str, lg_ms=None):
+    def _csmf(self, log10m, params, which: str, lg_ms=None, z=None):
         """``-dN_x/d threshold`` for ``which`` in ``("cen", "sat")``, on
         :data:`CSMF_LG_MSTAR_RANGE` or on ``lg_ms`` (the occupation's units)."""
         fn, req, opt = {"cen": (self._cen, self._cen_req, self._cen_opt),
@@ -1142,7 +1161,7 @@ class GalaxySector:
                 f"so it has no conditional stellar-mass function to "
                 f"differentiate; the threshold occupations are "
                 f"{sorted(THRESHOLD_SHMR)}")
-        p = self._as_dict(params)
+        p = self._as_dict(params, z)
         if lg_ms is None:
             lo, hi = CSMF_LG_MSTAR_RANGE
             lg_ms = jnp.linspace(lo, hi, CSMF_N_MSTAR)
@@ -1206,7 +1225,7 @@ class GalaxySector:
         # something a caller remembers to apply, and it reduces *exactly* to
         # the undecorated case at p_off = 0, so switching it off is a parameter
         # choice and not a different code path.
-        p = self._as_dict(params)
+        p = self._as_dict(params, getattr(field, "z", None))
         _refuse_removed_assembly_bias(p)
         p_off = p.get("p_off", 0.0)
         if _is_active(p_off) and w.w_point is not None:
