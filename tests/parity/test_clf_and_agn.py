@@ -13,6 +13,7 @@ import pytest
 
 import jax.numpy as jnp
 
+from agn_pre137n import agn_params_pre137n
 from ggah_mod.sectors import agn as A
 from ggah_mod.sectors import clf as C
 
@@ -132,7 +133,8 @@ class TestAgnKernel:
         # And its scatter of M_* at fixed halo mass, 0.20 dex at every mass.
         sector.sigma_mstar = lambda lm, _gp, h=None: jnp.full_like(lm, 0.20)
         # The reference's break is the same at every stellar mass.
-        p = A.AgnParams(mu_bh=7.76, al_bh=0.67, sig_bh=0.33,
+        # Its other terms are those the reference does not have (the pre-137n defaults).
+        p = agn_params_pre137n(mu_bh=7.76, al_bh=0.67, sig_bh=0.33,
                         rho=0.0, log10_lstar=float(np.log10(0.13)),
                         log10_lstar_mslope=0.0, delta1=0.30, delta2=3.70)
         got = np.asarray(sector.p_loglx_given_m(

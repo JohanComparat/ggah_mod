@@ -18,6 +18,7 @@ So the tests here assert the two things that *are* properties of the code:
 * the chain matches the reference implementation's kernel, which is checked in
   ``tests/parity/`` to 1e-9 of peak.
 """
+from agn_pre137n import agn_params_pre137n, obscuration_params_pre137n
 import numpy as np
 import pytest
 
@@ -52,7 +53,7 @@ AGN_C030 = dict(mu_bh=7.954, al_bh=0.842, sig_bh=0.280, log10_lstar=-0.798,
                 f_duty_sat=0.296, gamma_x=A.GAMMA_X, **NEUTRAL)
 #: The obscured fraction of Comparat et al. (2019) as published, no halo-mass
 #: tilt: the ObscurationParams defaults up to 1.2.0.
-C19 = A.ObscurationParams(**A.OBSCURATION_PUBLISHED)
+C19 = obscuration_params_pre137n(**A.OBSCURATION_PUBLISHED)
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +70,7 @@ def sector():
 class TestTheChain:
     def test_black_hole_mass_rises_with_halo_mass(self, sector):
         lm = jnp.asarray(np.linspace(11.0, 15.0, 9))
-        mbh = np.asarray(sector.mean_log10_mbh(lm, A.AgnParams(), GP, h=PLANCK18.h))
+        mbh = np.asarray(sector.mean_log10_mbh(lm, agn_params_pre137n(), GP, h=PLANCK18.h))
         assert np.all(np.diff(mbh) > 0)
         assert 5.0 < mbh[0] and mbh[-1] < 11.0
 
@@ -81,7 +82,7 @@ class TestTheChain:
         centrals reaches below the default 10^39, which holds 0.9994 of the
         kernel at 10^16 Msun/h."""
         sector = A.AgnSector(GAL, loglx_min=36.0, n_lx=550)
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         prob = np.asarray(sector.p_loglx_given_m(jnp.log10(field.m), p, GP, h=PLANCK18.h))
         norm = np.trapezoid(prob, np.asarray(sector.loglx), axis=1)
         assert norm[len(norm) // 2:].min() > 0.99
@@ -90,15 +91,15 @@ class TestTheChain:
     def test_rho_shrinks_the_scatter(self, sector):
         """Powell's 'Model 2': part of the M_* scatter aligning with halo mass
         *narrows* M_BH at fixed halo mass."""
-        wide = float(sector._sigma_lm(A.AgnParams(rho=0.0), 0.25))
-        narrow = float(sector._sigma_lm(A.AgnParams(rho=0.9), 0.25))
+        wide = float(sector._sigma_lm(agn_params_pre137n(rho=0.0), 0.25))
+        narrow = float(sector._sigma_lm(agn_params_pre137n(rho=0.9), 0.25))
         assert narrow < wide
 
     def test_one_erdf_is_convolved_with_every_width(self, sector):
         """Shift invariance is what makes the chain cheap: one ERDF, convolved
         with the Gaussian of each halo mass's width in one product.  A row of
         the batched kernel is the kernel of that width alone."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         sig = jnp.asarray([0.3, 0.6, 0.9])
         t, k = sector._kernel(p, sig)
         assert k.shape[0] == 3 and k.ndim == 2
@@ -122,7 +123,7 @@ class TestTheChain:
 
     @pytest.mark.x64
     def test_the_gradient_reaches_the_galaxy_scatter(self, sector, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
 
         def f(v):
             return jnp.sum(sector.l_x_agn(field, p, dict(GP, sigma_lnmstar=v)))
@@ -136,7 +137,7 @@ class TestTheChain:
 
 class TestThePredictedLuminosityFunction:
     def test_it_falls_and_is_smooth(self, sector, field):
-        grid, phi = sector.xlf(field, A.AgnParams(), GP)
+        grid, phi = sector.xlf(field, agn_params_pre137n(), GP)
         grid, phi = np.asarray(grid), np.asarray(phi)
         sel = (grid > 42.0) & (grid < 45.5)
         assert np.all(np.diff(phi[sel]) < 0)
@@ -149,7 +150,7 @@ class TestThePredictedLuminosityFunction:
         published central parameters are not a fit to this HMF.  What would
         fail here is a units error or a wrong bolometric correction.
         """
-        grid, phi = sector.xlf(field, A.AgnParams(), GP)
+        grid, phi = sector.xlf(field, agn_params_pre137n(), GP)
         grid, phi = np.asarray(grid), np.asarray(phi)
         meas = np.asarray(A.xlf_in_h_units(A.xlf_aird15, grid, Z, PLANCK18.h))
         sel = (grid > 42.0) & (grid < 43.5) & (phi > 0)
@@ -157,7 +158,7 @@ class TestThePredictedLuminosityFunction:
         assert 0.2 < np.median(ratio) < 5.0
 
     def test_the_soft_band_is_a_shift(self, sector, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         hard, _ = sector.xlf(field, p, GP, band="hard")
         soft, _ = sector.xlf(field, p, GP, band="soft")
         np.testing.assert_allclose(np.asarray(soft - hard),
@@ -314,15 +315,15 @@ class TestOccupationAndTheContract:
         above 10^10.9 Msun and the X-ray luminosity at fixed Eddington ratio
         falls with stellar mass (al_bh + log10_lstar_mslope = -1.16), so the
         occupation peaks at 0.30 near 10^12.8 Msun/h and declines above."""
-        n = np.asarray(sector.occupation(field, A.AgnParams(), GP)[0])
+        n = np.asarray(sector.occupation(field, agn_params_pre137n(), GP)[0])
         assert np.all((n >= 0.0) & (n <= 1.0))
-        n0 = np.asarray(sector.occupation(field, A.AgnParams(**NEUTRAL), GP)[0])
+        n0 = np.asarray(sector.occupation(field, agn_params_pre137n(**NEUTRAL), GP)[0])
         assert np.all((n0 >= 0.0) & (n0 <= 1.0))
         assert np.all(np.diff(n0) > 0)
 
     def test_a_higher_threshold_selects_fewer(self, sector, field):
-        lo, _ = sector.occupation(field, A.AgnParams(log10lx_min=42.0), GP)
-        hi, _ = sector.occupation(field, A.AgnParams(log10lx_min=44.0), GP)
+        lo, _ = sector.occupation(field, agn_params_pre137n(log10lx_min=42.0), GP)
+        hi, _ = sector.occupation(field, agn_params_pre137n(log10lx_min=44.0), GP)
         assert np.all(np.asarray(hi) < np.asarray(lo))
 
     def test_centrals_only_has_no_one_halo_term(self, sector, field):
@@ -330,12 +331,12 @@ class TestOccupationAndTheContract:
         occupation has no self-pairs, so the AGN auto-spectrum's one-halo term
         vanishes identically.  Left as `None` rather than a zero array so the
         contract *says* so."""
-        w = sector.weights(field, A.AgnParams(f_duty_sat=0.0), GP)
+        w = sector.weights(field, agn_params_pre137n(f_duty_sat=0.0), GP)
         assert w.w_extended is None
         assert w.discrete is True
 
     def test_the_bias_is_that_of_a_group_scale_host(self, sector, field):
-        b = float(sector.effective_bias(field, A.AgnParams(), GP))
+        b = float(sector.effective_bias(field, agn_params_pre137n(), GP))
         assert 0.5 < b < 2.5
 
     def test_the_agn_luminosity_is_named_apart_from_the_gas(self):
@@ -357,7 +358,7 @@ class TestDifferentiability:
     @pytest.mark.x64
     @pytest.mark.parametrize("key", KEYS)
     def test_gradient_reaches_every_parameter(self, sector, field, key):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
 
         def grads(sec):
             def f(v):
@@ -386,7 +387,7 @@ class TestDifferentiability:
     def test_the_selection_is_smooth_not_a_step(self, sector, field):
         """A hard `L_X > L_min` cut has no derivative in the threshold, and the
         threshold is a survey property a joint fit varies."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         g = float(jax.grad(lambda v: jnp.sum(sector.l_x_agn(
             field, p.replace(log10lx_min=v), GP)))(42.0))
         assert np.isfinite(g) and g != 0.0
@@ -405,7 +406,7 @@ class TestDifferentiability:
         assert "clip" not in called
 
     def test_it_jits(self, sector, field):
-        v = jax.jit(lambda p: jnp.sum(sector.l_x_agn(field, p, GP)))(A.AgnParams())
+        v = jax.jit(lambda p: jnp.sum(sector.l_x_agn(field, p, GP)))(agn_params_pre137n())
         assert np.isfinite(float(v))
 
     def test_the_sector_declares_itself(self):
@@ -424,14 +425,14 @@ class TestTheWeightConventionExcludesTheMassFunction:
     """
 
     def test_the_point_weight_is_the_occupation_itself(self, sector, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         n_cen, _ = sector.occupation(field, p, GP)
         w = sector.weights(field, p, GP)
         assert np.array_equal(np.asarray(w.w_point), np.asarray(n_cen))
 
     def test_it_is_not_multiplied_by_the_mass_function(self, sector, field):
-        w = sector.weights(field, A.AgnParams(), GP)
-        n_cen, _ = sector.occupation(field, A.AgnParams(), GP)
+        w = sector.weights(field, agn_params_pre137n(), GP)
+        n_cen, _ = sector.occupation(field, agn_params_pre137n(), GP)
         assert not np.allclose(np.asarray(w.w_point),
                                np.asarray(field.dndm * n_cen))
 
@@ -442,12 +443,12 @@ class TestTheWeightConventionExcludesTheMassFunction:
         # int dM (dn/dM) W  ==  1 exactly, for any correctly normalised
         # discrete tracer: it is n_bar/n_bar.  Centrals only here, because the
         # satellites' weight carries u_sat(k_min) = 1 - O(1e-10), not 1.
-        w = sector.weights(field, A.AgnParams(f_duty_sat=0.0), GP)
+        w = sector.weights(field, agn_params_pre137n(f_duty_sat=0.0), GP)
         assert float(field.integrate(field.dndm * w.total()[0])) == \
             pytest.approx(1.0, rel=1e-10)
         # With the satellites, the same statement on the occupation the two
         # weights are built from.
-        w = sector.weights(field, A.AgnParams(), GP)
+        w = sector.weights(field, agn_params_pre137n(), GP)
         assert float(field.integrate(field.dndm * w.self_pair / w.norm)) == \
             pytest.approx(1.0, rel=1e-10)
 
@@ -465,7 +466,7 @@ class TestTheBlackHolesThemselves:
         is a 29% underestimate that looks like a plausible answer."""
         # At the published relation, sigma_lm = 0.356: the claim is the size
         # of the correction there (1.128 at the 0.8.7 defaults, sigma_lm 0.213).
-        a, p = A.AgnSector(GAL), A.AgnParams(**A.AGN_PUBLISHED)
+        a, p = A.AgnSector(GAL), agn_params_pre137n(**A.AGN_PUBLISHED)
         lg = a.mean_log10_mbh(jnp.log10(field.m), p, GP, h=PLANCK18.h)
         naive = jnp.power(10.0, lg)
         # Per central above the stellar-mass cut: `mean_mbh` carries the
@@ -481,8 +482,8 @@ class TestTheBlackHolesThemselves:
 
     def test_more_scatter_means_more_mass(self, field):
         a = A.AgnSector(GAL)
-        lo = a.mean_mbh(jnp.log10(field.m), A.AgnParams(sig_bh=0.05), GP, h=PLANCK18.h)
-        hi = a.mean_mbh(jnp.log10(field.m), A.AgnParams(sig_bh=0.60), GP, h=PLANCK18.h)
+        lo = a.mean_mbh(jnp.log10(field.m), agn_params_pre137n(sig_bh=0.05), GP, h=PLANCK18.h)
+        hi = a.mean_mbh(jnp.log10(field.m), agn_params_pre137n(sig_bh=0.60), GP, h=PLANCK18.h)
         assert np.all(np.asarray(hi) > np.asarray(lo))
 
     def test_omega_bh_is_the_right_order(self, field):
@@ -492,14 +493,14 @@ class TestTheBlackHolesThemselves:
         the first and 0.63 of the second.  Asserted as
         an order of magnitude, because tightening it would be asserting the
         disagreement rather than measuring it."""
-        o = float(A.AgnSector(GAL).omega_bh(field, A.AgnParams(), GP))
+        o = float(A.AgnSector(GAL).omega_bh(field, agn_params_pre137n(), GP))
         assert 1e-7 < o < 1e-5
 
     def test_the_mass_function_re_integrates_to_the_density(self, field):
         """Two routes to one number: the density directly, and the mass
         function integrated.  They must agree, or the convolution has moved
         mass that the direct integral kept."""
-        a, p = A.AgnSector(GAL), A.AgnParams()
+        a, p = A.AgnSector(GAL), agn_params_pre137n()
         lg = np.linspace(4.0, 11.0, 141)
         phi = np.asarray(a.black_hole_mass_function(field, lg, p, GP))
         rho = np.trapezoid(phi * 10.0 ** lg, lg) * field.cosmo.h
@@ -512,14 +513,14 @@ class TestTheBlackHolesThemselves:
         At the eROSITA x DESI YR3 defaults (sig_bh = 0.314) it still falls
         monotonically, by 6.5 decades."""
         phi = np.asarray(A.AgnSector(GAL).black_hole_mass_function(
-            field, jnp.linspace(6.0, 10.0, 9), A.AgnParams(**AGN_C030), GP))
+            field, jnp.linspace(6.0, 10.0, 9), agn_params_pre137n(**AGN_C030), GP))
         assert np.all(np.diff(phi) < 0)
         assert phi[-1] < 1e-6 * phi[0]
 
     @pytest.mark.x64
     def test_omega_bh_is_differentiable_in_the_scaling_relation(self, field):
         def f(mu):
-            return A.AgnSector(GAL).omega_bh(field, A.AgnParams(mu_bh=mu), GP)
+            return A.AgnSector(GAL).omega_bh(field, agn_params_pre137n(mu_bh=mu), GP)
 
         ad = float(jax.grad(f)(7.76))
         fd = float((f(7.76 + 1e-6) - f(7.76 - 1e-6)) / 2e-6)
@@ -598,7 +599,7 @@ class TestTheStellarMassIsTheGalaxySectors:
         gal = GalaxySector("zumandelbaum15")
         gal_p = dict(GP, lg_m1h=self.LG_M1H)
         return ({"galaxies": gal, "agn": A.AgnSector(gal)},
-                {"galaxies": gal_p, "agn": A.AgnParams()}, gal, gal_p)
+                {"galaxies": gal_p, "agn": agn_params_pre137n()}, gal, gal_p)
 
     @pytest.mark.parametrize("view", ["counts", "emission"])
     def test_build_weights_uses_the_galaxy_parameters(self, field, view):
@@ -608,12 +609,12 @@ class TestTheStellarMassIsTheGalaxySectors:
         got = np.asarray(build_weights(Component("agn", view), field, sectors,
                                        params).w_point)
         a = A.AgnSector(gal)
-        n_cen, lx = a.occupation(field, A.AgnParams(), gal_p)
+        n_cen, lx = a.occupation(field, agn_params_pre137n(), gal_p)
         expected = np.asarray(n_cen if view == "counts" else lx)
         np.testing.assert_allclose(got, expected, rtol=1e-12, atol=0.0)
         # The comparison must be able to fail: at the default galaxy
         # parameters the answer is far from it.
-        n0, lx0 = a.occupation(field, A.AgnParams(), GP)
+        n0, lx0 = a.occupation(field, agn_params_pre137n(), GP)
         stale = np.asarray(n0 if view == "counts" else lx0)
         live = expected > 1e-6 * expected.max()
         assert np.max(np.abs(stale[live] / expected[live] - 1.0)) > 0.05
@@ -665,12 +666,12 @@ class TestSatellites:
 
     @staticmethod
     def _p(f):
-        return A.AgnParams(f_duty_sat=f)
+        return agn_params_pre137n(f_duty_sat=f)
 
     def test_it_is_a_declared_parameter_with_a_reason(self):
         p = A.AgnParams._PARAMS["f_duty_sat"]
-        assert p.default == 0.046
-        assert A.AgnParams().f_duty_sat == 0.046
+        assert p.default == 1.0
+        assert A.AgnParams().f_duty_sat == 1.0
         lo, hi = p.bounds
         assert lo == 0.0
         assert hi > 1.0, (
@@ -679,22 +680,23 @@ class TestSatellites:
             "construction rather than by measurement")
         assert "measurement" not in p.why or "not" in p.why.lower()
         assert "does not settle it" in p.why
-        assert "eROSITA" in p.why and str(p.default) in p.why
+        assert "137n" in p.why and str(p.default) in p.why
         assert "opt-out" in p.why
 
     def test_the_default_has_active_satellites(self, field, sector):
-        """Satellite galaxies host active nuclei by default, at 0.046 of a
-        central's duty cycle (the eROSITA x DESI YR3 MAP): the satellite weight
-        is linear in ``f_duty_sat``, so the default one is 0.046 of the
-        ``f_duty_sat = 1`` one."""
-        w = sector.weights(field, A.AgnParams(), GP)
-        one = sector.weights(field, self._p(1.0), GP)
+        """Satellite galaxies host active nuclei by default, as often as a
+        central of the same stellar mass (``f_duty_sat`` = 1, the run-137n MAP):
+        the satellite weight is linear in ``f_duty_sat``, so the default one is
+        twice the ``f_duty_sat = 0.5`` one."""
+        d = A.AgnParams()
+        w = sector.weights(field, d, GP)
+        half = sector.weights(field, d.replace(f_duty_sat=0.5), GP)
         assert w.w_extended is not None and w.discrete
         np.testing.assert_allclose(np.asarray(w.w_extended),
-                                   0.046 * np.asarray(one.w_extended),
+                                   2.0 * np.asarray(half.w_extended),
                                    rtol=1e-12, atol=0.0)
-        assert sector.has_satellites(A.AgnParams())
-        assert not sector.has_satellites(self._p(0.0))
+        assert sector.has_satellites(d)
+        assert not sector.has_satellites(d.replace(f_duty_sat=0.0))
 
     def test_active_satellites_sit_on_the_galaxy_satellite_profile(
             self, field, sector):
@@ -718,18 +720,19 @@ class TestSatellites:
         assert one.max() > 1.0, "a massive host carries several active satellites"
 
     def test_the_measured_numbers_the_docstring_quotes(self, field, sector):
-        """At the eROSITA x DESI YR3 AGN defaults (``f_duty_sat = 0.046``) and
-        the 1.2.0 galaxy defaults satellites are 1.54% of the AGN and b_eff is
-        0.998, against 0.984 for centrals alone (module docstring)."""
-        n_cen, _ = sector.occupation(field, A.AgnParams(), GP)
-        n_sat = sector.satellite_occupation(field, A.AgnParams(), GP)
+        """At the run-137n AGN defaults and the ``zumandelbaum15`` galaxy
+        defaults satellites are 9.5% of the AGN and b_eff is 1.095, against
+        1.063 for centrals alone (module docstring)."""
+        d = A.AgnParams()
+        n_cen, _ = sector.occupation(field, d, GP)
+        n_sat = sector.satellite_occupation(field, d, GP)
         nc = float(field.number_density(n_cen))
         ns = float(field.number_density(n_sat))
-        assert ns / (nc + ns) == pytest.approx(0.0154, abs=0.0005)
-        assert float(sector.effective_bias(field, self._p(0.0), GP)) == \
-            pytest.approx(0.984, abs=0.001)
-        assert float(sector.effective_bias(field, A.AgnParams(), GP)) == \
-            pytest.approx(0.998, abs=0.001)
+        assert ns / (nc + ns) == pytest.approx(0.0952, abs=0.0005)
+        assert float(sector.effective_bias(field, d.replace(f_duty_sat=0.0),
+                                           GP)) == pytest.approx(1.063, abs=0.001)
+        assert float(sector.effective_bias(field, d, GP)) == \
+            pytest.approx(1.095, abs=0.001)
 
     def test_the_satellite_xlf_integrates_to_the_satellite_density(
             self, field, sector):
@@ -737,7 +740,7 @@ class TestSatellites:
         selection, and the occupation integrated over the mass function."""
         g0, phi0 = sector.xlf(field, self._p(0.0), GP)
         _, phi1 = sector.xlf(field, self._p(1.0), GP)
-        sel = np.asarray(sector._selection(A.AgnParams()))
+        sel = np.asarray(sector._selection(agn_params_pre137n()))
         from_xlf = np.trapezoid((np.asarray(phi1) - np.asarray(phi0)) * sel,
                                 np.asarray(g0))
         n_sat = sector.satellite_occupation(field, self._p(1.0), GP)
@@ -757,9 +760,9 @@ class TestSatellites:
             self, field, sector):
         """Shifting ``mu_bh`` by 0.1 dex multiplies the satellites' black-hole
         mass by exactly 10^0.1, as it does the central's."""
-        mu = A.AgnParams().mu_bh
-        lo = sector.mean_mbh_satellites(field, A.AgnParams(), GP)
-        hi = sector.mean_mbh_satellites(field, A.AgnParams(mu_bh=mu + 0.1), GP)
+        mu = agn_params_pre137n().mu_bh
+        lo = sector.mean_mbh_satellites(field, agn_params_pre137n(), GP)
+        hi = sector.mean_mbh_satellites(field, agn_params_pre137n(mu_bh=mu + 0.1), GP)
         np.testing.assert_allclose(np.asarray(hi / lo), 10 ** 0.1, rtol=1e-10)
 
     def test_every_satellite_has_a_black_hole_whatever_the_duty_cycle(
@@ -767,7 +770,7 @@ class TestSatellites:
         """``omega_bh`` is the centrals plus the satellites, at any
         ``f_duty_sat``; satellites add 25.9% at the eROSITA x DESI YR3 AGN
         defaults on the 1.2.0 galaxies, down to the 10^8 Msun cut."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         cen = float(field.integrate(
             field.dndm * sector.mean_mbh(jnp.log10(field.m), p, GP, h=field.cosmo.h, z=field.z)
             * field.cosmo.h) / A.C.RHO_CRIT0)
@@ -787,7 +790,7 @@ class TestTheEmissionWeight:
     def test_the_point_weight_is_the_halo_luminosity(self, field, sector):
         """The central galaxy's nucleus at the centre, the satellites' on the
         satellite profile, and nothing extended at the centrals-only opt-out."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         _, lx = sector.occupation(field, p, GP)
         w = sector.emission_weights(field, p, GP)
         np.testing.assert_array_equal(np.asarray(w.w_point), np.asarray(lx))
@@ -797,12 +800,12 @@ class TestTheEmissionWeight:
             np.asarray(w.w_extended),
             np.asarray(lx_sat[None, :] * GAL.satellite_uk(field, GP)), rtol=1e-14)
         assert sector.emission_weights(
-            field, A.AgnParams(f_duty_sat=0.0), GP).w_extended is None
+            field, agn_params_pre137n(f_duty_sat=0.0), GP).w_extended is None
 
     def test_the_self_pair_is_the_second_moment(self, field, sector):
         r""":math:`\langle N L^2\rangle \ge \langle N L\rangle^2/\langle N\rangle`
         (Cauchy-Schwarz), with equality only for a single luminosity."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         prob = sector.p_active_loglx_given_m(jnp.log10(field.m), p, GP,
                                              h=field.cosmo.h, z=field.z)
         n = np.asarray(sector._moment(prob, p, 0))
@@ -828,7 +831,7 @@ class TestTheEmissionInABand:
     def test_no_band_is_the_hard_band_bit_for_bit(self, field, sector, split):
         """A sector built with the split answers band=None exactly as one
         built without it: the split reaches a prediction only when asked."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         a = sector.emission_weights(field, p, GP)
         b = split.emission_weights(field, p, GP)
         for f in ("w_point", "w_extended", "self_pair"):
@@ -840,7 +843,7 @@ class TestTheEmissionInABand:
             self, field, split):
         """K = 1 unobscured by construction, and 1 - O(1e-4) obscured at the
         column's 1e20 floor: the band path reproduces band=None there."""
-        p = A.AgnParams(log10_nh=20.0)
+        p = agn_params_pre137n(log10_nh=20.0)
         hard = split.emission_weights(field, p, GP)
         band = split.emission_weights(field, p, GP, band=(2.0, 10.0),
                                       frame="rest")
@@ -859,7 +862,7 @@ class TestTheEmissionInABand:
         fix).  It cannot fall below the obscured branch's own transmission,
         0.041 at the default column and photon index; at the defaults it runs
         0.16-0.69, median 0.33."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         hard = np.asarray(split.emission_weights(field, p, GP).w_point)
         soft = np.asarray(split.emission_weights(
             field, p, GP, band=(0.5, 2.0), frame="rest").w_point)
@@ -875,8 +878,8 @@ class TestTheEmissionInABand:
         r"""Unobscured, observer over rest is exactly
         :math:`(1+z)^{2-\Gamma}`; the obscured branch gains more, because the
         observed band reaches harder, less absorbed energies."""
-        p = A.AgnParams()
-        obs = A.ObscurationParams(f_faint_norm=0.0, f_bright_floor=0.0,
+        p = agn_params_pre137n()
+        obs = obscuration_params_pre137n(f_faint_norm=0.0, f_bright_floor=0.0,
                                   f_bright_amp=0.0)
         z = 0.27
         ko = np.asarray(split.band_factor(p, (0.5, 2.0), frame="observer",
@@ -892,7 +895,7 @@ class TestTheEmissionInABand:
         # at the 1e-7 level, which is the branch this test sets aside.
         np.testing.assert_allclose(ko[clean] / kr[clean],
                                    (1 + z) ** (2 - p.gamma_x), rtol=1e-5)
-        full = A.ObscurationParams(f_faint_norm=5.0, f_bright_floor=1.0)
+        full = obscuration_params_pre137n(f_faint_norm=5.0, f_bright_floor=1.0)
         fo = np.asarray(split.band_factor(p, (0.5, 2.0), frame="observer",
                                           z=z, obsc=full))
         fr = np.asarray(split.band_factor(p, (0.5, 2.0), frame="rest", z=z,
@@ -903,7 +906,7 @@ class TestTheEmissionInABand:
         r"""An AGN is obscured or not, so the self-pair is
         :math:`\langle K^2\rangle \ge \langle K\rangle^2`, strictly where the
         split is not all one way."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         k1 = np.asarray(split.band_factor(p, (0.5, 2.0), z=0.2, power=1))
         k2 = np.asarray(split.band_factor(p, (0.5, 2.0), z=0.2, power=2))
         f = np.asarray(A.obscured_fraction(split.loglx, 0.2))
@@ -913,29 +916,29 @@ class TestTheEmissionInABand:
 
     def test_a_band_without_the_split_is_refused(self, field, sector):
         with pytest.raises(ValueError, match="obscuration='split'"):
-            sector.emission_weights(field, A.AgnParams(), GP, band=(0.5, 2.0))
+            sector.emission_weights(field, agn_params_pre137n(), GP, band=(0.5, 2.0))
 
     def test_a_bad_frame_or_band_is_refused(self, split):
         with pytest.raises(ValueError, match="frame"):
-            split.band_factor(A.AgnParams(), (0.5, 2.0), frame="source")
+            split.band_factor(agn_params_pre137n(), (0.5, 2.0), frame="source")
         with pytest.raises(ValueError, match="0 < emin < emax"):
-            split.band_factor(A.AgnParams(), (2.0, 0.5))
+            split.band_factor(agn_params_pre137n(), (2.0, 0.5))
 
     def test_the_band_moves_with_gamma_and_the_column(self, field, split):
         """The spectrum the band reads is the fitted one, as the flux
         selection's is."""
         base = np.asarray(split.emission_weights(
-            field, A.AgnParams(), GP, band=(0.5, 2.0)).w_point)
+            field, agn_params_pre137n(), GP, band=(0.5, 2.0)).w_point)
         thick = np.asarray(split.emission_weights(
-            field, A.AgnParams(log10_nh=23.5), GP, band=(0.5, 2.0)).w_point)
+            field, agn_params_pre137n(log10_nh=23.5), GP, band=(0.5, 2.0)).w_point)
         soft = np.asarray(split.emission_weights(
-            field, A.AgnParams(gamma_x=2.2), GP, band=(0.5, 2.0)).w_point)
+            field, agn_params_pre137n(gamma_x=2.2), GP, band=(0.5, 2.0)).w_point)
         live = base > 0
         assert np.all(thick[live] < base[live])
         assert np.all(soft[live] > base[live])
 
     def test_the_band_is_in_the_name(self, field, split):
-        w = split.emission_weights(field, A.AgnParams(), GP, band=(0.5, 2.0))
+        w = split.emission_weights(field, agn_params_pre137n(), GP, band=(0.5, 2.0))
         assert w.name == "agn:emission[0.5-2keV/o]"
 
 
@@ -958,7 +961,7 @@ class TestTheObscurationBranches:
     def test_each_branch_is_its_own_term(self, split):
         """At z = 0.2 the obscured fraction runs 0.39-0.90 across 1e41-1e44
         erg/s: far from 0 and 1, where a swap between branches would show."""
-        p, z, band = A.AgnParams(), 0.2, (0.5, 2.0)
+        p, z, band = agn_params_pre137n(), 0.2, (0.5, 2.0)
         g = p.gamma_x
         hard = float(A.band_energy(2.0, 10.0, g))
         k_u = (1 + z) ** (2 - g) * float(A.band_energy(*band, g)) / hard
@@ -977,7 +980,7 @@ class TestTheObscurationBranches:
             np.testing.assert_array_equal(u + o, both)
 
     def test_the_branch_weights_add_to_the_total(self, field, split):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         for band in (None, (0.5, 2.0)):
             kw = {} if band is None else {"band": band}
             tot = split.emission_weights(field, p, GP, **kw)
@@ -993,11 +996,11 @@ class TestTheObscurationBranches:
             self, field, split):
         """Intrinsic, so nothing is absorbed: the obscured branch carries f of
         every luminosity, which puts its share between f's extremes."""
-        p = A.AgnParams()
-        tot = np.asarray(split.emission_weights(field, p, GP).w_point)
-        o = np.asarray(split.emission_weights(field, p, GP,
+        p, ob = agn_params_pre137n(), obscuration_params_pre137n()
+        tot = np.asarray(split.emission_weights(field, p, GP, obsc=ob).w_point)
+        o = np.asarray(split.emission_weights(field, p, GP, obsc=ob,
                                               branch="obscured").w_point)
-        f = np.asarray(A.obscured_fraction(split.loglx, field.z))
+        f = np.asarray(A.obscured_fraction(split.loglx, field.z, ob))
         live = tot > 0
         share = o[live] / tot[live]
         assert np.all(share >= f.min() - 1e-12) and np.all(share <= f.max() + 1e-12)
@@ -1005,9 +1008,9 @@ class TestTheObscurationBranches:
     def test_a_branch_is_refused_without_the_split_or_by_name(self, field,
                                                                 sector, split):
         with pytest.raises(ValueError, match="obscuration"):
-            sector.emission_weights(field, A.AgnParams(), GP, branch="obscured")
+            sector.emission_weights(field, agn_params_pre137n(), GP, branch="obscured")
         with pytest.raises(ValueError, match="branch"):
-            split.band_factor(A.AgnParams(), (0.5, 2.0), branch="partly")
+            split.band_factor(agn_params_pre137n(), (0.5, 2.0), branch="partly")
 
 
 class TestAPhotonMapHasNoSelection:
@@ -1016,10 +1019,10 @@ class TestAPhotonMapHasNoSelection:
     def test_every_node_is_selected(self):
         s = A.AgnSector(GAL, selection="none")
         np.testing.assert_array_equal(
-            np.asarray(s._selection(A.AgnParams())), 1.0)
+            np.asarray(s._selection(agn_params_pre137n())), 1.0)
 
     def test_it_counts_more_than_any_threshold(self, field, sector):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         s = A.AgnSector(GAL, calibration="off", selection="none")
         n_all = float(field.number_density(s.occupation(field, p, GP)[0]))
         n_cut = float(field.number_density(sector.occupation(field, p, GP)[0]))
@@ -1027,8 +1030,8 @@ class TestAPhotonMapHasNoSelection:
 
     def test_the_threshold_parameters_are_inert(self, field):
         s = A.AgnSector(GAL, calibration="off", selection="none")
-        a = s.occupation(field, A.AgnParams(), GP)[0]
-        b = s.occupation(field, A.AgnParams(log10lx_min=45.0,
+        a = s.occupation(field, agn_params_pre137n(), GP)[0]
+        b = s.occupation(field, agn_params_pre137n(log10lx_min=45.0,
                                             log10_flux_min=-11.0), GP)[0]
         np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
 
@@ -1054,7 +1057,7 @@ class TestMassesAreInOneConvention:
 
     def test_the_black_hole_relation_sees_the_physical_mass(self):
         lm = jnp.asarray([12.0, 13.0, 14.0])
-        h, p = PLANCK18.h, A.AgnParams()
+        h, p = PLANCK18.h, agn_params_pre137n()
         got = np.asarray(A.AgnSector(GAL).mean_log10_mbh(lm, p, GP, h=h))
         ms = np.asarray(GAL._log10_mstar_native(lm, GP)) - 2.0 * np.log10(h)
         np.testing.assert_allclose(got, p.mu_bh + p.al_bh * (ms - 11.0),
@@ -1108,7 +1111,7 @@ class TestMassesAreInOneConvention:
         # int_0.5^2 E^-0.8 dE / int_2^10 E^-0.8 dE, written out by hand.
         want = (2 ** 0.2 - 0.5 ** 0.2) / (10 ** 0.2 - 2 ** 0.2)
         assert A.HARD_TO_SOFT == pytest.approx(want, rel=1e-12)
-        assert float(A.AgnParams(gamma_x=A.GAMMA_X).k_h2s) == \
+        assert float(agn_params_pre137n(gamma_x=A.GAMMA_X).k_h2s) == \
             pytest.approx(0.6377, abs=1e-4)
         assert "k_h2s" not in A.AgnParams._PARAMS, \
             "k_h2s is band_energy_ratio(Gamma): one quantity, one number"
@@ -1149,7 +1152,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         from ggah_mod.sectors.calibration import MismatchWarning
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            sector.weights(field, A.AgnParams(), GP)
+            sector.weights(field, agn_params_pre137n(), GP)
             msgs = [str(x.message) for x in w
                     if issubclass(x.category, MismatchWarning)]
         assert len(msgs) == 2, f"expected a z and an M_* warning, got {msgs}"
@@ -1161,12 +1164,12 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         from ggah_mod.sectors.calibration import MismatchWarning
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            A.AgnSector(GAL, calibration="off").weights(field, A.AgnParams(), GP)
+            A.AgnSector(GAL, calibration="off").weights(field, agn_params_pre137n(), GP)
             assert not [x for x in w
                         if issubclass(x.category, MismatchWarning)]
         with pytest.raises(ValueError, match="fitted"):
             A.AgnSector(GAL, calibration="strict").weights(
-                field, A.AgnParams(), GP)
+                field, agn_params_pre137n(), GP)
 
     def test_the_warning_points_at_the_measured_price(self, field, sector):
         """A distance outside a box is not by itself a reason to act."""
@@ -1174,7 +1177,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         from ggah_mod.sectors.calibration import MismatchWarning
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            sector.weights(field, A.AgnParams(), GP)
+            sector.weights(field, agn_params_pre137n(), GP)
             msgs = [str(x.message) for x in w
                     if issubclass(x.category, MismatchWarning)]
         assert any("validity_cost" in m for m in msgs)
@@ -1182,7 +1185,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
     @pytest.mark.parametrize("quantity", ["omega_bh", "n_agn", "l_x"])
     def test_validity_cost_is_a_fraction_below_one(self, field, sector, quantity):
         """The shipped grid always extrapolates, so the cost is never 1."""
-        c = float(sector.validity_cost(field, A.AgnParams(), GP,
+        c = float(sector.validity_cost(field, agn_params_pre137n(), GP,
                                        quantity=quantity))
         assert 0.0 < c < 1.0, f"{quantity} -> {c}"
 
@@ -1196,14 +1199,14 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         duty cycle, 0.010 at 10^10 Msun, leaves the low-mass hosts few AGN, and
         the two costs are 0.96 and 0.84.
         """
-        p = A.AgnParams(**NEUTRAL)
+        p = agn_params_pre137n(**NEUTRAL)
         n = float(sector.validity_cost(field, p, GP, quantity="n_agn"))
         lx = float(sector.validity_cost(field, p, GP, quantity="l_x"))
         assert n < lx
 
     def test_validity_cost_refuses_an_unknown_quantity(self, field, sector):
         with pytest.raises(ValueError, match="omega_bh"):
-            sector.validity_cost(field, A.AgnParams(), GP, quantity="nonsense")
+            sector.validity_cost(field, agn_params_pre137n(), GP, quantity="nonsense")
 
     #: A sector whose stellar-mass cut sits at 10^8.5 Msun, so that a fitted
     #: range can lie below every satellite and still hold some centrals.
@@ -1236,7 +1239,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         sector = A.AgnSector(GAL, lg_mstar_min=self.CUT)
         self._below_every_satellite(monkeypatch)
         inside = self._central_inside(field, sector)
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         cen = sector.mean_mbh(jnp.log10(field.m), p, GP, h=field.cosmo.h,
                               z=field.z)
         sat = sector.mean_mbh_satellites(field, p, GP)
@@ -1254,7 +1257,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         sector = A.AgnSector(GAL, lg_mstar_min=self.CUT)
         self._below_every_satellite(monkeypatch)
         inside = self._central_inside(field, sector)
-        p = A.AgnParams(f_duty_sat=1.0)
+        p = agn_params_pre137n(f_duty_sat=1.0)
         prob = sector.p_active_loglx_given_m(jnp.log10(field.m), p, GP,
                                              h=field.cosmo.h, z=field.z)
         cen = sector._moment(prob, p, power, field=field)
@@ -1273,7 +1276,7 @@ class TestTheFittedRangeIsDeclaredAndPriced:
         The straight line continues; this method only reports what that is
         worth.  So Omega_BH is what it was before the registry existed.
         """
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         before = float(sector.omega_bh(field, p, GP))
         sector.validity_cost(field, p, GP)
         assert float(sector.omega_bh(field, p, GP)) == before
@@ -1291,9 +1294,9 @@ class TestTheBreakEvolves:
     :math:`\Omega_{\rm BH}` and the black-hole mass function with it.
     """
 
-    def test_the_defaults_are_the_shipped_model(self):
+    def test_zero_coefficients_are_no_evolution(self):
         """All coefficients zero is exactly no evolution, at every redshift."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         assert p.gam_lam == 0.0 and p.gam_lam_hi == 0.0
         for z in (0.0, 0.135, 1.0, 3.0):
             assert float(A.lstar_of_z(z, p.log10_lstar, p.gam_lam,
@@ -1310,12 +1313,12 @@ class TestTheBreakEvolves:
         prior is a measurement of.  Normalising at the pivot instead would
         silently redefine it.
         """
-        base = A.AgnParams().log10_lstar
+        base = agn_params_pre137n().log10_lstar
         assert float(A.lstar_of_z(0.0, base, gam, gam_hi, z_lam)) == base
 
     def test_it_brightens_with_redshift_and_then_turns_over(self):
         """Broken, because both published fits here saturate."""
-        base = A.AgnParams().log10_lstar
+        base = agn_params_pre137n().log10_lstar
         sh = [float(A.lstar_of_z(z, base, 3.5, 1.5, 2.0)) - base
               for z in (0.0, 0.5, 1.0, 2.0, 3.0, 4.0)]
         assert sh[0] == 0.0
@@ -1323,7 +1326,7 @@ class TestTheBreakEvolves:
         assert sh[5] < sh[3], "and turn over above it"
 
     def test_it_is_differentiable_in_all_three(self, field):
-        base = A.AgnParams().log10_lstar
+        base = agn_params_pre137n().log10_lstar
         for i, arg in enumerate(("gam_lam", "gam_lam_hi", "z_lam")):
             g = float(jax.grad(
                 lambda v, i=i: A.lstar_of_z(
@@ -1334,8 +1337,8 @@ class TestTheBreakEvolves:
 
     def test_the_evolution_reaches_the_luminosity_function(self, field, sector):
         """z enters the kernel, which is what `_kernel(z=)` exists for."""
-        g0, phi0 = sector.xlf(field, A.AgnParams(), GP)
-        g1, phi1 = sector.xlf(field, A.AgnParams(gam_lam=3.5), GP)
+        g0, phi0 = sector.xlf(field, agn_params_pre137n(), GP)
+        g1, phi1 = sector.xlf(field, agn_params_pre137n(gam_lam=3.5), GP)
         assert np.allclose(np.asarray(g0), np.asarray(g1))
         assert not np.allclose(np.asarray(phi0), np.asarray(phi1))
 
@@ -1375,7 +1378,7 @@ class TestOneCoefficientIsNotEnoughAndTwoAre:
 
     @staticmethod
     def _worst(sector, fields, **kw):
-        p = A.AgnParams(**{**A.AGN_PUBLISHED, **NEUTRAL, **kw})
+        p = agn_params_pre137n(**{**A.AGN_PUBLISHED, **NEUTRAL, **kw})
         worst = 0.0
         for z, f in fields.items():
             g, phi = sector.xlf(f, p, GP_PUBLISHED)
@@ -1464,7 +1467,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
                                                               sector):
         assert sector.obscuration == "none"
         with pytest.raises(ValueError, match="obscuration='split'"):
-            sector.effective_bias(field, A.AgnParams(), GP, branch="obscured")
+            sector.effective_bias(field, agn_params_pre137n(), GP, branch="obscured")
 
     def test_an_unknown_mode_is_refused(self):
         with pytest.raises(ValueError, match="obscuration mode"):
@@ -1473,7 +1476,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
     def test_an_unknown_branch_is_refused(self, field):
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
         with pytest.raises(ValueError, match="branch"):
-            s.occupation(field, A.AgnParams(), GP, branch="sort-of")
+            s.occupation(field, agn_params_pre137n(), GP, branch="sort-of")
 
     def test_the_two_branches_partition_the_population(self, field):
         """Obscured plus unobscured is the whole sample, to the saturation, at
@@ -1482,7 +1485,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
         central occupation reaches 0.30 near 10^12.8 Msun/h (0.023 at the
         c030 defaults), where each branch saturates on its own."""
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = A.AgnParams(**AGN_C030)
+        p = agn_params_pre137n(**AGN_C030)
         n = lambda b: float(field.number_density(
             s.occupation(field, p, GP, branch=b, obsc=C19)[0]))
         assert (n("obscured") + n("unobscured")) / n(None) == \
@@ -1492,7 +1495,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
                                                              sector):
         """No branch means no factor: the mode must not move a shipped answer,
         b_eff = 1.000 at the defaults (module docstring)."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         assert float(sector.effective_bias(field, p, GP)) == \
             pytest.approx(1.000, abs=5e-3)
 
@@ -1508,7 +1511,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
         bias untouched.
         """
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         n, _ = s.occupation(field, p, GP)
         assert float(field.effective_bias(0.37 * n)) == \
             pytest.approx(float(field.effective_bias(n)), rel=1e-12)
@@ -1537,7 +1540,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
         published fraction).
         """
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = A.AgnParams(**AGN_C030)
+        p = agn_params_pre137n(**AGN_C030)
         b_ob = float(s.effective_bias(field, p, GP, branch="obscured", obsc=C19))
         b_un = float(s.effective_bias(field, p, GP, branch="unobscured", obsc=C19))
         assert b_ob / b_un == pytest.approx(0.948, abs=0.02)
@@ -1619,9 +1622,9 @@ class TestTheSpectrumAndTheSelection:
 
     def test_k_h2s_follows_the_index(self):
         """One quantity, one number -- the duplication this removed."""
-        assert float(A.AgnParams(gamma_x=1.8).k_h2s) == \
+        assert float(agn_params_pre137n(gamma_x=1.8).k_h2s) == \
             pytest.approx(A.HARD_TO_SOFT, rel=1e-12)
-        assert float(A.AgnParams(gamma_x=2.0).k_h2s) != \
+        assert float(agn_params_pre137n(gamma_x=2.0).k_h2s) != \
             pytest.approx(A.HARD_TO_SOFT, rel=1e-6)
 
     def test_the_selection_mode_is_validated(self):
@@ -1637,28 +1640,28 @@ class TestTheSpectrumAndTheSelection:
         threshold moves when the index does.
         """
         s = A.AgnSector(GAL, calibration="off", selection="flux")
-        l1 = float(s.flux_limit_luminosity(field, A.AgnParams(gamma_x=1.8)))
-        l2 = float(s.flux_limit_luminosity(field, A.AgnParams(gamma_x=2.4)))
+        l1 = float(s.flux_limit_luminosity(field, agn_params_pre137n(gamma_x=1.8)))
+        l2 = float(s.flux_limit_luminosity(field, agn_params_pre137n(gamma_x=2.4)))
         assert l1 != l2, "the flux-to-luminosity conversion must see Gamma"
-        l3 = float(s.flux_limit_luminosity(field, A.AgnParams(log10_nh=24.0)))
+        l3 = float(s.flux_limit_luminosity(field, agn_params_pre137n(log10_nh=24.0)))
         assert l3 > l1, "a thicker column needs a brighter source to be seen"
 
     def test_luminosity_mode_is_untouched_by_the_flux_parameters(self, field,
                                                                  sector):
         """The default mode must not have moved, and the new knobs are inert in it."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         n0 = float(field.number_density(sector.occupation(field, p, GP)[0]))
         n1 = float(field.number_density(sector.occupation(
-            field, A.AgnParams(log10_flux_min=-15.0), GP)[0]))
+            field, agn_params_pre137n(log10_flux_min=-15.0), GP)[0]))
         assert n0 == n1, "log10_flux_min is inert at selection='luminosity'"
 
     def test_flux_selection_changes_the_sample(self, field):
         s = A.AgnSector(GAL, calibration="off", selection="flux")
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         n_flux = float(field.number_density(s.occupation(field, p, GP)[0]))
         assert n_flux > 0.0 and np.isfinite(n_flux)
         brighter = float(field.number_density(s.occupation(
-            field, A.AgnParams(log10_flux_min=-12.0), GP)[0]))
+            field, agn_params_pre137n(log10_flux_min=-12.0), GP)[0]))
         assert brighter < n_flux, "a brighter limit selects fewer AGN"
 
 
@@ -1700,8 +1703,8 @@ class TestTheObscuredFractionCanDependOnHaloMass:
                                                   obsc=C19))
             return b("obscured") / b("unobscured")
 
-        assert ratio(A.AgnParams(**NEUTRAL)) < 1.0
-        assert ratio(A.AgnParams()) == pytest.approx(1.036, abs=5e-3)
+        assert ratio(agn_params_pre137n(**NEUTRAL)) < 1.0
+        assert ratio(agn_params_pre137n()) == pytest.approx(1.036, abs=5e-3)
 
     def test_the_tilt_reverses_the_sign(self, field):
         """The sign of ``l_blend_m_amp`` is the sign of the split: 0.74 at
@@ -1710,15 +1713,15 @@ class TestTheObscuredFractionCanDependOnHaloMass:
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
 
         def r(t, p):
-            o = A.ObscurationParams(l_blend_m_amp=t)
+            o = obscuration_params_pre137n(l_blend_m_amp=t)
             return (float(s.effective_bias(field, p, GP, branch="obscured",
                                            obsc=o))
                     / float(s.effective_bias(field, p, GP, branch="unobscured",
                                              obsc=o)))
 
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         assert r(-1.5, p) < 1.0 < r(1.5, p)
-        p0 = A.AgnParams(**NEUTRAL)
+        p0 = agn_params_pre137n(**NEUTRAL)
         assert r(0.0, p0) < 1.0 < r(1.5, p0)
 
     @pytest.mark.slow
@@ -1758,7 +1761,7 @@ class TestTheObscuredFractionCanDependOnHaloMass:
         for z, lmin in ((0.135, 42.0), (1.0, 44.0)):
             f = make_field(PLANCK18, DIFFERENTIABLE.with_(m_min=1e10, m_max=1e16),
                            make_pk("emu_pk"), z=z)
-            p = A.AgnParams(**{**AGN_C030, "log10lx_min": lmin, "f_duty_sat": 0.0})
+            p = agn_params_pre137n(**{**AGN_C030, "log10lx_min": lmin, "f_duty_sat": 0.0})
             r[z] = (float(s.effective_bias(f, p, GP, branch="obscured", obsc=o))
                     / float(s.effective_bias(f, p, GP, branch="unobscured", obsc=o)))
         assert r[1.0] == pytest.approx(1.20, abs=0.05), "Petter's own sample"
@@ -1780,7 +1783,7 @@ class TestTheStellarMassCut:
     def test_the_central_fraction_is_the_lognormal_above_the_cut(self, field,
                                                                  sector):
         from scipy.special import erfc
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         lgm = jnp.log10(field.m)
         ms = np.asarray(sector.log10_mstar(lgm, GP, h=field.cosmo.h, z=field.z))
         got = np.asarray(sector.central_fraction(lgm, p, GP, h=field.cosmo.h,
@@ -1801,7 +1804,7 @@ class TestTheStellarMassCut:
         """The guard on the whole: if any term escaped the cut -- a satellite
         read from the galaxy sector's own range, a central left unweighted --
         this would not vanish."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         high = A.AgnSector(GAL, lg_mstar_min=12.45)
         assert float(high.omega_bh(field, p, GP)) < \
             1e-4 * float(sector.omega_bh(field, p, GP))
@@ -1812,7 +1815,7 @@ class TestTheStellarMassCut:
             1e-4 * float(field.number_density(n_def))
 
     def test_a_higher_cut_counts_fewer(self, field, sector):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         nine = A.AgnSector(GAL, lg_mstar_min=9.0)
         assert float(nine.omega_bh(field, p, GP)) < \
             float(sector.omega_bh(field, p, GP))
@@ -1871,7 +1874,7 @@ class TestTheCatalogueSelection:
         self._no_obscured_agn(monkeypatch)
         lum = A.AgnSector(GAL, calibration="off", obscuration="split")
         for lmin in (42.0, 43.0):
-            p = A.AgnParams(log10lx_min=lmin, gamma_x=A.GAMMA_X)
+            p = agn_params_pre137n(log10lx_min=lmin, gamma_x=A.GAMMA_X)
             got = self._counts(cat, field, p)
             want = self._counts(lum, field, p)
             unobs = self._counts(lum, field, p, branch="unobscured")
@@ -1892,7 +1895,7 @@ class TestTheCatalogueSelection:
         flux = A.AgnSector(GAL, calibration="off", obscuration="split",
                            selection="catalogue", catalogue_flux_limit=True,
                            catalogue_nh="single")
-        p = A.AgnParams(log10lx_min=39.5, log10_flux_min=np.log10(2.5e-14),
+        p = agn_params_pre137n(log10lx_min=39.5, log10_flux_min=np.log10(2.5e-14),
                         gamma_x=A.GAMMA_X)
         d_cm = (float(np.atleast_1d(luminosity_distance(field.z, field.cosmo))[0])
                 / field.cosmo.h * C.MPC_CM)
@@ -1914,9 +1917,9 @@ class TestTheCatalogueSelection:
 
     def test_the_unobscured_shift_vanishes_at_the_catalogue_index(self, cat):
         for z in (0.0, 0.135, 0.3, 0.5):
-            d = cat.catalogue_shift(A.AgnParams(gamma_x=1.8), z)
+            d = cat.catalogue_shift(agn_params_pre137n(gamma_x=1.8), z)
             assert float(d["unobscured"]) == 0.0, "exactly, not to round-off"
-            d2 = cat.catalogue_shift(A.AgnParams(gamma_x=2.0), z)
+            d2 = cat.catalogue_shift(agn_params_pre137n(gamma_x=2.0), z)
             assert float(d2["unobscured"]) != 0.0
 
     def test_an_absorbed_source_is_catalogued_below_its_luminosity(self, cat):
@@ -1927,7 +1930,7 @@ class TestTheCatalogueSelection:
         in the band than the catalogue's 1.8 assumes, and one behind
         10^20.5 cm^-2 is catalogued 0.03-0.05 dex below its luminosity at
         z = 0.3-0.5."""
-        p = A.AgnParams(gamma_x=A.GAMMA_X)
+        p = agn_params_pre137n(gamma_x=A.GAMMA_X)
         for z in (0.135, 0.3, 0.5):
             d = [float(cat.catalogue_shift(p.replace(log10_nh=nh), z)["thin"])
                  for nh in (20.5, 21.5, 22.5, 23.5)]
@@ -1948,7 +1951,7 @@ class TestTheCatalogueSelection:
 
     def test_the_three_fractions_partition_the_population(self, cat, field):
         lm = jnp.log10(field.m)
-        for o in (A.ObscurationParams(), A.ObscurationParams(f_faint_norm=0.2,
+        for o in (obscuration_params_pre137n(), obscuration_params_pre137n(f_faint_norm=0.2,
                                                              l_blend_m_amp=1.0)):
             b = A.obscuration_branches(cat.loglx, field.z, o, log10m=lm)
             tot = b["unobscured"] + b["thin"] + b["thick"]
@@ -1958,12 +1961,13 @@ class TestTheCatalogueSelection:
         # At the defaults the cap is a guard: the thick share is the
         # Compton-thick fraction itself.
         b = A.obscuration_branches(cat.loglx, field.z)
-        ct = np.asarray(A.compton_thick_fraction(cat.loglx, field.z))
+        ct = np.asarray(A.compton_thick_fraction(cat.loglx, field.z,
+                                                 A.ObscurationParams().f_thick))
         live = ct > 1e-30
         np.testing.assert_allclose(np.asarray(b["thick"])[live], ct[live],
                                    rtol=2e-6)
         # And where the obscured fraction falls below it, the cap holds.
-        low = A.ObscurationParams(f_faint_norm=0.05, f_bright_floor=0.0,
+        low = obscuration_params_pre137n(f_faint_norm=0.05, f_bright_floor=0.0,
                                   f_bright_amp=0.0)
         b = A.obscuration_branches(cat.loglx, field.z, low)
         f = np.asarray(A.obscured_fraction(cat.loglx, field.z, low))
@@ -1972,7 +1976,7 @@ class TestTheCatalogueSelection:
     def test_the_branches_add_to_the_mixed_sample(self, field, cat):
         """Before the ceiling for the centrals -- each branch carries its own
         ``tanh`` -- and exactly for the satellites, which have none."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         tot = self._counts(cat, field, p)
         u = self._counts(cat, field, p, branch="unobscured")
         o = self._counts(cat, field, p, branch="obscured")
@@ -1996,7 +2000,7 @@ class TestTheCatalogueSelection:
             self, field, cat):
         """The thick branch's share of the selected counts, isolated with a
         per-branch weight: invisible, as :data:`LOG10_NH_CT` says."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         prob = cat.p_active_loglx_given_m(jnp.log10(field.m), p, GP,
                                           h=field.cosmo.h, z=field.z)
         kw = dict(field=field, z=field.z, log10m=jnp.log10(field.m))
@@ -2011,7 +2015,7 @@ class TestTheCatalogueSelection:
         r"""Centrals and satellites, by autodiff and by a central difference.
         ``l_blend_m_amp`` is a host-mass tilt, which the satellites do not
         carry (``satellite_occupation``), so its satellite gradient is zero."""
-        p0, o0 = A.AgnParams(), A.ObscurationParams()
+        p0, o0 = agn_params_pre137n(), obscuration_params_pre137n()
 
         def counts(p, o):
             n_cen, _ = cat.occupation(field, p, GP, obsc=o)
@@ -2046,7 +2050,7 @@ class TestTheCatalogueSelection:
             self, field, cat, sector, monkeypatch):
         """With no obscured AGN and ``gamma_x = 1.8`` the observed XLF is the
         intrinsic one."""
-        p = A.AgnParams(gamma_x=A.GAMMA_X)
+        p = agn_params_pre137n(gamma_x=A.GAMMA_X)
         g0, phi0 = cat.xlf(field, p, GP)
         gs, phis = sector.xlf(field, p, GP)
         np.testing.assert_array_equal(np.asarray(phi0), np.asarray(phis))
@@ -2064,10 +2068,10 @@ class TestTheCatalogueSelection:
     def test_the_default_modes_do_not_read_it(self, field, sector):
         """``obsc`` reaches ``weights`` now, and changes nothing where no
         obscured fraction is read."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         w0 = sector.weights(field, p, GP)
         w1 = sector.weights(field, p, GP,
-                            obsc=A.ObscurationParams(f_faint_norm=0.1))
+                            obsc=obscuration_params_pre137n(f_faint_norm=0.1))
         np.testing.assert_array_equal(np.asarray(w0.w_point),
                                       np.asarray(w1.w_point))
 
@@ -2082,7 +2086,7 @@ class TestTheObscurationReachesTheSpectrum:
 
     def _inputs(self, sector, obsc=None):
         sectors = {"agn": sector, "galaxies": GAL}
-        params = {"agn": A.AgnParams(), "galaxies": GP}
+        params = {"agn": agn_params_pre137n(), "galaxies": GP}
         if obsc is not None:
             params["obscuration"] = obsc
         return sectors, params
@@ -2092,10 +2096,10 @@ class TestTheObscurationReachesTheSpectrum:
         from ggah_mod.spectra.tracers import build_weights
         cat = A.AgnSector(GAL, calibration="off", obscuration="split",
                           selection="catalogue")
-        o = A.ObscurationParams(f_faint_norm=0.3)
+        o = obscuration_params_pre137n(f_faint_norm=0.3)
         c = Component("agn", "counts")
         got = build_weights(c, field, *self._inputs(cat, o))
-        want = cat.weights(field, A.AgnParams(), GP, obsc=o)
+        want = cat.weights(field, agn_params_pre137n(), GP, obsc=o)
         np.testing.assert_array_equal(np.asarray(got.w_point),
                                       np.asarray(want.w_point))
         default = build_weights(c, field, *self._inputs(cat))
@@ -2109,9 +2113,9 @@ class TestTheObscurationReachesTheSpectrum:
         split = A.AgnSector(GAL, calibration="off", obscuration="split")
         c = Component("agn", "emission", population="agn",
                       band=SP.Band(0.5, 2.0))
-        o = A.ObscurationParams(f_faint_norm=0.3)
+        o = obscuration_params_pre137n(f_faint_norm=0.3)
         got = build_weights(c, field, *self._inputs(split, o))
-        want = split.emission_weights(field, A.AgnParams(), GP,
+        want = split.emission_weights(field, agn_params_pre137n(), GP,
                                       band=(0.5, 2.0), obsc=o)
         np.testing.assert_array_equal(np.asarray(got.w_point),
                                       np.asarray(want.w_point))
@@ -2157,7 +2161,7 @@ class TestComparat19Columns:
                            catalogue_nh_classes={
                                b: (-30.0, -30.0 + 1e-9) for b in A.CATALOGUE_BRANCHES})
         lum = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = A.AgnParams(gamma_x=A.GAMMA_X)
+        p = agn_params_pre137n(gamma_x=A.GAMMA_X)
         for a, b in zip(self._counts(zero, field, p), self._counts(lum, field, p)):
             assert a == pytest.approx(b, rel=1e-10)
 
@@ -2171,7 +2175,7 @@ class TestComparat19Columns:
                            selection="catalogue", catalogue_scatter=0.0,
                            catalogue_nh_classes={
                                b: (20.0, 20.0 + 1e-9) for b in A.CATALOGUE_BRANCHES})
-        p = A.AgnParams(gamma_x=A.GAMMA_X)
+        p = agn_params_pre137n(gamma_x=A.GAMMA_X)
         d = np.asarray(at20.catalogue_shift(p, field.z)["unobscured"])
         assert np.all(d < 0) and np.ptp(d) < 1e-8
         lum = A.AgnSector(GAL, calibration="off", obscuration="split")
@@ -2181,7 +2185,7 @@ class TestComparat19Columns:
 
     @pytest.mark.parametrize("branch", ["unobscured", "thin"])
     def test_more_column_selects_fewer(self, field, branch):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         base = A.CATALOGUE_NH_CLASSES[branch]
         n = []
         for up in (0.0, 0.5, 1.0):
@@ -2196,7 +2200,7 @@ class TestComparat19Columns:
         """Without the scattered light (catalogue_scatter=0)."""
         dark = A.AgnSector(GAL, calibration="off", obscuration="split",
                            selection="catalogue", catalogue_scatter=0.0)
-        d = dark.catalogue_shift(A.AgnParams(), field.z)
+        d = dark.catalogue_shift(agn_params_pre137n(), field.z)
         for b in A.CATALOGUE_BRANCHES:
             assert np.all(np.diff(np.asarray(d[b])) < 0), b
         assert float(np.max(d["thin"])) < float(np.min(d["unobscured"]))
@@ -2208,7 +2212,7 @@ class TestComparat19Columns:
         a thick source is catalogued at log10(0.02) plus the unabsorbed shift,
         the thin class tends to that floor from above, and the thick class is
         no longer dark -- it is a few per cent of the selected counts."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         assert c19.catalogue_scatter == A.F_SCATTER
         d = c19.catalogue_shift(p, field.z)
         zero = A.AgnSector(GAL, calibration="off", obscuration="split",
@@ -2233,13 +2237,13 @@ class TestComparat19Columns:
         assert single.catalogue_scatter == 0.0
 
     def test_log10_nh_is_not_read(self, c19, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         a = self._counts(c19, field, p)
         b = self._counts(c19, field, p.replace(log10_nh=24.9))
         assert a == b
 
     def test_gauss_legendre_has_converged(self, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         n = {k: self._counts(A.AgnSector(GAL, calibration="off", obscuration="split",
                                          selection="catalogue",
                                          catalogue_nh_nodes=k), field, p)
@@ -2252,7 +2256,7 @@ class TestComparat19Columns:
             assert n[32][i] == pytest.approx(n[64][i], rel=1e-5)
 
     def test_the_branches_add_and_the_emission_too(self, c19, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         tot = np.asarray(c19.occupation(field, p, GP)[0])
         u = np.asarray(c19.occupation(field, p, GP, branch="unobscured")[0])
         o = np.asarray(c19.occupation(field, p, GP, branch="obscured")[0])
@@ -2270,7 +2274,7 @@ class TestComparat19Columns:
 
     @pytest.mark.x64
     def test_the_gradient_reaches_the_coefficients_and_the_index(self, c19, field):
-        p0, o0 = A.AgnParams(), A.ObscurationParams()
+        p0, o0 = agn_params_pre137n(), obscuration_params_pre137n()
 
         def total(p, o):
             n_cen, _ = c19.occupation(field, p, GP, obsc=o)
@@ -2301,7 +2305,7 @@ class TestTheObservedHardBandXlf:
 
     def test_it_needs_the_split(self, field, sector):
         with pytest.raises(ValueError, match="obscuration"):
-            sector.xlf(field, A.AgnParams(), GP, observed="aird15")
+            sector.xlf(field, agn_params_pre137n(), GP, observed="aird15")
 
     @pytest.mark.parametrize("gamma", [1.9, 1.8])
     def test_no_column_is_the_intrinsic_xlf_moved_by_the_index_alone(
@@ -2312,7 +2316,7 @@ class TestTheObservedHardBandXlf:
         s = A.AgnSector(GAL, calibration="off", obscuration="split",
                         catalogue_nh_classes={b: (-30.0, -30.0 + 1e-9)
                                               for b in A.CATALOGUE_BRANCHES})
-        p = A.AgnParams(gamma_x=gamma)
+        p = agn_params_pre137n(gamma_x=gamma)
         d = s.observed_hard_shift(p, field.z, f_scatter=0.0)
         allv = np.concatenate([np.asarray(v[0]) for v in d.values()])
         assert np.ptp(allv) < 1e-9
@@ -2329,16 +2333,16 @@ class TestTheObservedHardBandXlf:
         # Without the scattered light the column alone orders the classes; with
         # it the bottom of the thin class gains 2 per cent over the top of the
         # unobscured one, so it is the class means that order.
-        d0 = split.observed_hard_shift(A.AgnParams(), field.z, f_scatter=0.0)
+        d0 = split.observed_hard_shift(agn_params_pre137n(), field.z, f_scatter=0.0)
         u, t, k = (np.asarray(d0[b][0]) for b in A.CATALOGUE_BRANCHES)
         assert np.all(np.diff(t) < 0) and t.max() < u.min()
         assert np.all(k <= t.min() + 1e-12)
-        d = split.observed_hard_shift(A.AgnParams(), field.z)
+        d = split.observed_hard_shift(agn_params_pre137n(), field.z)
         means = [float(np.sum(np.asarray(d[b][0]) * np.asarray(d[b][1])))
                  for b in A.CATALOGUE_BRANCHES]
         assert means[0] > means[1] > means[2]
-        g, phi0 = split.xlf(field, A.AgnParams(), GP)
-        _, phi = split.xlf(field, A.AgnParams(), GP, observed="aird15")
+        g, phi0 = split.xlf(field, agn_params_pre137n(), GP)
+        _, phi = split.xlf(field, agn_params_pre137n(), GP, observed="aird15")
         hi = np.asarray(g) > 43.0
         assert np.sum(np.asarray(phi)[hi]) < np.sum(np.asarray(phi0)[hi])
 
@@ -2346,7 +2350,7 @@ class TestTheObservedHardBandXlf:
                                                                     field):
         """Above 10^25 the absorbed power law is gone and the class sits at
         log10(0.02) below the unabsorbed one; without scattering it vanishes."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         d = split.observed_hard_shift(p, field.z)
         d0 = split.observed_hard_shift(p, field.z, f_scatter=0.0)
         nodes = np.asarray(split.catalogue_columns(p)["thick"][0])
@@ -2360,7 +2364,7 @@ class TestTheObservedHardBandXlf:
     @pytest.mark.x64
     def test_it_differentiates_in_the_coefficients_and_the_index(self, split,
                                                                   field):
-        p0, o0 = A.AgnParams(), A.ObscurationParams()
+        p0, o0 = agn_params_pre137n(), obscuration_params_pre137n()
         g = np.asarray(split.loglx)
         w = jnp.asarray(((g > 43.0) & (g < 44.0)).astype(float))
 
@@ -2391,7 +2395,7 @@ class TestTheObscuredFractionIsComparat19:
         b = 0.5 + 0.5 * serf((ll - l) / 0.6)
         return f1 + (f2 - f1) * b
 
-    C19 = A.ObscurationParams(**A.OBSCURATION_PUBLISHED)
+    C19 = obscuration_params_pre137n(**A.OBSCURATION_PUBLISHED)
 
     def test_it_is_their_eqs_4_to_11(self):
         lx = np.linspace(38.0, 48.0, 401)
@@ -2450,7 +2454,7 @@ class TestTheDutyCycleDependsOnStellarMass:
     def _outputs(sec, field, p):
         """Every output the duty cycle reaches, as ``{name: array}``."""
         lum, split, cat = sec["lum"], sec["split"], sec["cat"]
-        o = A.ObscurationParams(l_blend_m_amp=0.2)
+        o = obscuration_params_pre137n(l_blend_m_amp=0.2)
         out = {}
         out["occupation"], out["occupation_lx"] = lum.occupation(field, p, GP)
         out["satellite_occupation"] = lum.satellite_occupation(field, p, GP)
@@ -2475,17 +2479,17 @@ class TestTheDutyCycleDependsOnStellarMass:
 
     def test_it_is_declared_in_both_copies_with_a_reason(self):
         par = A.AgnParams._PARAMS["log10_ferdf_mslope"]
-        assert A.AgnParams().log10_ferdf_mslope == 2.12 == par.default
+        assert A.AgnParams().log10_ferdf_mslope == 1.896 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"
         assert "Igo et al. (2026)" in par.why and "10^10.5" in par.why
         assert "ZERO REPRODUCES THE CONSTANT DUTY CYCLE EXACTLY" in par.why
-        assert "YR3" in par.why and str(par.default) in par.why
+        assert "137n" in par.why and str(par.default) in par.why
         assert A.LG_MSTAR_DUTY_PIVOT == 10.5
 
     def test_the_helper_is_the_formula(self):
-        p = A.AgnParams(log10_ferdf=-1.2, log10_ferdf_mslope=self.SLOPE)
+        p = agn_params_pre137n(log10_ferdf=-1.2, log10_ferdf_mslope=self.SLOPE)
         lg = jnp.linspace(8.0, 12.5, 37)
         raw = 10.0 ** (-1.2 + self.SLOPE * (np.asarray(lg) - 10.5))
         k = A.DUTY_CEILING_SHARPNESS
@@ -2511,7 +2515,7 @@ class TestTheDutyCycleDependsOnStellarMass:
         uncapped value to one ulp below 0.469 (jnp.power and np.power may round
         apart), and differentiable through
         the cap."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         lg = jnp.linspace(8.0, 12.5, 451)
         raw = (np.power(10.0, p.log10_ferdf)
                * np.power(10.0, p.log10_ferdf_mslope * (np.asarray(lg) - 10.5)))
@@ -2526,7 +2530,7 @@ class TestTheDutyCycleDependsOnStellarMass:
                                                  rel=1e-12)
 
         def f(s, lf):
-            q = A.AgnParams(log10_ferdf=lf, log10_ferdf_mslope=s)
+            q = agn_params_pre137n(log10_ferdf=lf, log10_ferdf_mslope=s)
             return jnp.sum(A.duty(lg, q))
 
         g = jax.grad(f, argnums=(0, 1))(p.log10_ferdf_mslope, p.log10_ferdf)
@@ -2537,7 +2541,7 @@ class TestTheDutyCycleDependsOnStellarMass:
         """Every output at slope zero against the same output with the
         helper replaced by the constant ``10**log10_ferdf`` it superseded:
         equal to the last bit, not to round-off."""
-        p = A.AgnParams(log10_ferdf_mslope=0.0)
+        p = agn_params_pre137n(log10_ferdf_mslope=0.0)
         new = self._outputs(sectors, field, p)
 
         def constant(log10_mstar, q):
@@ -2555,8 +2559,8 @@ class TestTheDutyCycleDependsOnStellarMass:
         lum = sectors["lum"]
         # Far below the cap of one at every stellar mass of the grids, so the
         # ratios are the uncapped ones.
-        p0 = A.AgnParams(log10_ferdf=-2.0, log10_ferdf_mslope=0.0)
-        p1 = A.AgnParams(log10_ferdf=-2.0, log10_ferdf_mslope=self.SLOPE)
+        p0 = agn_params_pre137n(log10_ferdf=-2.0, log10_ferdf_mslope=0.0)
+        p1 = agn_params_pre137n(log10_ferdf=-2.0, log10_ferdf_mslope=self.SLOPE)
         lm = jnp.log10(field.m)
         ms = np.asarray(lum.log10_mstar(lm, GP, h=field.cosmo.h, z=field.z))
         # Centrals: the raw moment scales by the duty ratio exactly, and the
@@ -2592,10 +2596,10 @@ class TestTheDutyCycleDependsOnStellarMass:
     @pytest.mark.parametrize("slope", [0.0, -0.5])
     def test_the_gradient_reaches_the_slope(self, field, sectors, slope):
         cat = sectors["cat"]
-        o = A.ObscurationParams()
+        o = obscuration_params_pre137n()
 
         def f(s):
-            p = A.AgnParams(log10_ferdf_mslope=s)
+            p = agn_params_pre137n(log10_ferdf_mslope=s)
             return (jnp.log(cat.weights(field, p, GP, obsc=o).norm)
                     + jnp.log(jnp.sum(cat.xlf(field, p, GP, observed=True,
                                               obsc=o)[1])))
@@ -2714,18 +2718,18 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         import dataclasses
         par = A.AgnParams._PARAMS["log10_lstar_mslope"]
         assert "log10_lstar_mslope" in {f.name for f in dataclasses.fields(A.AgnParams)}
-        assert A.AgnParams().log10_lstar_mslope == -2.219 == par.default
+        assert A.AgnParams().log10_lstar_mslope == -2.329 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"
         assert "Igo et al. (2026)" in par.why and "10^10.5" in par.why
         assert "al_bh" in par.why
         assert "ZERO REPRODUCES THE MASS-INDEPENDENT BREAK EXACTLY" in par.why
-        assert "YR3" in par.why and str(par.default) in par.why
+        assert "137n" in par.why and str(par.default) in par.why
         assert A.LG_MSTAR_LSTAR_PIVOT == A.LG_MSTAR_DUTY_PIVOT == 10.5
 
     def test_the_break_is_the_formula(self):
-        p = A.AgnParams(log10_lstar=-1.1, log10_lstar_mslope=self.SLOPE,
+        p = agn_params_pre137n(log10_lstar=-1.1, log10_lstar_mslope=self.SLOPE,
                         gam_lam=2.0, gam_lam_hi=0.5)
         lg = jnp.linspace(8.0, 12.5, 37)
         for z in (0.0, 0.4, 1.5):
@@ -2740,7 +2744,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         # The luminosity width carries the slope beside al_bh; the black-hole
         # mass's width does not.
         sec = A.AgnSector(GAL, calibration="off")
-        q = A.AgnParams(rho=0.2, log10_lstar_mslope=self.SLOPE)
+        q = agn_params_pre137n(rho=0.2, log10_lstar_mslope=self.SLOPE)
         lx = (q.al_bh + self.SLOPE) ** 2 * 0.3 ** 2 * 0.8 + q.sig_bh ** 2
         bh = q.al_bh ** 2 * 0.3 ** 2 * 0.8 + q.sig_bh ** 2
         assert float(sec._sigma_lx(q, 0.3)) == pytest.approx(np.sqrt(lx), rel=1e-14)
@@ -2752,9 +2756,9 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         """Every output at slope zero, eager and jitted, against the
         sector with the kernel placed at the black-hole mass alone and the
         black-hole mass's width: equal to the last bit, not to round-off."""
-        p, sectors = A.AgnParams(**{"log10_lstar_mslope": 0.0, **kw}), sectors_three
+        p, sectors = agn_params_pre137n(**{"log10_lstar_mslope": 0.0, **kw}), sectors_three
         cat, lum = sectors["cat"], sectors["lum"]
-        o = A.ObscurationParams()
+        o = obscuration_params_pre137n()
 
         def jitted(q):
             return (cat.weights(field, q, GP, obsc=o).norm,
@@ -2783,7 +2787,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         luminosity output moves beyond round-off, and every black-hole
         quantity does."""
         field, sectors = fields_by_z[z], sectors_three
-        p = A.AgnParams(rho=0.2, gam_lam=1.5, log10_ferdf_mslope=-0.4)
+        p = agn_params_pre137n(rho=0.2, gam_lam=1.5, log10_ferdf_mslope=-0.4)
         q = p.replace(al_bh=p.al_bh + self.D,
                       log10_lstar_mslope=p.log10_lstar_mslope - self.D,
                       mu_bh=p.mu_bh + 0.5 * self.D)
@@ -2810,7 +2814,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         sectors = dict(sectors_three,
                        lum=A.AgnSector(GAL, calibration="off", kbol="constant"))
         lum = sectors["lum"]
-        p0 = A.AgnParams(**AGN_C030)
+        p0 = agn_params_pre137n(**AGN_C030)
         p1 = p0.replace(log10_lstar_mslope=self.SLOPE)
         lm, h = jnp.log10(field.m), field.cosmo.h
         # the galaxy sector's scatter at its floor, constant in halo mass
@@ -2849,10 +2853,10 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
     @pytest.mark.parametrize("slope", [0.0, -0.5])
     def test_the_gradient_reaches_the_slope(self, field, sectors_three, slope):
         cat = sectors_three["cat"]
-        o = A.ObscurationParams()
+        o = obscuration_params_pre137n()
 
         def f(s):
-            p = A.AgnParams(log10_lstar_mslope=s)
+            p = agn_params_pre137n(log10_lstar_mslope=s)
             return (jnp.log(cat.weights(field, p, GP, obsc=o).norm)
                     + jnp.log(jnp.sum(cat.xlf(field, p, GP, observed=True,
                                               obsc=o)[1])))

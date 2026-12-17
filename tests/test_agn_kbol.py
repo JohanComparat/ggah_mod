@@ -8,6 +8,7 @@ at the parameters of 1.4.0, must be 1.4.0 bit for bit.  At ``obscuration="split"
 the Comparat et al. (2019) classes, each moved by its absorbed band ratio
 (:meth:`~ggah_mod.sectors.agn.AgnSector.band_shift`).
 """
+from agn_pre137n import agn_params_pre137n, obscuration_params_pre137n
 import numpy as np
 import pytest
 
@@ -105,8 +106,8 @@ class TestDuras20IsTheShippedModelAndConstantIs140:
     def test_every_luminosity_output_is_1_4_0_bit_for_bit(self, field,
                                                           monkeypatch):
         """``kbol="constant"`` at the parameters of 1.4.0 is the 1.4.0 model."""
-        p = A.AgnParams(**AGN_140)
-        o = A.ObscurationParams(**OBSCURATION_140)
+        p = agn_params_pre137n(**AGN_140)
+        o = obscuration_params_pre137n(**OBSCURATION_140)
         with monkeypatch.context() as m:
             m.setattr(A.AgnSector, "_shift", _shift_140)
             old = _luminosity_outputs(_sectors("constant"), field, p, o)
@@ -117,7 +118,7 @@ class TestDuras20IsTheShippedModelAndConstantIs140:
 
     def test_the_unsplit_soft_band_is_still_the_unabsorbed_shift(self, field):
         lum = A.AgnSector(GAL, calibration="off")
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         g_h, phi_h = lum.xlf(field, p, GP)
         g_s, phi_s = lum.xlf(field, p, GP, band="soft")
         np.testing.assert_array_equal(np.asarray(phi_s), np.asarray(phi_h))
@@ -216,7 +217,7 @@ class TestDurasKernel:
         grid integrates to one over log L_X in both modes, as it does over
         log L_bol."""
         const, dur = pair
-        p = A.AgnParams(sig_bh=0.3)
+        p = agn_params_pre137n(sig_bh=0.3)
         t, k = dur._kernel(p, 0.3, z=Z)
         assert float(jnp.sum(k) * dur.dlam) == pytest.approx(1.0, abs=1e-10)
         mean = jnp.asarray([7.0, 7.5, 8.0, 8.5])
@@ -230,7 +231,7 @@ class TestDurasKernel:
         """P(< L_X) on the L_X grid equals P(< L_bol(L_X)) of the kernel in
         log L_bol: the change of variable, Jacobian included."""
         _, dur = pair
-        p = A.AgnParams(sig_bh=0.3)
+        p = agn_params_pre137n(sig_bh=0.3)
         t, k = dur._kernel(p, 0.3, z=Z)
         mean = jnp.asarray([8.0])
         prob = np.asarray(dur._shift(t, k, p, mean, jnp.asarray([10.5])))[0]
@@ -247,7 +248,7 @@ class TestDurasKernel:
 
     def test_the_bolometric_correction_method(self, pair):
         const, dur = pair
-        p = A.AgnParams(k_bol=15.0)
+        p = agn_params_pre137n(k_bol=15.0)
         lb = jnp.linspace(42.0, 47.0, 6)
         np.testing.assert_allclose(np.asarray(const.log10_kbol(lb, p)),
                                    np.full(6, np.log10(15.0)), rtol=1e-15)
@@ -258,7 +259,7 @@ class TestDurasKernel:
         """Duras's K_X is 11 at 1e42 and 99 at 1e45: the function rises at the
         faint end and falls at the bright end against k_bol = 20."""
         const, dur = pair
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         g, phi_c = const.xlf(field, p, GP)
         _, phi_d = dur.xlf(field, p, GP)
         r = np.asarray(phi_d) / np.asarray(phi_c)
@@ -272,7 +273,7 @@ class TestDurasKernel:
                                      "log10_ferdf", "k_bol"])
     def test_gradients_match_finite_differences(self, pair, field, key):
         _, dur = pair
-        p = A.AgnParams()
+        p = agn_params_pre137n()
 
         def f(v):
             q = p.replace(**{key: v})
@@ -294,7 +295,7 @@ class TestDurasKernel:
 
 class TestTheSoftBandThroughTheObscurationClasses:
     def test_the_shift_is_the_absorbed_band_ratio(self, split):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         hard = float(A.band_energy(2.0, 10.0, p.gamma_x))
         unabs = float(A.band_energy(0.5, 2.0, p.gamma_x))
         for frame, z in (("rest", 0.0), ("observer", 0.36)):
@@ -315,7 +316,7 @@ class TestTheSoftBandThroughTheObscurationClasses:
         thin = {b: (-12.0, -11.0) for b in A.CATALOGUE_BRANCHES}
         sec = A.AgnSector(GAL, calibration="off", obscuration="split",
                           catalogue_nh_classes=thin)
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         for frame, z in (("rest", 0.0), ("observer", 0.36)):
             sh = sec.band_shift(p, 0.36, frame=frame, f_scatter=0.0)
             ref = (float(jnp.log10(p.k_h2s))
@@ -330,7 +331,7 @@ class TestTheSoftBandThroughTheObscurationClasses:
                                                                  field):
         """N(> L_s) = sum_b sum_i w_i N_b(> L_s - Delta_{b,i}): each class keeps
         its sources and moves them by its band ratio."""
-        p, o = A.AgnParams(), A.ObscurationParams()
+        p, o = agn_params_pre137n(), obscuration_params_pre137n()
         lm = jnp.log10(field.m)
         prob = split.p_active_loglx_given_m(lm, p, GP, h=field.cosmo.h, z=Z)
         dn = field.dndm * field.m * np.log(10.0)
@@ -354,7 +355,7 @@ class TestTheSoftBandThroughTheObscurationClasses:
     def test_absorption_only_removes_sources_above_a_soft_threshold(self,
                                                                     split,
                                                                     field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         g, phi_s = split.xlf(field, p, GP, band="soft")
         gu, phi_u = A.AgnSector(GAL, calibration="off").xlf(field, p, GP,
                                                             band="soft")
@@ -370,7 +371,7 @@ class TestTheSoftBandThroughTheObscurationClasses:
 
     @pytest.mark.x64
     def test_gamma_x_reaches_the_soft_band(self, split, field):
-        p = A.AgnParams()
+        p = agn_params_pre137n()
 
         def f(v):
             g, phi = split.xlf(field, p.replace(gamma_x=v), GP, band="soft")

@@ -13,6 +13,7 @@ Three things are checked that the physics does not check itself:
    a different profile from the dark matter -- which is the case the whole
    design exists for.
 """
+from agn_pre137n import agn_params_pre137n
 import numpy as np
 import pytest
 
@@ -417,7 +418,7 @@ class TestTheFourRepairs:
         gal, gp = GalaxySector("zumandelbaum15"), galaxy_defaults("zumandelbaum15")
         # The published AGN parameters, which the claim is about; the 0.8.7
         # defaults (the AGN mock MAP) give 0.28 at 1e13 instead of 0.80.
-        sec, p = A.AgnSector(gal), A.AgnParams(**A.AGN_PUBLISHED)
+        sec, p = A.AgnSector(gal), agn_params_pre137n(**A.AGN_PUBLISHED)
         return lm, m_star, sec.mean_mbh(lm, p, gp, h=field.cosmo.h)
 
     def test_repair_2_the_soltan_channel_dominates_where_the_other_did_not(

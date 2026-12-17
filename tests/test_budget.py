@@ -10,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from agn_pre137n import agn_params_pre137n
 from ggah_mod import DIFFERENTIABLE
 from ggah_mod.cosmology import PLANCK18
 from ggah_mod.sectors import agn as A
@@ -26,7 +27,8 @@ def sectors():
     gal = GalaxySector("zumandelbaum15")
     gp = galaxy_defaults("zumandelbaum15")
     agn = A.AgnSector(gal, calibration="off")
-    return agn, gal, A.AgnParams(), gp
+    # The goldens below were computed with the AGN defaults of 1.7.7.
+    return agn, gal, agn_params_pre137n(), gp
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +39,8 @@ def inputs(analytic_pk, sectors):
                        cm_model="duffy08")
     agn, _, ap, gp = sectors
     m_star = sum(G.budget_stellar_mass(agn, field, ap, gp))
-    m_bh = (agn.mean_mbh(jnp.log10(field.m), ap, gp, h=field.cosmo.h, z=field.z)
+    m_bh = (agn.mean_mbh(jnp.log10(field.m), ap, gp, h=field.cosmo.h, z=field.z,
+                         field=field)
             + agn.mean_mbh_satellites(field, ap, gp))
     return field, m_star, m_bh
 

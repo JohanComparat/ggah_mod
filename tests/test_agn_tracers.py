@@ -7,6 +7,7 @@ the existing tracers are untouched, and the gradient reaches the radio and
 torus parameters.
 """
 
+from agn_pre137n import agn_params_pre137n, radio_params_pre137n, torus_params_pre137n
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -34,8 +35,8 @@ def setup():
     agn = AgnSector(gal, calibration="off")
     sectors = {"galaxies": gal, "agn": agn, "radio": RadioSector(agn),
                "torus": TorusSector(agn), "agn_optical": OpticalAgnSector(agn)}
-    params = {"galaxies": galaxy_defaults("zumandelbaum15"), "agn": AgnParams(),
-              "radio": RadioParams(), "torus": TorusParams(),
+    params = {"galaxies": galaxy_defaults("zumandelbaum15"), "agn": agn_params_pre137n(),
+              "radio": radio_params_pre137n(), "torus": torus_params_pre137n(),
               "agn_optical": OpticalAgnParams()}
     return field, sectors, params
 
@@ -96,7 +97,7 @@ def test_the_gradient_reaches_the_radio_duty_cycle(setup):
         w = sectors["radio"].weights(field, p, params["agn"], params["galaxies"])
         return field.effective_bias(w.self_pair)
 
-    g = jax.grad(bias)(RadioParams())
+    g = jax.grad(bias)(radio_params_pre137n())
     assert np.isfinite(float(g.log10_f_rl0)) and np.isfinite(float(g.beta_rl))
     assert float(g.beta_rl) > 0.0     # steeper in M*, more massive hosts
 
@@ -108,5 +109,5 @@ def test_the_gradient_reaches_the_torus(setup):
         w = sectors["torus"].weights(field, p, params["agn"], params["galaxies"])
         return jnp.log(field.number_density(w.self_pair))
 
-    g = jax.grad(n)(TorusParams())
+    g = jax.grad(n)(torus_params_pre137n())
     assert np.isfinite(float(g.log10_f6)) and float(g.log10_f6) > 0.0

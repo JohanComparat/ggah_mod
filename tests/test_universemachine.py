@@ -4,6 +4,7 @@ Both are registry entries rather than replacements, and the point of that is the
 comparison: two relations on one halo field is a statement about the relations,
 where one relation on one halo field is a statement about nothing.
 """
+from agn_pre137n import agn_params_pre137n
 import numpy as np
 import pytest
 
@@ -208,16 +209,16 @@ class TestTheTrinityChain:
         refuses to pretend it is calibrated."""
         with pytest.raises(ValueError, match="no published values"):
             A.AgnSector(_GAL, bh_chain="trinity").mean_log10_mbh(
-                jnp.asarray([12.0]), A.AgnParams(), _GP, h=0.7)
+                jnp.asarray([12.0]), agn_params_pre137n(), _GP, h=0.7)
 
     def test_the_refusal_names_the_erratum(self):
         with pytest.raises(ValueError, match="erratum"):
-            A.mbh_trinity(jnp.asarray([11.0]), A.AgnParams())
+            A.mbh_trinity(jnp.asarray([11.0]), agn_params_pre137n())
 
     def test_equation_34_reproduces_a_hand_value(self):
         """At M_bulge = 1e11 the log ratio is zero, so log M_BH is beta_BH
         exactly -- and at z = 0, beta_BH is beta_0."""
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         for k, v in (("bh_beta0", 8.0), ("bh_beta_a", 0.5), ("bh_beta_z", 0.1),
                      ("bh_gamma0", 1.1), ("bh_gamma_a", 0.0),
                      ("bh_gamma_z", 0.0)):
@@ -251,7 +252,7 @@ class TestTheTrinityChain:
 
     @staticmethod
     def _params():
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         for k, v in (("bh_beta0", 8.0), ("bh_beta_a", 0.5), ("bh_beta_z", 0.1),
                      ("bh_gamma0", 1.1), ("bh_gamma_a", 0.0),
                      ("bh_gamma_z", 0.0)):
@@ -274,7 +275,7 @@ class TestTheTrinityChain:
         """So threading `z` through changed nothing for the incumbent, which is
         what makes the two safe to compare."""
         a = A.AgnSector(_GAL)
-        p = A.AgnParams()
+        p = agn_params_pre137n()
         v0 = float(a.mean_log10_mbh(jnp.asarray([13.0]), p, _GP, h=0.7, z=0.0)[0])
         v2 = float(a.mean_log10_mbh(jnp.asarray([13.0]), p, _GP, h=0.7, z=2.0)[0])
         assert v0 == pytest.approx(v2, abs=1e-14)

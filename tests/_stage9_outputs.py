@@ -34,18 +34,21 @@ def setup():
 
 
 def compute(field, s, ap=None, rp=None, gp=None) -> dict:
-    from ggah_mod.sectors import (AgnParams, OpticalAgnParams, RadioParams,
-                                  TorusParams)
+    from agn_pre137n import (agn_params_pre137n, obscuration_params_pre137n,
+                             radio_params_pre137n, torus_params_pre137n)
+    from ggah_mod.sectors import OpticalAgnParams
     from ggah_mod.sectors.galaxies import galaxy_defaults
-    ap = AgnParams() if ap is None else ap
-    rp = RadioParams() if rp is None else rp
+    # the goldens of 33459cc were computed at the defaults before run 137n
+    ap = agn_params_pre137n() if ap is None else ap
+    rp = radio_params_pre137n() if rp is None else rp
+    ob, tp = obscuration_params_pre137n(), torus_params_pre137n()
     gp = galaxy_defaults("zumandelbaum15") if gp is None else gp
     agn, split, radio = s["agn"], s["split"], s["radio"]
     torus, opt = s["torus"], s["agn_optical"]
     out = {}
     out["xlf_hard"] = agn.xlf(field, ap, gp)[1]
-    out["xlf_soft_split"] = split.xlf(field, ap, gp, band="soft")[1]
-    out["xlf_aird15"] = split.xlf(field, ap, gp, observed="aird15")[1]
+    out["xlf_soft_split"] = split.xlf(field, ap, gp, band="soft", obsc=ob)[1]
+    out["xlf_aird15"] = split.xlf(field, ap, gp, observed="aird15", obsc=ob)[1]
     out["n_sat"] = agn.satellite_occupation(field, ap, gp)
     out["l_sat"] = agn.satellite_occupation(field, ap, gp, power=1)
     n_cen, lx_cen = agn.occupation(field, ap, gp)
@@ -55,12 +58,12 @@ def compute(field, s, ap=None, rp=None, gp=None) -> dict:
     out["validity_n_agn"] = agn.validity_cost(field, ap, gp, quantity="n_agn")
     out["bhmf_active"] = split.active_bhmf(
         field, jnp.linspace(6.0, 10.0, 9), ap, gp, type1=False)
-    out["wise_occ"] = torus.wise_occupation(field, ap, gp, TorusParams())
-    out["lf_6um"] = torus.luminosity_function_6um(field, ap, gp)[1]
-    oc, osat = opt.occupation(field, ap, gp, OpticalAgnParams(),
+    out["wise_occ"] = torus.wise_occupation(field, ap, gp, tp, ob)
+    out["lf_6um"] = torus.luminosity_function_6um(field, ap, gp, tp, ob)[1]
+    oc, osat = opt.occupation(field, ap, gp, OpticalAgnParams(), ob,
                               m1450_max=-22.0)
     out["opt_n_cen"], out["opt_n_sat"] = oc, osat
-    out["lf_1450"] = opt.luminosity_function_1450(field, ap, gp)[1]
+    out["lf_1450"] = opt.luminosity_function_1450(field, ap, gp, None, ob)[1]
     out["radio_occ"] = radio.occupation(field, rp, ap, gp, 23.0)
     out["radio_occ_cen"] = radio.occupation(field, rp, ap, gp, 23.0,
                                             satellites=False)

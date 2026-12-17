@@ -8,6 +8,7 @@ cycle must be the black-hole mass function; the type-1 weight is a fraction
 that falls as the obscured fraction rises; and every new output has the
 derivative of a central difference in every AGN and obscuration parameter.
 """
+from agn_pre137n import agn_params_pre137n, obscuration_params_pre137n
 import numpy as np
 import pytest
 
@@ -47,7 +48,7 @@ def field():
 class TestTheMarginalIsTheLuminosityDistribution:
     @pytest.mark.parametrize("kbol", KBOL)
     def test_the_integral_over_mbh_is_the_fixed_mstar_distribution(self, kbol):
-        sec, p = _sector(kbol), A.AgnParams()
+        sec, p = _sector(kbol), agn_params_pre137n()
         _, joint = sec.joint_mbh_lx(MSTARS, p, z=0.3)
         marg = np.asarray(jnp.sum(joint, axis=1) * sec.dlam)
         ref = np.asarray(sec.p_active_loglx_given_mstar(MSTARS, p, z=0.3))
@@ -57,14 +58,14 @@ class TestTheMarginalIsTheLuminosityDistribution:
         assert np.max(np.abs(marg - ref)) < 1e-12 * ref.max()
 
     def test_it_is_the_satellites_kernel(self, field):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         lg_ms, _, prob = sec._satellite_kernel(field, p, GP)
         np.testing.assert_array_equal(
             np.asarray(prob),
             np.asarray(sec.p_active_loglx_given_mstar(lg_ms, p, z=field.z)))
 
     def test_a_caller_grid_on_the_nodes_is_the_native_grid(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         # at the defaults, (mean + x_k) - mean lands one ulp beyond the
         # outermost node at this stellar mass
         mb, joint = sec.joint_mbh_lx(11.5, p, z=0.3)
@@ -78,7 +79,7 @@ class TestTheMarginalIsTheLuminosityDistribution:
         Gaussian of width sig_bh, truncated at 2.26 dex: at the default
         sig_bh = 0.314 the truncation narrows it by 1.3e-11 (1.1e-3 at 1.4.0's
         0.597)."""
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         mean, std = sec.selected_mbh_moments(MSTARS, None, None, p, z=0.3,
                                              type1=False)
         np.testing.assert_allclose(np.asarray(mean),
@@ -91,7 +92,7 @@ class TestTheMarginalIsTheLuminosityDistribution:
         assert truncated / p.sig_bh - 1.0 == pytest.approx(-1.32e-11, abs=2e-13)
 
     def test_no_galaxy_below_the_cut_hosts_one(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         _, joint = sec.joint_mbh_lx(jnp.array([7.9, 8.0]), p, z=0.3)
         assert float(jnp.max(joint[0])) == 0.0 and float(jnp.max(joint[1])) > 0.0
         assert float(jnp.max(sec.p_active_loglx_given_mstar(7.9, p))) == 0.0
@@ -101,7 +102,7 @@ class TestTheMarginalIsTheLuminosityDistribution:
 
 class TestTheSample:
     def test_type1_is_a_fraction_of_the_active(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         _, every = sec.joint_mbh_lx(MSTARS, p, z=0.3)
         _, t1 = sec.joint_mbh_lx(MSTARS, p, z=0.3, type1=True)
         live = np.asarray(every) > 0.0
@@ -115,10 +116,10 @@ class TestTheSample:
     ])
     def test_more_obscuration_fewer_type1(self, name, values):
         """Each sequence raises the obscured fraction at every luminosity."""
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         n, f_obs = [], []
         for v in values:
-            o = A.ObscurationParams().replace(**{name: v})
+            o = obscuration_params_pre137n().replace(**{name: v})
             _, j = sec.joint_mbh_lx(10.5, p, z=0.3, type1=True, obsc=o)
             n.append(float(jnp.sum(j)))
             f_obs.append(np.asarray(A.obscured_fraction(sec.loglx, 0.3, o)))
@@ -128,12 +129,12 @@ class TestTheSample:
     def test_type1_needs_the_split(self):
         sec = A.AgnSector(GAL, calibration="off")
         with pytest.raises(ValueError, match="obscuration='split'"):
-            sec.selected_mbh_moments(10.5, 43.0, 44.0, A.AgnParams())
-        mb, j = sec.joint_mbh_lx(10.5, A.AgnParams())
+            sec.selected_mbh_moments(10.5, 43.0, 44.0, agn_params_pre137n())
+        mb, j = sec.joint_mbh_lx(10.5, agn_params_pre137n())
         assert j.shape == (mb.shape[0], sec.loglx.size)
 
     def test_a_flux_limit_is_a_threshold_at_the_unabsorbed_luminosity(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         z, band = 0.5, (0.5, 2.0)
         d_cm = (float(jnp.atleast_1d(luminosity_distance(z, PLANCK18))[0])
                 / PLANCK18.h * C.MPC_CM)
@@ -151,7 +152,7 @@ class TestTheSample:
             sec.joint_mbh_lx(10.5, p, z=z, flux_limit=True)
 
     def test_a_luminosity_selected_sample_holds_heavier_black_holes(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         mean, std = sec.selected_mbh_moments(10.5, 44.0, None, p, z=0.3)
         assert float(mean) > float(A.mbh_powell(10.5, p)) + 0.2
         assert float(std) < p.sig_bh
@@ -160,7 +161,7 @@ class TestTheSample:
     def test_the_moments_are_those_of_the_joint_on_the_luminosity_grid(self, kbol):
         """Two quadratures of one distribution: on the nodes of the kernel,
         and on the luminosity grid, interpolated (measured: 6e-5 dex)."""
-        sec, p, o = _sector(kbol), A.AgnParams(), A.ObscurationParams()
+        sec, p, o = _sector(kbol), agn_params_pre137n(), obscuration_params_pre137n()
         mean, std = sec.selected_mbh_moments(10.5, 43.0, 44.0, p, z=0.3, obsc=o)
         mb, j = sec.joint_mbh_lx(10.5, p, z=0.3, type1=True, obsc=o)
         w = jnp.sum(j * sec._sample_weight(sec.loglx, p, z=0.3, lx_lo=43.0,
@@ -171,7 +172,7 @@ class TestTheSample:
         assert float(std) == pytest.approx(float(s), abs=2e-4)
 
     def test_a_measurement_error_adds_in_quadrature(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         m0, s0 = sec.selected_mbh_moments(10.5, 43.0, 44.0, p, z=0.3)
         m1, s1 = sec.selected_mbh_moments(10.5, 43.0, 44.0, p, z=0.3,
                                           log10_mbh_error=0.35)
@@ -182,7 +183,7 @@ class TestTheSample:
 
 class TestTheType1Erdf:
     def test_it_is_a_distribution_and_the_sample_raises_lambda(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         lam, pdf = sec.type1_erdf(10.5, p, z=0.3, type1=False)
         assert float(jnp.sum(pdf) * sec.dlam) == pytest.approx(1.0, abs=1e-12)
         e = sec._erdf_pivot(p, 0.3)
@@ -196,14 +197,14 @@ class TestTheType1Erdf:
         assert mean_bright > mean_all + 0.3
 
     def test_per_galaxy_it_integrates_to_the_sample_fraction(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         _, pdf = sec.type1_erdf(10.5, p, z=0.3, lx_min=43.0, normalise=False)
         _, j = sec.joint_mbh_lx(10.5, p, z=0.3, type1=True, lx_min=43.0)
         n_grid = float(jnp.sum(j) * sec.dlam * sec.dlx)
         assert float(jnp.sum(pdf) * sec.dlam) == pytest.approx(n_grid, rel=1e-3)
 
     def test_a_mass_error_widens_it(self):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         lam, pdf = sec.type1_erdf(10.5, p, z=0.3, lx_min=42.0)
         _, wide = sec.type1_erdf(10.5, p, z=0.3, lx_min=42.0,
                                  log10_mbh_error=0.35)
@@ -221,14 +222,14 @@ class TestTheActiveMassFunction:
 
     @pytest.mark.parametrize("kbol", KBOL)
     def test_without_a_sample_or_a_duty_cycle_it_is_the_bhmf(self, field, kbol):
-        sec, p = _sector(kbol), A.AgnParams()
+        sec, p = _sector(kbol), agn_params_pre137n()
         a = sec.active_bhmf(field, self.LGMBH, p, GP, type1=False,
                             with_duty=False)
         b = sec.black_hole_mass_function(field, self.LGMBH, p, GP)
         np.testing.assert_allclose(np.asarray(a), np.asarray(b), rtol=1e-12)
 
     def test_each_cut_removes_black_holes(self, field):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         every = sec.black_hole_mass_function(field, self.LGMBH, p, GP)
         active = sec.active_bhmf(field, self.LGMBH, p, GP, type1=False)
         bright = sec.active_bhmf(field, self.LGMBH, p, GP, type1=False,
@@ -252,7 +253,7 @@ class TestTheActiveMassFunction:
         0.597, 7e-5 with the kernel's grid widened to 3.76 dex.  At the
         defaults' 0.314 the truncation is 6e-13 of the Gaussian, and the two
         counts agree to 4.3e-5 (4.8e-5 on the widened grid)."""
-        sec, p = _sector(kbol), A.AgnParams(**params)
+        sec, p = _sector(kbol), agn_params_pre137n(**params)
         lg = jnp.linspace(2.0, 12.5, 841)
         n_bh = float(jnp.trapezoid(sec.active_bhmf(field, lg, p, GP,
                                                    type1=False, lx_min=42.5),
@@ -263,7 +264,7 @@ class TestTheActiveMassFunction:
         assert n_bh == pytest.approx(n_xlf, rel=2e-3)
 
     def test_the_central_conditional_rebuilds_the_central_kernel(self, field):
-        sec, p = _sector(), A.AgnParams()
+        sec, p = _sector(), agn_params_pre137n()
         sig_ms = sec.sigma_mstar(jnp.log10(field.m), GP, h=field.cosmo.h)
         beta, tau = sec._central_bh_conditional(p, sig_ms)
         sig_lm = sec._sigma_lm(p, sig_ms)
@@ -278,7 +279,7 @@ class TestTheActiveMassFunction:
 
 # ---------------------------------------------------------------- derivatives
 def _theta():
-    return ravel_pytree((A.AgnParams(), A.ObscurationParams()))
+    return ravel_pytree((agn_params_pre137n(), obscuration_params_pre137n()))
 
 
 def _central_differences(f, theta, h=1e-5):
@@ -345,7 +346,7 @@ class TestTheDerivativesAreCentralDifferences:
         entry whose argument t - x_k is within 1e-4 dex of a node, or whose t
         is within 1e-4 dex of the kernel's ends, has two one-sided slopes and
         is left out; the steps move t by at most 8e-6 dex."""
-        sec, p, theta, unravel = self.SEC, A.AgnParams(), *_theta()
+        sec, p, theta, unravel = self.SEC, agn_params_pre137n(), *_theta()
         t = (sec.loglx - jnp.log10(A.LBOL_COEF / p.k_bol)
              - A.mbh_powell(10.5, p) - A._lstar_tilt(10.5, p))
         x, _ = sec._gauss_nodes(p.sig_bh)

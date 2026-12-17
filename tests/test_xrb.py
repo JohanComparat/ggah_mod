@@ -4,6 +4,7 @@ The binaries are Lehmer et al. (2016) Eq. 15 at their Table 3 coefficients,
 the star-formation rate is Speagle et al. (2014) Eq. 28, and the stacked
 luminosity adds the AGN sector's mean at fixed stellar mass.
 """
+from agn_pre137n import agn_params_pre137n, obscuration_params_pre137n
 import math
 
 import numpy as np
@@ -108,14 +109,14 @@ class TestStackedLx:
                                    np.asarray(c["total"]), rtol=1e-15)
 
     def test_the_agn_term_is_the_mean_of_the_fixed_mstar_distribution(self):
-        agn, ap = _agn(), A.AgnParams()
-        c = X.stacked_lx(self.MS, Z, agn=agn, components=True)
+        agn, ap = _agn(), agn_params_pre137n()
+        c = X.stacked_lx(self.MS, Z, agn=agn, agn_params=ap, components=True)
         prob = agn.p_active_loglx_given_mstar(self.MS, ap, z=Z)
         ref = jnp.sum(prob * 10.0 ** agn.loglx, axis=-1) * agn.dlx
         np.testing.assert_allclose(np.asarray(c["agn"]), np.asarray(ref),
                                    rtol=1e-13)
         f_s = 0.3
-        sat = X.stacked_lx(self.MS, Z, agn=agn, satellite_fraction=f_s,
+        sat = X.stacked_lx(self.MS, Z, agn=agn, agn_params=ap, satellite_fraction=f_s,
                            components=True)["agn"]
         np.testing.assert_allclose(
             np.asarray(sat), np.asarray(ref * (1 - f_s + f_s * ap.f_duty_sat)),
@@ -141,7 +142,7 @@ class TestStackedLx:
         and the nuclei are 23 times the binaries at 10^10 Msun and 34 times at
         10^11; at kbol='constant' and the parameters of 1.4.0, 8.15, 18 and
         60."""
-        ap = A.AgnParams(**params)
+        ap = agn_params_pre137n(**params)
         c = X.stacked_lx(jnp.array([7.9, 10.0, 11.0]), Z,
                          agn=_agn(kbol=kbol), agn_params=ap, components=True)
         assert float(c["agn"][0]) == 0.0
@@ -180,8 +181,8 @@ def test_the_derivatives_are_central_differences():
     """In the seven XRB, twenty AGN and nine obscuration parameters, at the
     defaults, in the soft band (the AGN band factor included)."""
     agn = _agn(n_lam=96, n_lx=160)
-    theta, unravel = ravel_pytree((X.XrbParams(), A.AgnParams(),
-                                   A.ObscurationParams()))
+    theta, unravel = ravel_pytree((X.XrbParams(), agn_params_pre137n(),
+                                   obscuration_params_pre137n()))
     ms = jnp.array([9.0, 10.0, 11.0])
 
     def out(t):

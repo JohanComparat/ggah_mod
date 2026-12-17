@@ -7,6 +7,7 @@ satellite tilts move the satellite fractions the way they say; and the
 gradients agree with finite differences.
 """
 
+from agn_pre137n import agn_params_pre137n, radio_params_pre137n, torus_params_pre137n
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -211,12 +212,12 @@ class TestTheQuenchedHostTerm:
         from ggah_mod.sectors.galaxies import GalaxyParams
         field, s = chain
         gp = galaxy_defaults("zumandelbaum15")
-        f0, b0 = _sat_fraction(field, s["agn"], AgnParams(), gp)
-        f1, b1 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5), gp)
+        f0, b0 = _sat_fraction(field, s["agn"], agn_params_pre137n(), gp)
+        f1, b1 = _sat_fraction(field, s["agn"], agn_params_pre137n(log10_a_q=-0.5), gp)
         assert float(b1) < float(b0) and float(f1) < float(f0)
         ls10 = {**gp, **{k: GalaxyParams._PARAMS[k].default
                          for k in ("lg_mh_qc", "mu_c", "lg_mh_qs", "mu_s")}}
-        f2, b2 = _sat_fraction(field, s["agn"], AgnParams(log10_a_q=-0.5),
+        f2, b2 = _sat_fraction(field, s["agn"], agn_params_pre137n(log10_a_q=-0.5),
                                ls10)
         assert float(b2) < float(b0) and float(f2) > float(f0)
 
@@ -229,7 +230,7 @@ class TestTheQuenchedHostTerm:
         from ggah_mod.sectors.agn import _log10_a_q, host_duty_ratio
         field, s = chain
         agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
-        p = AgnParams(log10_a_q=-0.5, log10_a_q_mslope=slope)
+        p = agn_params_pre137n(log10_a_q=-0.5, log10_a_q_mslope=slope)
         lg, dn_c, dn_s, f_bar = agn.host_population(field, gp)
         gal = agn.galaxies
         a = _log10_a_q(p, lg[:, None])
@@ -242,7 +243,7 @@ class TestTheQuenchedHostTerm:
         n_d = field.integrate(w * (dn_c * d_c + dn_s * d_s), axis=-1)
         ok = np.asarray(n) > 1e-12 * float(np.max(n))
         np.testing.assert_allclose(np.asarray(n_d)[ok], np.asarray(n)[ok], rtol=1e-12)
-        n0 = agn.satellite_occupation(field, AgnParams(log10_a_q=-0.5), gp)
+        n0 = agn.satellite_occupation(field, agn_params_pre137n(log10_a_q=-0.5), gp)
         n1 = agn.satellite_occupation(field, p, gp)
         assert not np.allclose(np.asarray(n0), np.asarray(n1))
 
@@ -252,7 +253,7 @@ class TestTheQuenchedHostTerm:
         lgm = jnp.log10(field.m)
         gp = galaxy_defaults("zumandelbaum15")
         with pytest.raises(ValueError, match="field"):
-            s["agn"].p_active_loglx_given_m(lgm, AgnParams(log10_a_q=-0.5), gp,
+            s["agn"].p_active_loglx_given_m(lgm, agn_params_pre137n(log10_a_q=-0.5), gp,
                                             h=field.cosmo.h, z=field.z)
 
     def test_the_gradient_matches_finite_differences(self, chain):
@@ -262,7 +263,7 @@ class TestTheQuenchedHostTerm:
 
         def n_sat(x):
             return field.number_density(
-                agn.satellite_occupation(field, AgnParams(log10_a_q=x), gp))
+                agn.satellite_occupation(field, agn_params_pre137n(log10_a_q=x), gp))
 
         x0, eps = -0.5, 1e-4
         fd = (n_sat(x0 + eps) - n_sat(x0 - eps)) / (2 * eps)
@@ -271,7 +272,7 @@ class TestTheQuenchedHostTerm:
 
         def n_sat_tilt(x):
             return field.number_density(agn.satellite_occupation(
-                field, AgnParams(log10_a_q=-0.5, log10_a_q_mslope=x), gp))
+                field, agn_params_pre137n(log10_a_q=-0.5, log10_a_q_mslope=x), gp))
 
         fd = (n_sat_tilt(-1.0 + eps) - n_sat_tilt(-1.0 - eps)) / (2 * eps)
         np.testing.assert_allclose(jax.grad(n_sat_tilt)(-1.0), fd, rtol=1e-6)
@@ -307,18 +308,18 @@ class TestTheSatelliteHaloMassTilt:
         from ggah_mod.sectors.agn import halo_mass_suppression
         field, s = chain
         agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
-        n0 = agn.satellite_occupation(field, AgnParams(), gp)
-        n1 = agn.satellite_occupation(field, AgnParams(gamma_sat=0.5), gp)
+        n0 = agn.satellite_occupation(field, agn_params_pre137n(), gp)
+        n1 = agn.satellite_occupation(field, agn_params_pre137n(gamma_sat=0.5), gp)
         t = halo_mass_suppression(jnp.log10(field.m), 0.5, 13.0)
         ok = np.asarray(n0) > 1e-30
         np.testing.assert_allclose(np.asarray(n1)[ok],
                                    np.asarray(n0 * t)[ok], rtol=1e-12)
-        fb = [_sat_fraction(field, agn, AgnParams(gamma_sat=g), gp)
+        fb = [_sat_fraction(field, agn, agn_params_pre137n(gamma_sat=g), gp)
               for g in (0.0, 0.5, 1.0)]
         f, b = [float(x[0]) for x in fb], [float(x[1]) for x in fb]
         assert f[0] > f[1] > f[2] and b[0] > b[1] > b[2]
         # A higher pivot suppresses less.
-        f_hi = float(_sat_fraction(field, agn, AgnParams(
+        f_hi = float(_sat_fraction(field, agn, agn_params_pre137n(
             gamma_sat=0.5, lg_mh_sat_pivot=14.0), gp)[0])
         assert f[1] < f_hi < f[0]
 
@@ -332,20 +333,20 @@ class TestTheSatelliteHaloMassTilt:
         def sats(ap):
             _, n_o = o.occupation(field, ap, gp, OpticalAgnParams(),
                                   m1450_max=-22.0)
-            n_t = (t.wise_occupation(field, ap, gp, TorusParams())
-                   - t.wise_occupation(field, ap, gp, TorusParams(),
+            n_t = (t.wise_occupation(field, ap, gp, torus_params_pre137n())
+                   - t.wise_occupation(field, ap, gp, torus_params_pre137n(),
                                        satellites=False))
             return float(nd(n_o)), float(nd(n_t))
 
-        base = sats(AgnParams())
-        for ap in (AgnParams(gamma_sat=0.5), AgnParams(log10_a_q=-0.5)):
+        base = sats(agn_params_pre137n())
+        for ap in (agn_params_pre137n(gamma_sat=0.5), agn_params_pre137n(log10_a_q=-0.5)):
             moved = sats(ap)
             assert moved[0] != base[0] and moved[1] != base[1]
         # The tilt depends on the host alone, so per host it is exact.
         from ggah_mod.sectors.agn import halo_mass_suppression
-        _, n0 = o.occupation(field, AgnParams(), gp, OpticalAgnParams(),
+        _, n0 = o.occupation(field, agn_params_pre137n(), gp, OpticalAgnParams(),
                              m1450_max=-22.0)
-        _, n1 = o.occupation(field, AgnParams(gamma_sat=0.5), gp,
+        _, n1 = o.occupation(field, agn_params_pre137n(gamma_sat=0.5), gp,
                              OpticalAgnParams(), m1450_max=-22.0)
         t = halo_mass_suppression(jnp.log10(field.m), 0.5, 13.0)
         ok = np.asarray(n0) > 1e-30
@@ -359,11 +360,11 @@ class TestTheSatelliteHaloMassTilt:
 
         def n_sat(x):
             return field.number_density(s["agn"].satellite_occupation(
-                field, AgnParams(gamma_sat=x), gp))
+                field, agn_params_pre137n(gamma_sat=x), gp))
 
         def n_sat_pivot(x):
             return field.number_density(s["agn"].satellite_occupation(
-                field, AgnParams(gamma_sat=0.5, lg_mh_sat_pivot=x), gp))
+                field, agn_params_pre137n(gamma_sat=0.5, lg_mh_sat_pivot=x), gp))
 
         eps = 1e-4
         fd = (n_sat_pivot(13.0 + eps) - n_sat_pivot(13.0 - eps)) / (2 * eps)
@@ -380,7 +381,7 @@ class TestTheSatelliteHaloMassTilt:
 def _radio(field, s, rp, gp):
     r = s["radio"]
     from ggah_mod.sectors import AgnParams
-    ap = AgnParams()
+    ap = agn_params_pre137n()
     n_all = r.occupation(field, rp, ap, gp, r.log10_l150_min)
     n_cen = r.occupation(field, rp, ap, gp, r.log10_l150_min, satellites=False)
     nd = field.number_density
@@ -394,9 +395,9 @@ class TestTheJetHostTerms:
         from ggah_mod.sectors import RadioParams
         field, s = chain
         gp = galaxy_defaults("zumandelbaum15")
-        f0, b0 = _radio(field, s, RadioParams(), gp)
-        f1, b1 = _radio(field, s, RadioParams(f_sat_rl=0.3), gp)
-        f2, _ = _radio(field, s, RadioParams(gamma_sat_rl=0.5), gp)
+        f0, b0 = _radio(field, s, radio_params_pre137n(), gp)
+        f1, b1 = _radio(field, s, radio_params_pre137n(f_sat_rl=0.3), gp)
+        f2, _ = _radio(field, s, radio_params_pre137n(gamma_sat_rl=0.5), gp)
         assert f1 < f0 and b1 < b0 and f2 < f0
 
     def test_kappa_puts_jets_at_the_centres_of_massive_haloes(self, chain):
@@ -408,13 +409,13 @@ class TestTheJetHostTerms:
         from ggah_mod.sectors import AgnParams, RadioParams
         field, s = chain
         gp = galaxy_defaults("zumandelbaum15")
-        f0, b0 = _radio(field, s, RadioParams(), gp)
-        f1, b1 = _radio(field, s, RadioParams(kappa_rl=0.5), gp)
+        f0, b0 = _radio(field, s, radio_params_pre137n(), gp)
+        f1, b1 = _radio(field, s, radio_params_pre137n(kappa_rl=0.5), gp)
         assert f1 < f0
         r = s["radio"]
-        c0 = r.occupation(field, RadioParams(), AgnParams(), gp, 23.0,
+        c0 = r.occupation(field, radio_params_pre137n(), agn_params_pre137n(), gp, 23.0,
                           satellites=False)
-        c1 = r.occupation(field, RadioParams(kappa_rl=0.5), AgnParams(), gp,
+        c1 = r.occupation(field, radio_params_pre137n(kappa_rl=0.5), agn_params_pre137n(), gp,
                           23.0, satellites=False)
         lgm = np.log10(np.asarray(field.m))
         ratio = np.asarray(c1 / c0)
@@ -426,7 +427,7 @@ class TestTheJetHostTerms:
         from ggah_mod.sectors import RadioParams
         from ggah_mod.sectors.agn import capped_boost, halo_mass_suppression
         field, s = chain
-        r, p = s["radio"], RadioParams(kappa_rl=2.0)
+        r, p = s["radio"], radio_params_pre137n(kappa_rl=2.0)
         f_rl = r.f_rl(r.lg_ms, p, field.z)
         lgm = jnp.log10(field.m)
         boost = halo_mass_suppression(lgm, -p.kappa_rl, p.lg_mh_rl_pivot)
@@ -442,7 +443,7 @@ class TestTheJetHostTerms:
         field, s = chain
         r, gp = s["radio"], galaxy_defaults("zumandelbaum15")
         _, dn = r.stellar_mass_distribution(field, gp)
-        _, dn_j = r.jet_distribution(field, RadioParams(**kw), gp)
+        _, dn_j = r.jet_distribution(field, radio_params_pre137n(**kw), gp)
         w = field.dndm[None, :]
         n = np.asarray(field.integrate(w * dn.T, axis=-1))
         n_j = np.asarray(field.integrate(w * dn_j.T, axis=-1))
@@ -460,7 +461,7 @@ class TestTheJetHostTerms:
         r, gp = s["radio"], galaxy_defaults("zumandelbaum15")
 
         def bias(x):
-            occ = r.occupation(field, RadioParams(**{name: x}), AgnParams(), gp,
+            occ = r.occupation(field, radio_params_pre137n(**{name: x}), agn_params_pre137n(), gp,
                                r.log10_l150_min)
             return field.effective_bias(occ)
 

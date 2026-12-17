@@ -2,6 +2,23 @@
 
 ## Unreleased (feature/shmr-highmass)
 
+**The AGN, obscuration, torus and radio defaults are the maximum a posteriori point of run 137n.**
+Run 137n is the multi-band joint fit of the calibration repository (`scripts/137n_agn_final_joint_fit.py`, `leauthaud` variant): the X-ray, optical, mid-infrared and radio censuses, the AGN biases, the lensing satellite fraction of Leauthaud et al. (2015), and the black-hole mass function of Greene, Strader & Ho (2020) with a 0.3 dex systematic in quadrature; it has −ln P = 709.3.
+41 defaults change; among them `mu_bh` = 7.479, `al_bh` = 1.866, `sig_bh` = 0.386, `log10_lstar` = −1.801, `delta1` = 0.072, `delta2` = 1.588, `f_duty_sat` = 1.0, `gam_lam` = 5.922, `gam_lam_hi` = −4.616, `rho` = −0.406, `ObscurationParams.f_thick` = 0.462 and `log10_mbh_mh_slope` = 1.365.
+The fit holds `f_faint_norm`, `l_blend_z_amp`, `lg_mh_rl_pivot`, `sig_l6` and `sig_uv` on a bound of its box, and `f_duty_sat` at 1.
+The constant `agn.F_THICK` stays 0.3 (Comparat et al. 2019).
+Each value is stated once in the dataclass and once in its `_PARAMS` entry, and both carry the new number.
+
+**The black-hole mass of a central reads its halo by default, so it needs the field.**
+With `log10_mbh_mh_slope` ≠ 0, `AgnSector.mean_mbh`, `p_loglx_given_m` and every method that forms a central's black-hole mass need `field=`, the field whose mass grid is `log10m`; without it they raise `ValueError`.
+Every caller inside this package passes it.
+
+**Four boxes widen to those of the run-137n fit.**
+`gam_lam_hi` (−10, 8), `al_bh` (0, 3) and `delta2` (1, 6) in `AgnParams`, and `delta1_j` (−3, 2) in `RadioParams`; the defaults of `gam_lam_hi` and `delta1_j` lie outside the earlier boxes.
+
+**Tests written for the earlier defaults keep them.**
+`tests/agn_pre137n.py` holds the AGN, obscuration, radio and torus defaults before this change; tests of a mechanism (null settings, goldens, reference implementations) build their parameters from it, and tests of the shipped values read the classes.
+
 **A high-mass slope change of the Zu & Mandelbaum SHMR, `delta_hi`. Off by default; every number is unchanged bit for bit.**
 `sham.mh_from_mstar_zu15` adds $\delta_{\rm hi}\max[0, \log_{10}M_* - 11.0]$ ($h^{-2}M_\odot$, `sham.LG_MSTAR_HI`) to Eq. 19, so that centrals above $10^{11.34}\,M_\odot$ can sit in more massive haloes than Eq. 19 allows.
 `mstar_from_mh_zu15`, `n_cen_zu15`, `n_sat_zu15` and the four `zumandelbaum16` occupations take it as a keyword, default 0; `GalaxyParams.delta_hi` declares it, with the box (−0.5, 3) and a flat prior.

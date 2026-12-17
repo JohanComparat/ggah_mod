@@ -14,6 +14,7 @@ The claim is checkable, and this file checks it three ways:
 3. **The dependency graph is acyclic**, and the four places a cycle could form
    are each closed by a naming or an ownership rule.
 """
+from agn_pre137n import agn_params_pre137n
 import importlib
 import inspect
 import pkgutil
@@ -67,7 +68,7 @@ class TestTheSectorsArePeers:
             A.AgnSector()
         from ggah_mod.sectors.galaxies import GalaxySector, galaxy_defaults
         w = A.AgnSector(GalaxySector("zumandelbaum15")).weights(
-            field, A.AgnParams(), galaxy_defaults("zumandelbaum15"))
+            field, agn_params_pre137n(), galaxy_defaults("zumandelbaum15"))
         assert np.all(np.isfinite(np.asarray(w.w_point)))
 
     def test_no_sector_builds_a_mass_grid(self):
@@ -101,10 +102,10 @@ class TestTheGraphIsADag:
         # occupation -> M_*
         m_star = jnp.power(10.0, _GAL.log10_mstar(lm, _GP, h=field.cosmo.h))
         # agn -> L_X, from the occupation's own stellar masses
-        l_x = A.AgnSector(_GAL).l_x_agn(field, A.AgnParams(), _GP)
+        l_x = A.AgnSector(_GAL).l_x_agn(field, agn_params_pre137n(), _GP)
         # energetics -> f_retained (BARYONS, stars included)
         f_b = PLANCK18.Omega_b / PLANCK18.Omega_m
-        m_bh = A.AgnSector(_GAL).mean_mbh(lm, A.AgnParams(), _GP,
+        m_bh = A.AgnSector(_GAL).mean_mbh(lm, agn_params_pre137n(), _GP,
                                          h=field.cosmo.h)
         f_ret = E.f_retained_energy(field.m, Z, PLANCK18, m_star, f_b,
                                     m_bh=m_bh)
@@ -235,9 +236,9 @@ class TestTheWholeLayerUnderJitAndGrad:
             fl = make_field(cosmo, DIFFERENTIABLE, pk, z=Z)
             lm = jnp.log10(fl.m)
             m_star = jnp.power(10.0, _GAL.log10_mstar(lm, _GP, h=cosmo.h))
-            l_x = A.AgnSector(_GAL).l_x_agn(fl, A.AgnParams(), _GP)
+            l_x = A.AgnSector(_GAL).l_x_agn(fl, agn_params_pre137n(), _GP)
             f_b = cosmo.Omega_b / cosmo.Omega_m
-            m_bh = A.AgnSector(_GAL).mean_mbh(lm, A.AgnParams(), _GP,
+            m_bh = A.AgnSector(_GAL).mean_mbh(lm, agn_params_pre137n(), _GP,
                                              h=cosmo.h)
             f_ret = E.f_retained_energy(fl.m, Z, cosmo, m_star, f_b,
                                         m_bh=m_bh)
@@ -259,9 +260,9 @@ class TestTheWholeLayerUnderJitAndGrad:
             fl = make_field(cosmo, DIFFERENTIABLE, pk, z=Z)
             lm = jnp.log10(fl.m)
             m_star = jnp.power(10.0, _GAL.log10_mstar(lm, _GP, h=cosmo.h))
-            l_x = A.AgnSector(_GAL).l_x_agn(fl, A.AgnParams(), _GP)
+            l_x = A.AgnSector(_GAL).l_x_agn(fl, agn_params_pre137n(), _GP)
             f_b = cosmo.Omega_b / cosmo.Omega_m
-            m_bh = A.AgnSector(_GAL).mean_mbh(lm, A.AgnParams(), _GP,
+            m_bh = A.AgnSector(_GAL).mean_mbh(lm, agn_params_pre137n(), _GP,
                                              h=cosmo.h)
             f_ret = E.f_retained_energy(fl.m, Z, cosmo, m_star, f_b,
                                         m_bh=m_bh)
