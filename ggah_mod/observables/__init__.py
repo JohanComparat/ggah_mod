@@ -38,9 +38,11 @@ from .kernels import (
 from .limber import c_ell, limber_k
 from .spec import (
     Cl, DeltaSigma, ObservableSpec, Plan, Statistic, TauKsz, WTheta, Wp,
-    Xi,
+    Xi, XiMultipole,
     make_model,
 )
+from .redshift_space import wp_redshift_space, xi_multipoles
+from .nonlimber import non_limber_correction
 from .real_space import (
     compensated_aperture, delta_sigma, delta_sigma_via_abel, sigma,
     sigma_electrons, tau_ksz, tau_ksz_cap, CAP_OUTER,
@@ -68,4 +70,7 @@ __all__ = [
     # the declarative spec
     "Statistic", "Wp", "DeltaSigma", "Xi", "TauKsz", "Cl", "WTheta",
     "ObservableSpec", "Plan", "make_model",
+    # redshift space and the non-Limber correction, both options
+    "XiMultipole", "wp_redshift_space", "xi_multipoles",
+    "non_limber_correction",
 ]

@@ -107,6 +107,69 @@ Several parameter reasons now quote what their papers state: Shaw et al. (2010) 
 `RadioSector.weights`, `TorusSector.weights` and `OpticalAgnSector.weights` give their weights, and `TorusSector.wise_occupation(satellites=False)` counts the centrals alone; its result now has the shape of the mass grid.
 The cooling time is a parameter of `HistoryParams`; deriving it from the gas profiles is open.
 
+## 1.8.1 (2026-12-15)
+
+**The AGN laws of halo mass read $M_{200{\rm m}}$ in every mass definition.**
+`eps_agn_dpl` and `e_agn_dpl` were fitted in $M_{200{\rm m}}$, and `f_retained_energy` applied them to the mass of the field's own definition.
+It now translates that mass to $M_{200{\rm m}}$ (NFW, `halos.mass_definitions.translate_mass`, at the field's concentration) before reading either law, and refuses another definition without `conc`; `HotGasDPM` always passes the field's concentration.
+At the default 200m nothing changes, bit for bit; for a 200c field the AGN coupling is read at a mass larger by at least 1.1.
+The constant `energetics.AGN_LAW_MDEF` names the definition.
+
+**The closure numbers of the docstrings, recomputed at the 1.7.0 defaults.**
+The closure's retained fraction is 7.6 times the sigmoid's gas fraction at $10^{12}\,h^{-1}{\rm M}_\odot$ and z = 0.202 (3.6 was quoted), and its hot gas 5.0 and 2.3 times the sigmoid's at $10^{12}$ and $10^{13}$ (0.93 and 1.7).
+With `catinella18` the neutral gas is 1.4% and 0.4% of the hot phase at $10^{13}$ and $10^{14}$ (2% and 0.3%).
+Adding the stars to the retained fraction no longer puts any halo above $f_{\rm b}$ at the defaults (56 of 256 nodes were quoted), and the neutral gas counted as expellable no longer makes the hot gas negative; the docstrings state the double count without those numbers.
+
+**The defaults of the intrinsic alignments.**
+`IaParams()` now gives $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$, the best fit adopted in Paper II, in place of the early-type fit of Fortuna et al. (2025), $5.74$ and $0.44$, which Wright et al. (2025) adopt as their prior.
+Every prediction with an `IntrinsicAlignmentSector` at its default parameters changes accordingly; passing `IaParams(a_ia=5.74, beta_m=0.44)` restores the earlier one.
+
+**The baryon split of the energy closure is the closure's own.**
+With `HotGasDPM(feedback="closure")`, `EjectaSector.split_from_gas` returns `BaryonSplit.from_retained` of the closure's retained fraction, with the closure's stars and neutral gas.
+It used to build the split from the DPM's gas mass at the pivot-normalised amplitude, whose level is that of the X-ray anchors: at the default parameters the profile held 0.99, 0.90 and 1.93 times the closure's hot gas at z = 0, 0.2 and 1, and the ejected fraction reached −0.14 of the halo mass at z = 1.
+It now stays positive (0.002 at the lowest, at z = 1), and the six fractions sum to $f_{\rm b}$ to $2\times10^{-8}$.
+- The mass and density views of a closure-coupled `HotGasDPM` hold the closure's hot gas at every mass (`amplitude_from_budget(..., normalise=False)`), so `gas:density` plus `ejecta:mass` closes on the split; the pressure and X-ray views are unchanged.
+- `HotGasDPM.closure_profile_ratio` returns the ratio of the two levels at the pivot mass.
+- `HotGasDPM.closure_stars` returns the stellar fractions the closure counts, those of `budget_stellar_mass`; the split books these, and refuses `f_star_cen`, `f_star_sat` or `f_cold` passed in closure mode.
+  `GalaxySector.stellar_fraction(satellites=True)` holds 0.41, 0.57, 0.71, 0.89 and 0.97 of them at $10^{11}$ to $10^{15}\,h^{-1}{\rm M}_\odot$.
+- `split_from_gas` takes `coldgas_params`, so a gas sector built with a cold-gas peer can be split.
+- `BaryonSplit.eta_ej` carries the ejection radius the closure charged for (`HotGasDPM.energetics.eta_ej`), and `EjectaSector.weights` refuses a split whose radius differs from its own `eta_ej`, so the gas sits where the closure paid to move it.
+- The closure itself, `feedback_budget` and every view with `feedback="none"` are unchanged.
+
+## 1.8.0 (2026-12-14)
+
+Three options put the clustering in redshift space; all are off by default, and with every one off each statistic is that of 1.7.7 bit for bit (`tests/test_options_off_is_177.py`, against arrays 1.7.7 wrote).
+
+**Redshift-space distortions of $w_p$ and of the correlation-function multipoles.**
+`wp(..., rsd=terms)` projects the redshift-space correlation function to $\pi_{\max}$ (`observables/redshift_space.py`), and `xi_multipoles(s, pk, terms, ells=...)` returns $\xi_0$, $\xi_2$ and $\xi_4$.
+`spectra.redshift_space_terms(field, a, b, sectors, params, f=..., model=...)` builds the terms; `f` and `model` have no default.
+`model="vdb13"` applies the Kaiser factors to the full one-halo plus two-halo $\xi_{ab}$, as van den Bosch et al. (2013, Eqs. 51--56) do, with $\beta_i = f/\bar b_i$ and $\bar b_i = \mathcal I_i(k_{\min})$; `model="halo"` applies them to the two-halo term only, with the scale-dependent $\mathcal I(k)$.
+Every multipole comes from the order-zero transform and its volume averages (Hamilton 1992), integrated to sixth order on the $\xi$ table: $4\times10^{-8}$ ($\bar\xi$) and $3\times10^{-7}$ ($\bar{\bar\xi}$) against a power law between 0.01 and 100 Mpc/h.
+With `model="halo"`, `fog=True` adds the fingers of God: one-halo pairs with a satellite move along the line of sight by a Gaussian of dispersion $\sigma_v(M)(1+z)/100E(z)$, or $\sqrt2$ times that for two satellites, with $\sigma_v$ from `sectors.kinematics.halo_velocity_dispersion`.
+
+- Against a direct integral over $k$ and $\mu$ of the Kaiser spectrum, $w_p^s/w_p^r$ agrees to $10^{-6}$ on both flavours.
+- Against CCL's `correlation_pi_sigma` at $z = 0.5$, $\beta = 0.4$ and $\pi_{\max} = 40$ Mpc/h, $w_p^s/w_p^r$ agrees to $8\times10^{-6}$ on CCL's spectrum and $6\times10^{-5}$ on each code's own; the multipoles agree with `correlation_multipole` to $10^{-4}$ between 2 and 80 Mpc/h.
+- For a `zheng07` sample at $z = 0.25$ ($\bar b = 1.16$, $f = 0.66$) and $\pi_{\max} = 40$ Mpc/h, `vdb13` puts $w_p$ above the real-space projection by $3.5\%$ at $r_p = 1.3$, $28\%$ at 11 and $77\%$ at 31 Mpc/h; `halo` agrees with it to two per cent of that excess, and the fingers of God lower $w_p$ by $0.03\%$ at $r_p = 0.1$ Mpc/h.
+- A Monte Carlo of pairs in an NFW halo agrees with the fingers-of-God term within its Poisson noise, for both kinds of pair.
+
+**A non-Limber and Kaiser correction to the $C_\ell$ of number counts.**
+`Cl(..., non_limber=True)` and `WTheta(..., non_limber=True)` add $C_\ell^{\rm NL} - C_\ell^{\rm L}$ of the linear two-halo term (Fang et al. 2020), and `rsd="kaiser"` its Kaiser term (`observables/nonlimber.py`), for number-counts kernels, below `non_limber_ell_max` (1000 by default).
+The transfer functions are FFTLog with the kernels $j_\ell$ and, new in `observables/transforms.py`, $j_\ell''$, on a logarithmic grid in $\chi$ of spacing $3\times10^{-4}$; they agree with direct quadrature to $9\times10^{-7}$ of their peak up to $\ell = 300$, top hats included, and the full $C_\ell$ agrees with a direct double integral to $10^{-4}$.
+
+- On smooth (photometric) shells the correction agrees with CCL's FKEM to $10^{-4}$ of $C_\ell$, and with CAMB's exact line of sight once CAMB's $0.2\%$ normalisation is removed.
+- On top-hat (spectroscopic) shells it agrees with CCL's FKEM at `fkem_Nchi = 30000` to $4\times10^{-4}$ of $C_\ell$; at CCL's default grid FKEM is off by up to $1.2\%$ at $\ell = 130$--300.
+- For the 2031 shells of Paper II Sec. 10, the exact linear $C_\ell$ with the Kaiser term differs from Limber by $+13.9$, $+3.0$, $-1.2$ and $-2.0\%$ at $\ell = 20$, 30, 50 and 130 in the 0.5--0.6 spectroscopic shell, and by $+15.0$, $+6.1$, $+1.7$ and $+0.1\%$ in the 0.5--0.6 photometric shell.
+
+**In the specification.**
+`Wp(..., rsd=, fog=)`, `XiMultipole(name, a, b, s, z=, ell=, rsd=)`, and `Cl`/`WTheta(..., non_limber=, rsd="kaiser", non_limber_ell_max=)`; `make_model(..., growth_rate=)` takes $f(z)$ as a callable, required when a statistic has `rsd` and refused otherwise, and reads `params["kinematics"]` for $b_v$ when it is there.
+`Statistic` gains five fields after its existing ones, `RadialKernel` a static `kind` after `name` (`number_counts` sets `"number_counts"`), and `spectra.pair` the split `pair_1h_by_velocity`; positional construction is unchanged.
+
+**Validation and timing** (`docs/validation_rsd.md`, `tools/validation/rsd/`).
+On Uchuu--UniverseMachine at $z = 0.25$, the measured $w_p^s/w_p^r$ of two stellar-mass thresholds agrees with both Kaiser models to $1.5\%$ at $\pi_{\max} = 100$ Mpc/h; at 40 (20) Mpc/h the models are 1--4 (3--8) per cent high beyond 10 Mpc/h, and below 1 Mpc/h at 20 Mpc/h only `halo` with the fingers of God follows the mock.
+`vdb13` reproduces the model curve of van den Bosch et al. (2013, Fig. 5) to 0.01.
+On `DIFFERENTIABLE`, through `make_model`, `vdb13` costs $\times0.94$ of the real-space $w_p$, `halo` $\times1.00$, `halo` with the fingers of God $\times2.16$, and the non-Limber correction $\times1.13$ of a 15-band Limber $C_\ell$ (on `ACCURATE` $\times0.98$, $\times1.00$, $\times1.34$ and $\times1.00$); the correction adds 15 s of compilation.
+`tests/test_timing_budgets.py` enforces these budgets with `GGAH_TIMING=1`.
+
 ## 1.7.7 (2026-12-04)
 
 **The Eddington-ratio distribution can be normalised at every stellar mass, as Paper II, Eq. (17) states.**

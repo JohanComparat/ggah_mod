@@ -886,7 +886,7 @@ By default only red galaxies align, the NLA-M model of {cite:t}`WrightStolznerAs
 $b_I$ is negative for a positive $A_{\rm IA}$, since galaxies align along the stretching axis of the tidal field and lensing shears them across it, so $P_{gI}$ subtracts from galaxy–galaxy lensing.
 There is no one-halo alignment term: $P_{II}$ inherits the one-halo term of the matter field.
 
-The defaults $A_{\rm IA} = 5.74$ and $\beta_M = 0.44$ are the early-type fit of {cite:t}`FortunaDvornikHoekstra_2025A&A...694A.322F`.
+The defaults $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$ are the best fit adopted in Paper II; the early-type fit of {cite:t}`FortunaDvornikHoekstra_2025A&A...694A.322F` is $5.74$ and $0.44$.
 $\Omega_{\rm m}^{\rm ref}$, $z_0$, $M_{h,{\rm piv}}$ and $L/L_0$ are conventions of the published amplitudes rather than physical parameters.
 $C_1\rho_{\rm crit} = 0.0134$ is a constant of the module, the literal of {cite:t}`JoachimiMandelbaumAbdalla_2011A&A...527A..26J` after {cite:t}`BrownTaylorHambly_2002MNRAS.333..501B`; CCL computes $0.0138768$ from $\rho_{\rm c,0}$ and scales by the sampled $\Omega_{\rm m}$, so an $A_{\rm IA}$ moved between the two codes changes by $3.6\%$.
 

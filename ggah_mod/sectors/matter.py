@@ -38,11 +38,7 @@ right rather than as a remainder.
 
 **Gas or baryons.** Every route in :mod:`~ggah_mod.sectors.energetics`
 saturates at :math:`f_b^{\rm cosmic}`, which reads as "every baryon retained",
-and a caller that adds :math:`f_\star` on top overcounts.
-At the default parameters and z = 0, the energy route then puts
-:math:`f_\star + f_{\rm gas}` above :math:`f_b^{\rm cosmic}` on 56 of the 256
-mass nodes of ``DIFFERENTIABLE``, worst by a factor :math:`1.041` at
-:math:`10^{16}\,M_\odot/h`: a halo holding 4% more baryons than exist.
+and a caller that adds :math:`f_\star` on top counts the stars twice.
 :class:`BaryonSplit` therefore has two constructors that take the two
 quantities by name: :meth:`~BaryonSplit.from_retained` for the energy closure,
 which predicts baryons, and :meth:`~BaryonSplit.from_hot` for the parametrised
@@ -211,6 +207,12 @@ class BaryonSplit:
         Not clipped: a negative value means the halo has been given more
         baryons than exist, which calls for different parameters, and a
         ``maximum`` would also kill the gradient.
+    eta_ej : float or None
+        The ejection radius :math:`r_{\rm ej}/R_\Delta` the energy closure
+        charged for, when the split is the closure's
+        (:meth:`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas`), so the
+        ejecta sector can place the gas at the same radius; ``None`` otherwise.
+        Static: it is fixed when the gas sector is built.
     """
 
     f_collisionless: jnp.ndarray
@@ -219,15 +221,16 @@ class BaryonSplit:
     f_star_sat: jnp.ndarray
     f_cold: jnp.ndarray
     f_ejected: jnp.ndarray
+    eta_ej: float | None = None
 
     # ----------------------------------------------------------------- pytree
     def tree_flatten(self):
         return ((self.f_collisionless, self.f_hot, self.f_star_cen,
-                 self.f_star_sat, self.f_cold, self.f_ejected), ())
+                 self.f_star_sat, self.f_cold, self.f_ejected), (self.eta_ej,))
 
     @classmethod
     def tree_unflatten(cls, aux, children):
-        return cls(*children)
+        return cls(*children, *aux)
 
     def replace(self, **kw) -> "BaryonSplit":
         """A copy with some fractions changed."""

@@ -43,6 +43,10 @@ from .spec import (
 from .tracers import (
     TRACERS, build_weights, matter_suppression, resolve, spectrum,
 )
+from .redshift_space import (
+    RSD_MODELS, RedshiftSpaceTerms, large_scale_bias, redshift_space_terms,
+    satellite_displacement, two_halo_amplitude_of,
+)
 
 __all__ = [
     # the static declarations
@@ -57,4 +61,7 @@ __all__ = [
     "two_halo_amplitude", "NEUTRINO_TWO_HALO", "neutrino_leg", "tracer_leg",
     # the registry
     "TRACERS", "build_weights", "resolve", "spectrum", "matter_suppression",
+    # redshift space, an option layer 5 reads
+    "RedshiftSpaceTerms", "redshift_space_terms", "large_scale_bias",
+    "two_halo_amplitude_of", "satellite_displacement", "RSD_MODELS",
 ]

@@ -39,12 +39,19 @@ from ..numerics import log_grid
 from .real_space import CAP_OUTER
 from ..spectra.spec import PkOptions
 
-__all__ = ["Statistic", "Wp", "DeltaSigma", "Xi", "TauKsz", "Cl", "WTheta",
-           "ObservableSpec", "Plan", "make_model", "KINDS",
+__all__ = ["Statistic", "Wp", "DeltaSigma", "Xi", "XiMultipole", "TauKsz",
+           "Cl", "WTheta", "ObservableSpec", "Plan", "make_model", "KINDS",
            "DEFAULT_WTHETA_ELL"]
 
 #: The statistics this layer knows how to compute.
-KINDS = ("wp", "delta_sigma", "xi", "tau_ksz", "cl", "wtheta")
+KINDS = ("wp", "delta_sigma", "xi", "tau_ksz", "cl", "wtheta", "xi_ell")
+
+#: The real-space statistics, each evaluated at its own redshift.
+_REAL_SPACE = ("wp", "delta_sigma", "xi", "tau_ksz", "xi_ell")
+
+#: ``kind -> the redshift-space options it accepts``.
+_RSD_OPTIONS = {"wp": ("vdb13", "halo"), "xi_ell": ("vdb13", "halo"),
+                "cl": ("kaiser",), "wtheta": ("kaiser",)}
 
 
 @dataclass(frozen=True)
@@ -72,6 +79,20 @@ class Statistic:
     #: Part of the spec, not a hidden default, because ``w(theta)`` inherits its
     #: accuracy from it.
     ell: tuple[float, ...] = ()
+    #: Redshift-space distortions: ``None`` (real space), ``"vdb13"`` or
+    #: ``"halo"`` for ``wp`` and ``xi_ell``, ``"kaiser"`` for ``cl`` and
+    #: ``wtheta`` with ``non_limber``.
+    rsd: str | None = None
+    #: Fingers of God, with ``rsd="halo"``.
+    fog: bool = False
+    #: For ``xi_ell``: the Legendre order, 0, 2 or 4.
+    multipole: int | None = None
+    #: For ``cl`` and ``wtheta``: add the non-Limber correction of
+    #: :mod:`~ggah_mod.observables.nonlimber` to number-counts pairs.
+    non_limber: bool = False
+    #: The multipole above which that correction is zero; ``None`` takes
+    #: :data:`~ggah_mod.observables.nonlimber.NON_LIMBER_ELL_MAX`.
+    non_limber_ell_max: float | None = None
 
     def __post_init__(self):
         if self.kind not in KINDS:
@@ -79,7 +100,8 @@ class Statistic:
                              f"one of {list(KINDS)}")
         if not self.x:
             raise ValueError(f"statistic {self.name!r} has an empty abscissa")
-        if self.kind in ("wp", "delta_sigma", "xi", "tau_ksz") \
+        self._check_options()
+        if self.kind in _REAL_SPACE \
                 and self.z is None:
             raise ValueError(
                 f"{self.name!r} is a real-space statistic and needs a `z`: it "
@@ -92,16 +114,71 @@ class Statistic:
                 f"kernel for each leg; they are what turn a 3D field into "
                 f"something on the sky, and lensing exists only as one.")
 
+    def _check_options(self):
+        """The 1.8.0 options: each on the kinds that have it, off elsewhere."""
+        allowed = _RSD_OPTIONS.get(self.kind, ())
+        if self.rsd is not None and self.rsd not in allowed:
+            raise ValueError(
+                f"{self.name!r} ({self.kind}) does not take rsd={self.rsd!r}; "
+                f"it takes {allowed or 'none'}.")
+        if self.fog and self.rsd != "halo":
+            raise ValueError(
+                f"{self.name!r}: fingers of God need rsd='halo'.  With "
+                f"rsd='vdb13' the Kaiser factors already move the one-halo "
+                f"pairs, and without rsd there is no redshift space.")
+        if self.kind == "xi_ell":
+            if self.rsd is None:
+                raise ValueError(
+                    f"{self.name!r}: a multipole needs rsd='vdb13' or 'halo'.  "
+                    f"In real space only the monopole is non-zero, and it is "
+                    f"`Xi`.")
+            if self.multipole not in (0, 2, 4):
+                raise ValueError(f"{self.name!r}: multipole must be 0, 2 or 4, "
+                                 f"got {self.multipole!r}")
+        elif self.multipole is not None:
+            raise ValueError(f"{self.name!r}: only kind 'xi_ell' takes a "
+                             f"multipole")
+        if self.kind in ("cl", "wtheta"):
+            if self.rsd == "kaiser" and not self.non_limber:
+                raise ValueError(
+                    f"{self.name!r}: rsd='kaiser' needs non_limber=True.  The "
+                    f"Kaiser term of an angular spectrum vanishes in the Limber "
+                    f"approximation, so it exists only through the non-Limber "
+                    f"correction.")
+        elif self.non_limber or self.non_limber_ell_max is not None:
+            raise ValueError(f"{self.name!r}: only 'cl' and 'wtheta' take "
+                             f"non_limber")
+
+    @property
+    def needs_growth_rate(self) -> bool:
+        """Whether evaluating this statistic needs :math:`f(z)`."""
+        return self.rsd is not None
+
     @property
     def n(self) -> int:
         return len(self.x)
 
 
-def Wp(name, a, b, rp, *, pi_max, z) -> Statistic:
+def Wp(name, a, b, rp, *, pi_max, z, rsd=None, fog=False) -> Statistic:
     r""":math:`w_p(r_p;\pi_{\max})`.  ``pi_max`` is required; see
-    :func:`~ggah_mod.observables.real_space.wp`."""
+    :func:`~ggah_mod.observables.real_space.wp`.
+
+    ``rsd`` (``None``, ``"vdb13"`` or ``"halo"``) and ``fog`` select the
+    redshift-space projection of :mod:`~ggah_mod.observables.redshift_space`;
+    by default the projection is in real space.
+    """
     return Statistic(name, "wp", a, b, tuple(float(v) for v in rp), z=float(z),
-                     pi_max=float(pi_max))
+                     pi_max=float(pi_max), rsd=rsd, fog=bool(fog))
+
+
+def XiMultipole(name, a, b, s, *, z, ell, rsd, fog=False) -> Statistic:
+    r""":math:`\xi_\ell(s)` in redshift space, :math:`\ell \in \{0, 2, 4\}`.
+
+    ``rsd`` (``"vdb13"`` or ``"halo"``) is required; see
+    :func:`~ggah_mod.observables.redshift_space.xi_multipoles`.
+    """
+    return Statistic(name, "xi_ell", a, b, tuple(float(v) for v in s),
+                     z=float(z), rsd=rsd, fog=bool(fog), multipole=int(ell))
 
 
 def DeltaSigma(name, a, b, rp, *, z) -> Statistic:
@@ -144,11 +221,18 @@ def Xi(name, a, b, r, *, z) -> Statistic:
 
 
 def Cl(name, a, b, ell, *, kernel_a, kernel_b, beam_a=None,
-       beam_b=None) -> Statistic:
-    r""":math:`C_\ell^{ab}`.  ``beam_*`` name one entry of the beams mapping."""
+       beam_b=None, non_limber=False, rsd=None,
+       non_limber_ell_max=None) -> Statistic:
+    r""":math:`C_\ell^{ab}`.  ``beam_*`` name one entry of the beams mapping.
+
+    ``non_limber=True`` adds the correction of
+    :mod:`~ggah_mod.observables.nonlimber` (number-counts kernels only), and
+    ``rsd="kaiser"`` its Kaiser term; both are off by default.
+    """
     return Statistic(name, "cl", a, b, tuple(float(v) for v in ell),
                      kernel_a=kernel_a, kernel_b=kernel_b,
-                     beam_a=beam_a, beam_b=beam_b)
+                     beam_a=beam_a, beam_b=beam_b, non_limber=bool(non_limber),
+                     rsd=rsd, non_limber_ell_max=non_limber_ell_max)
 
 
 #: The default intermediate multipole grid for a ``w(theta)``.
@@ -171,16 +255,21 @@ DEFAULT_WTHETA_ELL = tuple(float(v) for v in log_grid(1.0, 1e5, 256))
 
 
 def WTheta(name, a, b, theta, *, kernel_a, kernel_b, ell=None,
-           beam_a=None, beam_b=None) -> Statistic:
+           beam_a=None, beam_b=None, non_limber=False, rsd=None,
+           non_limber_ell_max=None) -> Statistic:
     r""":math:`w(\theta)`, through :math:`C_\ell`.
 
     ``theta`` is in radians; ``ell`` defaults to :data:`DEFAULT_WTHETA_ELL`.
+    ``non_limber`` and ``rsd`` are those of :func:`Cl`, applied to the
+    intermediate :math:`C_\ell`.
     """
     return Statistic(name, "wtheta", a, b, tuple(float(v) for v in theta),
                      kernel_a=kernel_a, kernel_b=kernel_b,
                      beam_a=beam_a, beam_b=beam_b,
                      ell=DEFAULT_WTHETA_ELL if ell is None
-                     else tuple(float(v) for v in ell))
+                     else tuple(float(v) for v in ell),
+                     non_limber=bool(non_limber), rsd=rsd,
+                     non_limber_ell_max=non_limber_ell_max)
 
 
 @dataclass(frozen=True)
@@ -301,7 +390,7 @@ class ObservableSpec:
 def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
                beams=None, cosmo, backend=None,
                options: PkOptions | None = None, z_proj=(), field_at=None,
-               k=None):
+               k=None, growth_rate=None):
     r"""Compile a spec into ``params -> (dict, data_vector)``.
 
     The returned ``model(params, cosmo=None)`` compiles under ``jax.jit``.
@@ -339,6 +428,14 @@ def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
         transforms build their rules from it, which needs concrete values.
         ``None`` reads ``field.k``, which is concrete only at a fixed
         cosmology outside a trace.
+    growth_rate : callable, optional
+        ``(z_tuple, cosmo) -> f``, the linear growth rate at each redshift,
+        e.g. ``lambda zz, c: growth_rate(np.asarray(zz), c, pk,
+        variant="cold")`` (:func:`~ggah_mod.cosmology.growth.growth_rate`).
+        Required when a statistic has ``rsd`` set, and refused otherwise.
+        Statistics with ``rsd`` read the ``"kinematics"`` entry of the
+        parameters, a :class:`~ggah_mod.sectors.kinematics.KinematicsParams`,
+        when it is there, and its declared defaults when it is not.
 
     Returns
     -------
@@ -372,6 +469,38 @@ def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
     plan = spec.resolve(z_proj=tuple(float(z) for z in z_proj))
     k_static = None if k is None else np.asarray(k, dtype=float)
     cosmo_default = cosmo
+
+    needs_f = any(s.needs_growth_rate for s in plan.statistics)
+    if needs_f and growth_rate is None:
+        names = [s.name for s in plan.statistics if s.needs_growth_rate]
+        raise ValueError(
+            f"{names} ask for redshift-space distortions, which need the "
+            f"growth rate f(z); pass `growth_rate=` as a callable "
+            f"(z_tuple, cosmo) -> f.")
+    if growth_rate is not None and not needs_f:
+        raise ValueError(
+            "`growth_rate` was given but no statistic has `rsd` set, so it "
+            "would be accepted and never read.")
+    chi_static = None
+    if any(s.non_limber for s in plan.statistics):
+        from ..cosmology.background import comoving_distance
+        if not plan.z_proj:
+            raise ValueError("a non-Limber statistic needs the projection grid "
+                             "`z_proj=`")
+        # Static, at the cosmology given here: the fine grid of the non-Limber
+        # transforms must be concrete, and it spans three times the projection
+        # grid's range either way.
+        chi_static = np.asarray(comoving_distance(np.asarray(plan.z_proj),
+                                                  cosmo_default))
+        for s in plan.statistics:
+            if not s.non_limber:
+                continue
+            for name in (s.kernel_a, s.kernel_b):
+                kv = kernels[name]
+                if not callable(kv) and getattr(kv, "kind", "generic") != "number_counts":
+                    raise ValueError(
+                        f"{s.name!r}: non_limber needs number-counts kernels, "
+                        f"and {name!r} is of kind {getattr(kv, 'kind', 'generic')!r}.")
 
     def model(params, cosmo=None):
         if cosmo is None:
@@ -419,13 +548,23 @@ def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
                 cache[(a, b_name, z)] = (
                     field.k if k_static is None else k_static, p.total)
 
+        extras = _OptionTerms(plan, fields, sectors, params, options, cosmo,
+                              growth_rate, cache, b, chi_static)
         out = {}
         for s in plan.statistics:
             a, b_name = _canonical(s.a, s.b)
             x = np.asarray(s.x)  # static: a jnp constant is a tracer under jit
-            if s.kind in ("wp", "delta_sigma", "xi", "tau_ksz"):
+            if s.kind in _REAL_SPACE:
                 k, p = cache[(a, b_name, float(s.z))]
-                if s.kind == "wp":
+                if s.kind == "wp" and s.rsd is not None:
+                    out[s.name] = wp(x, (k, p), pi_max=s.pi_max,
+                                     rsd=extras.terms(s, a, b_name), backend=b)
+                elif s.kind == "xi_ell":
+                    from .redshift_space import xi_multipoles
+                    out[s.name] = xi_multipoles(
+                        x, (k, p), extras.terms(s, a, b_name),
+                        ells=(s.multipole,), backend=b)[0]
+                elif s.kind == "wp":
                     out[s.name] = wp(x, (k, p), pi_max=s.pi_max, backend=b)
                 elif s.kind == "delta_sigma":
                     out[s.name] = delta_sigma(x, (k, p), cosmo, backend=b)
@@ -449,6 +588,13 @@ def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
             cl = c_ell(ell, k, stack, kern[s.kernel_a], kern[s.kernel_b],
                        beam_a=None if s.beam_a is None else beams[s.beam_a](ell),
                        beam_b=None if s.beam_b is None else beams[s.beam_b](ell))
+            if s.non_limber:
+                corr = extras.non_limber(s, a, b_name, ell, k,
+                                         kern[s.kernel_a], kern[s.kernel_b])
+                for beam in (s.beam_a, s.beam_b):
+                    if beam is not None:
+                        corr = corr * beams[beam](ell)
+                cl = cl + corr
             out[s.name] = cl if s.kind == "cl" else cl_to_wtheta(
                 x, ell, cl, backend=b)
 
@@ -457,4 +603,83 @@ def make_model(spec: ObservableSpec, *, fields_at, sectors, kernels,
 
     model.plan = plan
     return model
+
+
+class _OptionTerms:
+    """What the 1.8.0 options read, built on demand once per model call.
+
+    Nothing here runs for a statistic without options: the caches stay empty
+    and ``growth_rate`` is never called.
+    """
+
+    def __init__(self, plan, fields, sectors, params, options, cosmo,
+                 growth_rate, cache, backend, chi_static):
+        self.plan, self.sectors, self.params = plan, sectors, params
+        self.options, self.cosmo, self.backend = options, cosmo, backend
+        self.growth_rate, self.cache, self.chi_static = growth_rate, cache, chi_static
+        self.field_of = dict(zip(plan.z_nodes, fields))
+        self._f, self._terms, self._bias, self._lin = None, {}, {}, None
+
+    def f(self, z):
+        if self._f is None:
+            zs = set()
+            for s in self.plan.statistics:
+                if s.rsd is not None and s.kind in _REAL_SPACE:
+                    zs.add(float(s.z))
+                if s.rsd == "kaiser":
+                    zs.update(float(v) for v in self.plan.z_proj)
+            zs = tuple(sorted(zs))
+            fz = jnp.atleast_1d(jnp.asarray(self.growth_rate(zs, self.cosmo)))
+            self._f = {zz: fz[i] for i, zz in enumerate(zs)}
+        return self._f[float(z)]
+
+    def terms(self, s, a, b_name):
+        from ..spectra.redshift_space import redshift_space_terms
+        key = (a, b_name, float(s.z), s.rsd, s.fog)
+        if key not in self._terms:
+            self._terms[key] = redshift_space_terms(
+                self.field_of[float(s.z)], a, b_name, self.sectors, self.params,
+                f=self.f(s.z), model=s.rsd, fog=s.fog,
+                kinematics=self.params.get("kinematics"), options=self.options)
+        return self._terms[key]
+
+    def bias(self, tracer, z):
+        from ..spectra.redshift_space import large_scale_bias
+        key = (tracer, float(z))
+        if key not in self._bias:
+            self._bias[key] = large_scale_bias(
+                self.field_of[float(z)], tracer, self.sectors, self.params,
+                options=self.options)
+        return self._bias[key]
+
+    def linear(self, k):
+        r"""``(P_L at the first projection node, D(z) on the projection grid)``,
+        with :math:`D` the ratio of :math:`\sigma_8` (:mod:`~ggah_mod.cosmology.growth`)."""
+        if self._lin is None:
+            from ..cosmology import constants as C
+            from ..cosmology.amplitude import sigma_tophat
+            from ..spectra.pk import linear_spectrum
+            rows = [linear_spectrum(self.field_of[float(z)], self.options)
+                    for z in self.plan.z_proj]
+            s8 = jnp.stack([sigma_tophat(r, k, C.R8) for r in rows])
+            self._lin = (rows[0], s8 / s8[0])
+        return self._lin
+
+    def non_limber(self, s, a, b_name, ell, k, kern_a, kern_b):
+        from .nonlimber import NON_LIMBER_ELL_MAX, fine_chi_grid, non_limber_correction
+        ell_max = (NON_LIMBER_ELL_MAX if s.non_limber_ell_max is None
+                   else float(s.non_limber_ell_max))
+        ell = np.asarray(ell, dtype=float)
+        if not np.any(ell <= ell_max):
+            return jnp.zeros(ell.shape)
+        p_lin, d = self.linear(k)
+        zp = self.plan.z_proj
+        b_a = jnp.stack([self.bias(a, z) for z in zp])
+        b_b = jnp.stack([self.bias(b_name, z) for z in zp])
+        f = (jnp.stack([self.f(z) for z in zp]) if s.rsd == "kaiser" else None)
+        grid = fine_chi_grid(self.chi_static,
+                             ell_max=float(np.max(ell[ell <= ell_max])))
+        return non_limber_correction(ell, k, p_lin, kern_a, kern_b, b_a=b_a,
+                                     b_b=b_b, d=d, f=f, ell_max=ell_max,
+                                     chi_grid=grid)
 

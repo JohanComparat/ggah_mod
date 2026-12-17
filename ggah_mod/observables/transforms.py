@@ -203,7 +203,19 @@ def _mellin_spherical_bessel_j(nu, z):
         - loggamma(0.5 * (3.0 + nu - z)))
 
 
-KERNELS = {"bessel": _mellin_bessel_j, "spherical": _mellin_spherical_bessel_j}
+def _mellin_spherical_bessel_jdd(nu, z):
+    r""":math:`\int_0^\infty t^{z-1}j_\nu''(t)\,{\rm d}t = (z-1)(z-2)\,U_\nu(z-2)`.
+
+    Two integrations by parts of :func:`_mellin_spherical_bessel_j`, whose
+    boundary terms vanish in the strip :math:`2-\nu < {\rm Re}\,z < 4`.  The
+    kernel of the Kaiser term of a number-counts transfer function
+    (:mod:`~ggah_mod.observables.nonlimber`).
+    """
+    return (z - 1.0) * (z - 2.0) * _mellin_spherical_bessel_j(nu, z - 2.0)
+
+
+KERNELS = {"bessel": _mellin_bessel_j, "spherical": _mellin_spherical_bessel_j,
+           "spherical_dd": _mellin_spherical_bessel_jdd}
 
 
 @jax.tree_util.register_pytree_node_class

@@ -50,11 +50,11 @@ The halo model supplies both numbers on the field: :math:`f_{\rm red}` is
 Wright et al. average logarithms (their App. B).
 Either can be given instead (``f_red``, ``log10_mh`` in the parameters), for
 instance a survey's own measurement.
-The defaults of :class:`IaParams`, :math:`A_{\rm IA} = 5.74` and
-:math:`\beta_M = 0.44` at :math:`M_{h,{\rm piv}} = 10^{13.5}\,h^{-1}M_\odot`, are
-the fit of Fortuna et al. (2025) to early-type alignments that Wright et al.
-adopt as their prior (correlation coefficient -0.59, which one-parameter priors
-cannot carry).
+The defaults of :class:`IaParams`, :math:`A_{\rm IA} = 3.319` and
+:math:`\beta_M = 0.599` at :math:`M_{h,{\rm piv}} = 10^{13.5}\,h^{-1}M_\odot`, are
+the best fit of the multi-wavelength fit at 0.1 < z < 0.2 of the ggah_mod Paper II.
+The early-type fit of Fortuna et al. (2025), which Wright et al. adopt as their
+prior, is 5.74 and 0.44.
 ``population="all"`` is the plain NLA: every galaxy aligns, with
 :math:`f_{\rm red} = 1` and no mass term, and :math:`A_{\rm IA}` is then the
 sample's amplitude, of order one in cosmic-shear fits, not the red galaxies'.
@@ -157,14 +157,15 @@ def alignment_bias(z, growth, p: "IaParams", f_red=1.0, log10_mh=None):
 class IaParams(SectorParams):
     r"""The NLA amplitude and its three power laws, with bounds and reasons.
 
-    The defaults are the red-galaxy alignment of Fortuna et al. (2025), the
-    prior of Wright et al. (2025, Sect. 2.4.4).
+    The defaults are the best fit adopted in Paper II; the red-galaxy
+    alignment of Fortuna et al. (2025), the prior of Wright et al. (2025,
+    Sect. 2.4.4), is a_ia = 5.74, beta_m = 0.44.
     """
 
-    a_ia: float = 5.74
+    a_ia: float = 3.319
     eta_ia: float = 0.0
     beta_ia: float = 0.0
-    beta_m: float = 0.44
+    beta_m: float = 0.599
     z_pivot: float = 0.62
     l_over_l0: float = 1.0
     log10_mh_pivot: float = 13.5
@@ -174,10 +175,11 @@ class IaParams(SectorParams):
 
     _PARAMS = {
         "a_ia": Param(
-            5.74, (-15.0, 15.0), Flat(), "",
+            3.319, (-15.0, 15.0), Flat(), "",
             "the NLA amplitude of the aligning galaxies at the pivot halo mass, "
-            "relative to the C1 rho_crit convention. The default is Fortuna et "
-            "al. (2025)'s 5.74 +- 0.29 for early types; under population='all' "
+            "relative to the C1 rho_crit convention. The default is the best "
+            "fit adopted in Paper II; Fortuna et al. (2025) find 5.74 +- 0.29 "
+            "for early types; under population='all' "
             "it is the whole sample's, of order one. Both "
             "signs are physical and the box admits both: a *negative* A_IA "
             "means galaxies align across the stretching axis rather than along "
@@ -200,10 +202,11 @@ class IaParams(SectorParams):
             "redder galaxies align more strongly -- and the box admits negative "
             "for the same reason a_ia's does", "physical"),
         "beta_m": Param(
-            0.44, (-2.0, 2.0), Flat(), "",
+            0.599, (-2.0, 2.0), Flat(), "",
             "halo-mass power law of the red galaxies' amplitude, "
             "(<M_h>/M_piv)^beta_m (Wright et al. 2025, Eq. 11). The default is "
-            "Fortuna et al. (2025)'s 0.44 +- 0.03; zero is no mass dependence. "
+            "the best fit adopted in Paper II; Fortuna et al. (2025) find "
+            "0.44 +- 0.03; zero is no mass dependence. "
             "Unused under population='all'", "physical"),
         "z_pivot": Param(
             0.62, (0.0, 3.0), Flat(), "",

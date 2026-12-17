@@ -624,6 +624,9 @@ def colour_bin_occupation(n_cen_above, n_sat_above, lo, hi, f_cen_env, f_sat_env
                           colour, lg_ms_q, mu_ms, a_mq=1.0, dlg=SEPARABLE_DLG, top=None):
     r"""``(N_cen, N_sat)`` of one colour in the stellar-mass bin ``[lo, hi)``.
 
+    With ``a_mq = 0`` the result is the environmental fraction times the bin,
+    which for the halo terms is zu16's own (to the round-off of the sub-bin sum).
+
     Parameters
     ----------
     n_cen_above, n_sat_above : callable
@@ -637,13 +640,14 @@ def colour_bin_occupation(n_cen_above, n_sat_above, lo, hi, f_cen_env, f_sat_env
         The environmental red fractions on the halo-mass grid
         (:func:`separable_env_fractions`).
     colour : {"red", "blue"}
+        The colour whose occupation is returned.
     lg_ms_q, mu_ms, a_mq : float
         The mass term (:func:`quenched_fraction_mstar`) and its weight.
     dlg : float
         The widest sub-bin, in dex.
-    top : float, optional
-        The upper edge of a threshold sample (``hi=None``), in the
-        occupation's units; ``lo + SEPARABLE_SPAN`` when ``None``.
+    top : float or None
+        The upper end of a threshold sample's integration, in the
+        occupation's units; ``None`` uses ``lo + SEPARABLE_SPAN``.
 
     Notes
     -----

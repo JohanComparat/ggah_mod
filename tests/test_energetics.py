@@ -219,13 +219,18 @@ class TestTheEnergyClosure:
         derivative is no longer zero and should not be.  What is asserted
         instead is that it enters *only* that way: freezing the boundary
         restores the exact zero.
+
+        In the ``"soltan"`` mode: the AGN laws of halo mass read
+        :math:`M_{\rm 200m}`, and translating a 200c halo to it is a second,
+        legitimate route for :math:`\Omega_{\rm m}`.
         """
         m_star, m_bh = self._inputs(field)
+        soltan = E.EnergeticsParams(agn_energy="soltan")
 
         def with_mdef(mdef):
             return jax.grad(lambda v: jnp.sum(E.f_retained_energy(
                 field.m, 0.0, PLANCK18.replace(Omega_m=v), m_star, F_B,
-                m_bh=m_bh, mdef=mdef)))(PLANCK18.Omega_m)
+                m_bh=m_bh, mdef=mdef, params=soltan)))(PLANCK18.Omega_m)
 
         assert float(with_mdef("200c")) == 0.0, (
             "at a critical-overdensity boundary E(0) = 1 leaves no route for "
@@ -801,3 +806,42 @@ class TestAgnCouplingDpl:
         ad = float(jax.grad(f)(val))
         fd = float((f(val + 1e-6) - f(val - 1e-6)) / 2e-6)
         assert ad != 0.0 and ad == pytest.approx(fd, rel=1e-5), key
+
+
+class TestTheAgnLawsReadM200m:
+    """`eps_agn_dpl` and `e_agn_dpl` were fitted in M_200m; a halo of another
+    definition is translated before either is read (audit item F6)."""
+
+    M = jnp.logspace(11.5, 15.0, 8)
+    C = jnp.full(8, 5.0)
+    MBH = 1e-3 * jnp.logspace(11.5, 15.0, 8) * 1e-1
+
+    def _ret(self, mdef, conc, mode="eps_dpl"):
+        p = E.EnergeticsParams(agn_energy=mode)
+        return E.f_retained_energy(self.M, 0.2, PLANCK18, 0.01 * self.M,
+                                   0.157, m_bh=self.MBH, params=p, mdef=mdef,
+                                   conc=conc, return_ratio=True)[1]
+
+    @pytest.mark.parametrize("mode", ["eps_dpl", "dpl"])
+    def test_200m_is_untouched(self, mode):
+        np.testing.assert_array_equal(np.asarray(self._ret("200m", None, mode)),
+                                      np.asarray(self._ret("200m", self.C, mode)))
+
+    def test_200c_reads_the_law_at_the_translated_mass(self):
+        from ggah_mod.halos.mass_definitions import translate_mass
+        p = E.EnergeticsParams()
+        m200m = translate_mass(self.M, self.C, "200c", "200m", 0.2, PLANCK18)[0]
+        assert float(jnp.min(m200m / self.M)) > 1.1
+        q = self._ret("200c", self.C)
+        e_bind = E.binding_energy(self.M, 0.2, PLANCK18, 1.0, p.eta_ej, "200c")
+        e_sn = E.e_supernova(0.01 * self.M, p.eps_sn, p.return_fraction)
+        e_agn = (E.eps_agn_dpl(m200m, p.log10_eps_agn_p, p.log10_m_eps_p,
+                               p.a_eps_lo, p.a_eps_hi)
+                 * E.e_agn_soltan(self.MBH * PLANCK18.h, 0.0, p.eps_radiative))
+        np.testing.assert_allclose(np.asarray(q),
+                                   np.asarray((e_agn + e_sn) / (0.157 * e_bind)),
+                                   rtol=1e-6)
+
+    def test_another_definition_without_a_concentration_is_refused(self):
+        with pytest.raises(ValueError, match="M_200m"):
+            self._ret("200c", None)

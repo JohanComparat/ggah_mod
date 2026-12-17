@@ -46,6 +46,7 @@ closure_options
 layer4_spectra
 layer5_observables
 layer6_covariance
+validation_rsd
 today_fit_figures
 ```
 

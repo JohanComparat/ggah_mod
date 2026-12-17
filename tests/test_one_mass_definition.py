@@ -77,6 +77,9 @@ class TestTheDefinitionIsDeclaredInOnePlace:
                          "(their Sec. 1), the definition of their "
                          "calibration, and GalaxySector.red_fraction "
                          "translates every halo to it",
+        "energetics.py": "AGN_LAW_MDEF records the definition eps_agn_dpl and "
+                         "e_agn_dpl were fitted in; f_retained_energy "
+                         "translates the caller's mass to it",
     }
 
     def test_no_new_module_hard_codes_a_definition(self):

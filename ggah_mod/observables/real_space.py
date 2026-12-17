@@ -15,9 +15,12 @@ in one step.  :math:`w_p(r_p;\pi_{\max})` is not a transform:
 
 .. math::  w_p(r_p) = 2\int_0^{\pi_{\max}} \xi\big(\sqrt{r_p^2+\pi^2}\big)\,d\pi
 
-with a finite, survey-defined :math:`\pi_{\max}`, 40 to 100 Mpc/h in real data,
-and the residual redshift-space distortions live in that truncation.  With
-:math:`\pi_{\max}\to\infty` it becomes a transform and a different statistic.
+with a finite, survey-defined :math:`\pi_{\max}`, 40 to 100 Mpc/h in real data.
+Measured in redshift space to a finite :math:`\pi_{\max}`, :math:`w_p` keeps
+part of the redshift-space distortions; ``wp(..., rsd=...)`` models them
+(:mod:`~ggah_mod.observables.redshift_space`), and without ``rsd`` this is the
+real-space projection.  With :math:`\pi_{\max}\to\infty` it becomes a
+transform and a different statistic.
 So :math:`\pi_{\max}` is a required argument with no default: it is a property
 of the measurement, not of the model.  The predecessor integrated to
 300 Mpc/h and called the result :math:`w_p`, which turns a survey's number into
@@ -87,7 +90,7 @@ def xi(r, pk, *, backend=None):
     return pk_to_xi(r, k, p, backend=backend)
 
 
-def wp(rp, pk, *, pi_max, backend=None):
+def wp(rp, pk, *, pi_max, rsd=None, backend=None):
     r""":math:`w_p(r_p;\pi_{\max})`, in Mpc/h.
 
     Parameters
@@ -99,6 +102,11 @@ def wp(rp, pk, *, pi_max, backend=None):
     pi_max : float [Mpc/h]
         Required, with no default: it is a survey property (see the module
         docstring), and ``None`` raises.
+    rsd : RedshiftSpaceTerms, optional
+        ``None`` (the default) projects the real-space :math:`\xi`.  Terms from
+        :func:`~ggah_mod.spectra.redshift_space.redshift_space_terms` project
+        the redshift-space correlation function instead
+        (:func:`~ggah_mod.observables.redshift_space.wp_redshift_space`).
 
     Notes
     -----
@@ -135,6 +143,9 @@ def wp(rp, pk, *, pi_max, backend=None):
             "real w_p data uses 40-100 Mpc/h, and integrating to 300 and "
             "calling the result w_p -- which the predecessor did -- turns a "
             "survey's number into a silent modelling choice.")
+    if rsd is not None:
+        from .redshift_space import wp_redshift_space
+        return wp_redshift_space(rp, pk, rsd, pi_max=float(pi_max), backend=b)
     k, p = _spectrum(pk)
     rp = jnp.atleast_1d(jnp.asarray(rp))
 

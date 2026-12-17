@@ -61,7 +61,9 @@ bin and beyond every spectrum grid.  With
     \qquad A_i = \pi\left(r_{{\rm hi},i}^2 - r_{{\rm lo},i}^2\right),
 
 which is the Poisson pair-count variance.  Redshift-space distortions are not
-in this: :math:`w_p` integrates them out to the extent :math:`\Pi` allows.
+in this: :math:`w_p` integrates them out to the extent :math:`\Pi` allows.  The
+mean may carry them (``wp(..., rsd=...)``, an option since 1.8.0); this
+covariance does not.
 """
 
 from __future__ import annotations

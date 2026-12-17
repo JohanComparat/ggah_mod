@@ -235,7 +235,9 @@ $$
 $$ (eq-uej)
 
 At $\eta_{\rm ej} = 2$, $90\%$ of the ejected gas lies within $5R_\Delta$.
-{py:meth}`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas` builds the split whose hot gas is the DPM's own, so the ejected gas is exactly what the hot atmosphere does not hold; the `electrons` tracer of {doc}`layer4_spectra`, the DPM density plus the ejected mass, then closes on the budget:
+{py:meth}`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas` builds the split whose hot gas is the DPM's own, so the ejected gas is exactly what the hot atmosphere does not hold; the `electrons` tracer of {doc}`layer4_spectra`, the DPM density plus the ejected mass, then closes on the budget.
+With `feedback="closure"` the split is the closure's own ({py:meth}`~ggah_mod.sectors.matter.BaryonSplit.from_retained`), with the stars of {py:meth}`~ggah_mod.sectors.gas.HotGasDPM.closure_stars`, and the DPM's mass and density views carry the closure's hot gas, so the composite closes in that mode too.
+The parameters of the ejected gas:
 
 ```{include} _generated/params_ejecta.md
 ```
