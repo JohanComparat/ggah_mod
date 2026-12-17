@@ -336,10 +336,13 @@ class TestTheDerivativesAreCentralDifferences:
             10.5, p, z=0.3, obsc=o, lx_min=42.5, log10_mbh_error=0.3)[1])
 
     def test_the_active_mass_function(self, field):
+        """``log10_lstar_mh_slope`` is held at a concrete zero: the method
+        refuses that term, and under tracing a zero cannot be told from a
+        non-zero, so its column is zero by both derivatives."""
         lg = jnp.linspace(6.0, 10.0, 9)
         self._check(lambda p, o: self.SEC.active_bhmf(
-            field, lg, p, GP, obsc=o, lx_min=42.0, flux_limit=True,
-            band=(0.5, 2.0)))
+            field, lg, p.replace(log10_lstar_mh_slope=0.0), GP, obsc=o,
+            lx_min=42.0, flux_limit=True, band=(0.5, 2.0)))
 
     def test_the_joint(self):
         """Linear in Phi_lambda between its nodes, as the kernel is, so an

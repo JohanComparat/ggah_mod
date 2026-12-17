@@ -2108,7 +2108,7 @@ class AgnSector:
             ``"single"`` puts each branch at one column -- zero, ``log10_nh``
             and :data:`LOG10_NH_CT` -- and is kept for reproducibility: with
             the thin column free, a fit can push every obscured AGN out of a
-            soft-band catalogue (the first YR3 MAPs did, at
+            soft-band catalogue (the first option-B MAPs did, at
             :math:`10^{23.7}`-:math:`10^{24.2}`), an edge the uniform classes
             do not admit, and its "unobscured" AGN carry no column at all
             where Comparat et al.'s carry up to :math:`10^{22}`.
@@ -2133,7 +2133,7 @@ class AgnSector:
             al. (2015) with, so the catalogue and the hard-band XLF see one
             spectrum, and a Compton-thick AGN enters the soft-band catalogue
             about 1.7 dex below its intrinsic luminosity instead of never --
-            and zero at ``"single"``, which reproduces the first YR3 runs;
+            and zero at ``"single"``, which reproduces the first option-B runs;
             ``0.0`` turns it off.
         kbol : {"constant", "duras20"}
             The bolometric correction :math:`K_X = L_{\rm bol}/L_X` to the

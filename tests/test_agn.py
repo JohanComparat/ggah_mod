@@ -45,10 +45,10 @@ GP_PUBLISHED = dict(GP, **ZU15_PUBLISHED)
 #: Both stellar-mass slopes at zero: the constant duty cycle and the
 #: mass-independent Eddington-ratio break.
 NEUTRAL = dict(log10_ferdf_mslope=0.0, log10_lstar_mslope=0.0)
-#: The AgnParams defaults of 1.1.0.dev2-1.2.0, the eROSITA c030 MAP, at the
+#: The AgnParams defaults of 1.1.0.dev2-1.2.0, the first AGN-fit MAP, at the
 #: catalogue's photon index: the configuration a test pins where its number is
 #: a property of that configuration rather than of the defaults.
-AGN_C030 = dict(mu_bh=7.954, al_bh=0.842, sig_bh=0.280, log10_lstar=-0.798,
+AGN_FIRST_FIT = dict(mu_bh=7.954, al_bh=0.842, sig_bh=0.280, log10_lstar=-0.798,
                 delta1=0.232, delta2=3.749, log10_ferdf=-1.640,
                 f_duty_sat=0.296, gamma_x=A.GAMMA_X, **NEUTRAL)
 #: The obscured fraction of Comparat et al. (2019) as published, no halo-mass
@@ -508,12 +508,12 @@ class TestTheBlackHolesThemselves:
         assert rho == pytest.approx(direct, rel=2e-2)
 
     def test_the_mass_function_falls_at_the_high_mass_end(self, field):
-        """By more than six decades from 10^6 to 10^10 Msun at the eROSITA c030
+        """By more than six decades from 10^6 to 10^10 Msun at the first-fit
         AGN defaults (sig_bh = 0.280), the configuration this was written for.
-        At the eROSITA x DESI YR3 defaults (sig_bh = 0.314) it still falls
+        At the option-B defaults (sig_bh = 0.314) it still falls
         monotonically, by 6.5 decades."""
         phi = np.asarray(A.AgnSector(GAL).black_hole_mass_function(
-            field, jnp.linspace(6.0, 10.0, 9), agn_params_pre137n(**AGN_C030), GP))
+            field, jnp.linspace(6.0, 10.0, 9), agn_params_pre137n(**AGN_FIRST_FIT), GP))
         assert np.all(np.diff(phi) < 0)
         assert phi[-1] < 1e-6 * phi[0]
 
@@ -768,7 +768,7 @@ class TestSatellites:
     def test_every_satellite_has_a_black_hole_whatever_the_duty_cycle(
             self, field, sector):
         """``omega_bh`` is the centrals plus the satellites, at any
-        ``f_duty_sat``; satellites add 25.9% at the eROSITA x DESI YR3 AGN
+        ``f_duty_sat``; satellites add 25.9% at the option-B AGN
         defaults on the 1.2.0 galaxies, down to the 10^8 Msun cut."""
         p = agn_params_pre137n()
         cen = float(field.integrate(
@@ -1372,8 +1372,8 @@ class TestOneCoefficientIsNotEnoughAndTwoAre:
     them the shipped model is 1.55 dex off and evolution alone
     (``gam_lam = 3.87``) reaches 0.81, while the pair still reaches 0.6.  The
     claim is about the AGN chain, so it is kept on the galaxies it was
-    audited on.  The pair's break is 0.5 dex below the eROSITA c030 default
-    (``AGN_C030``), at -1.298.
+    audited on.  The pair's break is 0.5 dex below the first-fit default
+    (``AGN_FIRST_FIT``), at -1.298.
     """
 
     @staticmethod
@@ -1446,7 +1446,7 @@ class TestOneCoefficientIsNotEnoughAndTwoAre:
         and the pair -1.0 / 3.87.
         """
         s = A.AgnSector(GAL, calibration="off")
-        base = AGN_C030["log10_lstar"]
+        base = AGN_FIRST_FIT["log10_lstar"]
         shipped = self._worst(s, fields, gam_lam=0.0)
         both = self._worst(s, fields, log10_lstar=base - 0.5, gam_lam=3.87)
         assert shipped > 1.1, f"the shipped model is off by {shipped:.2f} dex"
@@ -1480,12 +1480,12 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
 
     def test_the_two_branches_partition_the_population(self, field):
         """Obscured plus unobscured is the whole sample, to the saturation, at
-        the eROSITA c030 AGN defaults and the published obscured fraction.  At
-        the eROSITA x DESI YR3 defaults the sum is 1.0043 of the sample: the
+        the first-fit AGN defaults and the published obscured fraction.  At
+        the option-B defaults the sum is 1.0043 of the sample: the
         central occupation reaches 0.30 near 10^12.8 Msun/h (0.023 at the
-        c030 defaults), where each branch saturates on its own."""
+        first-fit defaults), where each branch saturates on its own."""
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = agn_params_pre137n(**AGN_C030)
+        p = agn_params_pre137n(**AGN_FIRST_FIT)
         n = lambda b: float(field.number_density(
             s.occupation(field, p, GP, branch=b, obsc=C19)[0]))
         assert (n("obscured") + n("unobscured")) / n(None) == \
@@ -1523,7 +1523,7 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
         Petter et al. (2023) measure :math:`b = 2.96\pm0.07` obscured against
         :math:`2.27\pm0.06` unobscured -- obscured AGN *more* clustered, a ratio
         of 1.30 at 9 sigma.  This chain predicts 0.95 at the 1.2.0 defaults
-        (the eROSITA c030 MAP, ``AGN_C030``) with Comparat et al. (2019)'s
+        (the first AGN-fit MAP, ``AGN_FIRST_FIT``) with Comparat et al. (2019)'s
         fraction as published (0.98 at the 0.8.7
         defaults with the compressed fraction of before 1.3.0.dev0): obscured
         AGN slightly *less* clustered.  The mechanism is visible in one line of
@@ -1535,12 +1535,12 @@ class TestTheObscuredSplitIsAPredictionOrNothing:
         refitting.  A fraction that depends on :math:`L_X` and :math:`z` alone
         cannot reverse this sign, so reproducing Petter needs a halo-mass or
         environment term -- a new parameter with a reason, which this test
-        exists to justify rather than assume.  The eROSITA x DESI YR3 defaults
+        exists to justify rather than assume.  The option-B defaults
         carry one, ``l_blend_m_amp`` = -0.873, and give 0.83 (1.04 with the
         published fraction).
         """
         s = A.AgnSector(GAL, calibration="off", obscuration="split")
-        p = agn_params_pre137n(**AGN_C030)
+        p = agn_params_pre137n(**AGN_FIRST_FIT)
         b_ob = float(s.effective_bias(field, p, GP, branch="obscured", obsc=C19))
         b_un = float(s.effective_bias(field, p, GP, branch="unobscured", obsc=C19))
         assert b_ob / b_un == pytest.approx(0.948, abs=0.02)
@@ -1676,7 +1676,7 @@ class TestTheObscuredFractionCanDependOnHaloMass:
     value of its coefficients.
 
     ``l_blend_m_amp`` tilts the transition luminosity with host halo mass. Zero
-    is the published model; the default, -0.873, is the eROSITA x DESI YR3
+    is the published model; the default, -0.873, is the option-B
     MAP's.
     """
 
@@ -1733,7 +1733,7 @@ class TestTheObscuredFractionCanDependOnHaloMass:
         quasars at :math:`z \sim 1`--2, far brighter than an
         :math:`\lg L_X > 42` local sample.
 
-        At that configuration, on the eROSITA c030 AGN defaults (``AGN_C030``)
+        At that configuration, on the first-fit AGN defaults (``AGN_FIRST_FIT``)
         and the published fraction, this chain gives 1.20 with the tilt at 1.5, with
         absolute biases 1.96 and 1.63 against their 2.96 and 2.27 (1.33, 2.46
         and 1.85 with the compressed obscured fraction of before 1.3.0.dev0).
@@ -1751,7 +1751,7 @@ class TestTheObscuredFractionCanDependOnHaloMass:
         -- two populations, one of them unsorted by halo mass -- and that is a
         statement about the missing satellite tilt, not about the mechanism.
 
-        At the eROSITA x DESI YR3 AGN and obscuration defaults, with the tilt
+        At the option-B AGN and obscuration defaults, with the tilt
         at 1.5, the local ratio is 1.19 and Petter's sample's 1.00, both below
         the 1.30 they measure.
         """
@@ -1761,7 +1761,7 @@ class TestTheObscuredFractionCanDependOnHaloMass:
         for z, lmin in ((0.135, 42.0), (1.0, 44.0)):
             f = make_field(PLANCK18, DIFFERENTIABLE.with_(m_min=1e10, m_max=1e16),
                            make_pk("emu_pk"), z=z)
-            p = agn_params_pre137n(**{**AGN_C030, "log10lx_min": lmin, "f_duty_sat": 0.0})
+            p = agn_params_pre137n(**{**AGN_FIRST_FIT, "log10lx_min": lmin, "f_duty_sat": 0.0})
             r[z] = (float(s.effective_bias(f, p, GP, branch="obscured", obsc=o))
                     / float(s.effective_bias(f, p, GP, branch="unobscured", obsc=o)))
         assert r[1.0] == pytest.approx(1.20, abs=0.05), "Petter's own sample"
@@ -1886,7 +1886,7 @@ class TestTheCatalogueSelection:
             self, field, monkeypatch):
         r"""The flux limit is a threshold on the same catalogue luminosity,
         :math:`\log(4\pi d_L^2F) + \log R(\Gamma) + (\Gamma-2)\log(1+z)` --
-        the conversion ``desi_erosita_agn``'s s4/s11 apply to every source --
+        the conversion the catalogue's selection applies to every source --
         and with no obscured AGN and ``gamma_x = 1.8`` it selects what that
         threshold selects."""
         from ggah_mod.cosmology.background import luminosity_distance
@@ -2805,7 +2805,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         """With the stellar-mass scatter at its floor the two widths are equal and the
         slope is a pure shift: each central's distribution moves by
         s (log M*_c - 10.5), each satellite's by s (log M* - 10.5).  At the
-        c030 black-hole relation, whose 0.28 dex scatter keeps the whole
+        first-fit black-hole relation, whose 0.28 dex scatter keeps the whole
         distribution on the L_X grid; at the defaults' 0.31 dex its faint tail
         leaves it, and the mean is then not a pure shift.  At
         ``kbol="constant"``: the slope shifts log L_bol, which is log L_X
@@ -2814,7 +2814,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         sectors = dict(sectors_three,
                        lum=A.AgnSector(GAL, calibration="off", kbol="constant"))
         lum = sectors["lum"]
-        p0 = agn_params_pre137n(**AGN_C030)
+        p0 = agn_params_pre137n(**AGN_FIRST_FIT)
         p1 = p0.replace(log10_lstar_mslope=self.SLOPE)
         lm, h = jnp.log10(field.m), field.cosmo.h
         # the galaxy sector's scatter at its floor, constant in halo mass

@@ -577,7 +577,7 @@ only `feedback="closure"` and direct calls of `f_retained_energy` change.
 Duras et al. (2020), which is now the default.**
 `AgnSector(kbol="duras20")` is the default, and the sixteen fitted defaults of
 `AgnParams` and `ObscurationParams` are the MAP of ggah_cal's option-B Fit 2
-with it: the eROSITA x DESI YR3 spectroscopic samples in three bins of
+with it: spectroscopic X-ray AGN samples in three bins of
 2-10 keV luminosity (n_bar, w_p and the lensing Delta Sigma), their
 cross-correlations with LS10 galaxies, the XLF of Aird et al. (2015) and
 Igo et al. (2026), chi2 = 127.8 for 108 degrees of freedom (p = 0.09).
@@ -789,7 +789,7 @@ halo mass, so the central's kernel is one per halo mass (`_kernel` takes a width
 per halo mass; one matrix product convolves the Eddington-ratio distribution
 with all of them).
 
-At the option-B MAPs of the eROSITA x DESI YR3 fits chi2 changes by -0.006
+At the option-B MAPs of the AGN calibration fits chi2 changes by -0.006
 (Fit 1) and +0.004 (Fit 2): every luminosity observable reads the scatter
 through (al_bh + log10_lstar_mslope)^2 = 0.004.  The quantities read from M_BH
 move: the lognormal mean of a central's black hole is up to 1.20 times the
@@ -802,21 +802,21 @@ move: the lognormal mean of a central's black hole is up to 1.20 times the
 Gaussian through `jnp.convolve`, which lowers to a cuDNN convolution; in
 float64, cuDNN 9.24 fails to execute it on a V100 (status 5003, with or without
 autotuning).  The convolution is now a matrix product (`_convolve_full`), which
-agrees with `numpy.convolve` to 6e-16; the log posterior of the eROSITA x DESI
-YR3 fit at its MAP changes by 1e-8.
+agrees with `numpy.convolve` to 6e-16; the log posterior of the AGN
+calibration fit at its MAP changes by 1e-8.
 
 ## 1.3.0 (2026-10-13)
 
-**Changed: the AGN defaults are the MAP of the eROSITA x DESI YR3 fit.**
-The fit (ggah_cal, option B of `docs/agn_compare.rst`) uses the photometric
-eROSITA AGN samples in three bins of 2-10 keV luminosity (the Aird et al. 2015
+**Changed: the AGN defaults are the MAP of the option-B AGN calibration fit.**
+The fit (ggah_cal, option B of `docs/agn_compare.rst`) uses photometric
+X-ray AGN samples in three bins of 2-10 keV luminosity (the Aird et al. 2015
 XLF in their observed luminosity, n_bar and w(theta)), their cross-correlations
 with Legacy Survey galaxies of M_* > 10^10 Msun at 0.05 < z < 0.18, and
 p(lambda_SAR | M_*, z) of Igo et al. (2026) with a 0.30 dex floor, on the 1.2.0
 galaxy defaults: 135 points, chi2 = 115.5 for 120 degrees of freedom, fifteen
 free parameters, with the duty cycle capped at one (below) and both stellar-mass
-slopes free. They replace the eROSITA c030 MAP of 1.1.0.dev2 (DESI DR1
-redshifts, unobscured AGN only, chi2 = 103.2 for 62 dof).
+slopes free. They replace the MAP of 1.1.0.dev2 (unobscured AGN only,
+chi2 = 103.2 for 62 dof).
 
 | parameter | 1.1.0.dev2-1.2.0 | 1.3.0.dev0 |
 |---|---|---|
@@ -866,7 +866,7 @@ redshifts, unobscured AGN only, chi2 = 103.2 for 62 dof).
 minimum -ln(exp(-k f) + exp(-k))/k of the uncapped fraction f and one, with
 k = `DUTY_CEILING_SHARPNESS` = 64 (new, exported); `agn.log10_duty` is its
 logarithm. With a slope the uncapped fraction exceeds one away from the pivot:
-at the eROSITA x DESI YR3 MAP of the uncapped model (log10_ferdf = -0.779,
+at the option-B MAP of the uncapped model (log10_ferdf = -0.779,
 slope 0.934) above log M* = 11.33, reaching 3.2 at the top of the central grid;
 at the defaults above 11.00.
 k is a power of two, so the products by k are exact and the capped fraction is
@@ -884,9 +884,9 @@ The break of the ERDF was one number at each redshift, `lstar_of_z`; it is now
 Msun and the duty cycle's pivot (`LG_MSTAR_LSTAR_PIVOT` = `LG_MSTAR_DUTY_PIVOT`
 = 10.5): a central's at its halo's mean stellar mass M*_c(M_h), the one
 `mean_log10_mbh` reads, and a satellite's at its own stellar mass. Neutral at 0,
-bounds (-3, 3), Flat, kind "physical". The fits to eROSITA and to Igo et al.
+bounds (-3, 3), Flat, kind "physical". The fits to the X-ray AGN samples and to Igo et al.
 (2026) constrain mu_bh + log10_lstar + al_bh (log10 M* - 11), and al_bh was
-carrying the mass dependence of the break (0.37 at the YR3 MAPs, flatter than
+carrying the mass dependence of the break (0.37 at the option-B MAPs, flatter than
 every measured M_BH-M* relation); the slope lets the break move with stellar
 mass while al_bh follows its prior.
 
@@ -1012,7 +1012,7 @@ reads the split.
   counts); `log10_nh` is not read. `catalogue_nh="single"` puts the branches
   at one column each -- zero (Delta = 0 exactly at gamma_x = 1.8), `log10_nh`,
   and the new constant `LOG10_NH_CT` = 24.5 -- and is kept for
-  reproducibility: with its thin column free, the first YR3 MAPs pushed it to
+  reproducibility: with its thin column free, the first option-B MAPs pushed it to
   10^23.7-10^24.2 and removed every obscured AGN from the samples, an edge
   the uniform classes do not admit. `catalogue_columns` gives the nodes,
   `catalogue_nh_classes` replaces the intervals.
@@ -1181,8 +1181,8 @@ extrapolated to 1.62 times the abundance of the 10^10-10^10.2 bin.
 ## 1.1.0.dev2 (unreleased)
 
 **Changed: the eight fitted `AgnParams` defaults are the MAP of a fit to
-data** -- eROSITA AGN in DESI Legacy Survey hosts at 0.2 < z < 0.5 (ggah_cal's
-eROSITA c030 fit: six flux-limited samples, F(0.2-2.3 keV) > 2.5e-14, in three
+data** -- X-ray AGN in Legacy Survey hosts at 0.2 < z < 0.5 (ggah_cal's
+first AGN fit: six flux-limited samples, F(0.2-2.3 keV) > 2.5e-14, in three
 bins of intrinsic 2-10 keV luminosity, their n_bar, w(theta), w_p and Delta
 Sigma, and the luminosity function of all AGN in the same bins; 70 points),
 fitted on 1.1.0.dev1's galaxies: chi2 103.2 for 62 dof. They replace the MAP
