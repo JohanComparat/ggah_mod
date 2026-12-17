@@ -2544,7 +2544,7 @@ class TestTheDutyCycleDependsOnStellarMass:
         p = agn_params_pre137n(log10_ferdf_mslope=0.0)
         new = self._outputs(sectors, field, p)
 
-        def constant(log10_mstar, q):
+        def constant(log10_mstar, q, z=0.0):
             return jnp.broadcast_to(jnp.power(10.0, q.log10_ferdf),
                                     jnp.shape(log10_mstar))
 
@@ -2623,6 +2623,179 @@ class TestTheDutyCycleDependsOnStellarMass:
                     if isinstance(n, ast.Attribute) and n.attr == "log10_ferdf":
                         readers.add(fn.name)
         assert readers == {"duty"}, readers
+
+
+
+class TestTheBrightEndAndTheDutyCycleEvolve:
+    r"""``delta2_zslope`` and ``log10_ferdf_zslope`` (1.8.2): the bright-end
+    slope of the ERDF and the active fraction, each linear in
+    :math:`\log_{10}(1+z)` and kept inside the box of the parameter it moves
+    (:func:`evolve_in_redshift`).  Both are zero by default, which is the
+    redshift-independent model bit for bit."""
+
+    Z1 = 1.5
+
+    @pytest.fixture(scope="class")
+    def sectors(self):
+        return dict(
+            lum=A.AgnSector(GAL, calibration="off"),
+            split=A.AgnSector(GAL, calibration="off", obscuration="split"),
+            cat=A.AgnSector(GAL, calibration="off", obscuration="split",
+                            selection="catalogue", catalogue_flux_limit=True))
+
+    @pytest.fixture(scope="class")
+    def field_z1(self):
+        return make_field(PLANCK18, DIFFERENTIABLE.with_(m_min=1e10, m_max=1e16),
+                          make_pk("emu_pk"), z=self.Z1)
+
+    @pytest.mark.parametrize("name,base", [("delta2_zslope", "delta2"),
+                                           ("log10_ferdf_zslope", "log10_ferdf")])
+    def test_they_are_declared_with_a_reason(self, name, base):
+        par = A.AgnParams._PARAMS[name]
+        assert getattr(A.AgnParams(), name) == 0.0 == par.default
+        assert par.bounds == (-8.0, 8.0)
+        assert isinstance(par.prior, A.Flat)
+        assert par.kind == "physical" and par.unit == "per dex of 1+z"
+        assert "EXACTLY, bit for bit" in par.why and base in par.why
+        assert "Aird et al. (2015)" in A.AgnParams._PARAMS["delta2_zslope"].why
+
+    def test_the_helper_is_the_formula_and_exact_at_zero(self):
+        lo, hi = A.AgnParams._PARAMS["delta2"].bounds
+        for v in (2.365, 1.2, 7.0):          # inside the box, and outside it
+            for z in (0.0, 0.135, 1.0, 3.0):
+                assert float(A.evolve_in_redshift(v, 0.0, z, (lo, hi))) == v
+            assert float(A.evolve_in_redshift(v, -0.6, 0.0, (lo, hi))) == v
+        lz = np.log10(1.0 + 1.0)
+        assert float(A.evolve_in_redshift(2.365, -0.6, 1.0, (lo, hi))) == \
+            pytest.approx(2.365 - 0.6 * lz, rel=1e-15)
+        assert float(A.evolve_in_redshift(2.365, -8.0, 3.0, (lo, hi))) == lo
+        assert float(A.evolve_in_redshift(2.365, 8.0, 3.0, (lo, hi))) == hi
+        g = float(jax.grad(lambda s: A.evolve_in_redshift(2.365, s, 1.0,
+                                                          (lo, hi)))(0.0))
+        assert g == pytest.approx(lz, rel=1e-15)
+
+    def test_zero_slopes_are_bit_for_bit_the_redshift_independent_model(
+            self, field_z1, sectors, monkeypatch):
+        """Every output that the duty cycle reaches, at :math:`z = 1.5`, with
+        a break that brightens (``gam_lam``) so that the ERDF is evaluated
+        off the local one, against the same output with the helper replaced
+        by the parameter it evolves: equal to the last bit."""
+        p = A.AgnParams(gam_lam=3.5)
+        new = TestTheDutyCycleDependsOnStellarMass._outputs(sectors, field_z1, p)
+        monkeypatch.setattr(A, "evolve_in_redshift",
+                            lambda value, zslope, z, bounds: value)
+        old = TestTheDutyCycleDependsOnStellarMass._outputs(sectors, field_z1, p)
+        assert set(new) == set(old)
+        for k in new:
+            np.testing.assert_array_equal(new[k], old[k], err_msg=k)
+
+    def test_the_duty_cycle_slope_scales_the_active_fraction(self, field_z1,
+                                                              sectors):
+        lum = sectors["lum"]
+        lm = jnp.log10(field_z1.m)
+        h, z = field_z1.cosmo.h, field_z1.z
+        # Far below the cap of one, so the ratio is the uncapped one.
+        p0 = A.AgnParams(log10_ferdf=-2.5, log10_ferdf_mslope=0.0)
+        p1 = p0.replace(log10_ferdf_zslope=0.4)
+        r = np.asarray(lum.central_duty(lm, p1, GP, h=h, z=z)
+                       / lum.central_duty(lm, p0, GP, h=h, z=z))
+        np.testing.assert_allclose(r, 10.0 ** (0.4 * np.log10(1.0 + z)),
+                                   rtol=1e-12)
+        assert np.all(np.asarray(lum.central_duty(lm, p1, GP, h=h, z=0.0))
+                      == np.asarray(lum.central_duty(lm, p0, GP, h=h, z=0.0)))
+        # satellites read it too
+        _, _, s0 = lum._satellite_kernel(field_z1, p0, GP)
+        _, _, s1 = lum._satellite_kernel(field_z1, p1, GP)
+        on = np.asarray(s0) > 0
+        np.testing.assert_allclose(np.asarray(s1)[on] / np.asarray(s0)[on],
+                                   10.0 ** (0.4 * np.log10(1.0 + z)), rtol=1e-12)
+
+    def test_the_bright_end_slope_is_the_local_slope_moved(self, sectors):
+        lum = sectors["lum"]
+        p = A.AgnParams(delta2_zslope=-0.6)
+        d2 = p.delta2 - 0.6 * np.log10(1.0 + self.Z1)
+        np.testing.assert_allclose(
+            np.asarray(lum._erdf_pivot(p, self.Z1)),
+            np.asarray(lum._erdf_pivot(A.AgnParams(delta2=d2), self.Z1)),
+            rtol=1e-12)
+        assert np.all(np.asarray(lum._erdf_pivot(p, 0.0))
+                      == np.asarray(lum._erdf_pivot(A.AgnParams(), 0.0)))
+
+    @pytest.mark.x64
+    @pytest.mark.parametrize("key", ["delta2_zslope", "log10_ferdf_zslope"])
+    def test_the_gradient_reaches_the_slopes(self, field_z1, sectors, key):
+        split = sectors["split"]
+        o = A.ObscurationParams()
+
+        def f(s):
+            p = A.AgnParams(**{key: s})
+            return jnp.log(jnp.sum(split.xlf(field_z1, p, GP, observed="aird15",
+                                             obsc=o)[1]))
+
+        ad = float(jax.grad(f)(0.0))
+        fd = float((f(1e-5) - f(-1e-5)) / 2e-5)
+        assert np.isfinite(ad) and ad != 0.0
+        assert ad == pytest.approx(fd, rel=1e-5)
+
+
+class TestTheTopOfTheEddingtonRatioGrid:
+    r"""The sector drops the ERDF above ``loglam_max``, so a luminosity
+    function ends near :meth:`AgnSector.log10_lx_grid_top` unless the
+    black-hole scatter carries it further.  A fit of the X-ray, optical and
+    mid-infrared AGN luminosity functions (WP2 feasibility study, its MAP
+    with both redshift terms) puts ``sig_bh`` at its floor and makes the top
+    the same at every stellar mass, :math:`10^{45.0}`--:math:`10^{45.1}`
+    erg/s; extending the grid at the same spacing lifts it."""
+
+    FIT = dict(mu_bh=8.0424, al_bh=1.031, sig_bh=0.02, log10_lstar=-1.9413,
+               log10_lstar_mslope=-1.1705, delta1=0.4725, delta2=1.7076,
+               gam_lam=5.7236, gam_lam_hi=6.8558, z_lam=2.3874,
+               log10_ferdf=-0.9581, log10_ferdf_mslope=0.8324,
+               delta2_zslope=-0.6036, log10_ferdf_zslope=0.4407)
+    WIDE = dict(loglam_max=-3.0 + 372 * 4.5 / 239, n_lam=373)
+
+    def test_the_top_is_the_formula(self):
+        sec = A.AgnSector(GAL, calibration="off")
+        p = agn_params_pre137n()
+        ms = np.array([9.5, 10.5, 11.5])
+        y = 1.5 + np.asarray(A.mbh_powell(ms, p)) + p.log10_lstar_mslope * (ms - 10.5)
+        lbol = y + np.log10(A.LBOL_COEF)
+        lx = lbol - np.asarray(A.log10_kx_duras20(jnp.asarray(lbol)))
+        np.testing.assert_allclose(np.asarray(sec.log10_lx_grid_top(ms, p)), lx,
+                                   rtol=1e-13)
+        np.testing.assert_allclose(lx, [45.55, 44.99, 44.36], atol=0.01)
+
+    def test_the_wider_grid_keeps_the_spacing_and_lifts_the_top(self):
+        sec = A.AgnSector(GAL, calibration="off")
+        wide = A.AgnSector(GAL, calibration="off", **self.WIDE)
+        assert wide.dlam == pytest.approx(sec.dlam, rel=1e-12)
+        np.testing.assert_allclose(np.asarray(wide.loglam[:sec.loglam.size]),
+                                   np.asarray(sec.loglam), rtol=0, atol=1e-12)
+        p = agn_params_pre137n(**self.FIT)
+        ms = np.array([9.5, 10.5, 11.5])
+        top = np.asarray(sec.log10_lx_grid_top(ms, p, z=0.1))
+        np.testing.assert_allclose(top, [45.13, 45.06, 45.00], atol=0.01)
+        assert np.all(np.asarray(wide.log10_lx_grid_top(ms, p, z=0.1)) > 46.1)
+
+    def test_the_luminosity_function_stops_at_the_top_unless_the_grid_is_wider(
+            self, field):
+        p = agn_params_pre137n(**self.FIT)
+        lg, phi = A.AgnSector(GAL, calibration="off").xlf(field, p, GP)
+        _, phi_w = A.AgnSector(GAL, calibration="off", **self.WIDE).xlf(field, p, GP)
+        lg, phi, phi_w = np.asarray(lg), np.asarray(phi), np.asarray(phi_w)
+        at = lambda ph, L: float(np.interp(L, lg, np.log10(np.maximum(ph, 1e-300))))
+        assert at(phi_w, 44.0) == pytest.approx(at(phi, 44.0), abs=0.01)
+        assert at(phi, 45.5) < at(phi_w, 45.5) - 10.0
+        assert at(phi_w, 45.5) - at(phi_w, 45.0) > -2.5      # a power law, not a cut
+
+    def test_the_defaults_barely_see_the_top(self, field):
+        p = agn_params_pre137n()
+        lg, phi = A.AgnSector(GAL, calibration="off").xlf(field, p, GP)
+        _, phi_w = A.AgnSector(GAL, calibration="off", **self.WIDE).xlf(field, p, GP)
+        lg = np.asarray(lg)
+        keep = (lg > 42.0) & (lg < 46.0)
+        d = np.log10(np.asarray(phi_w)[keep]) - np.log10(np.asarray(phi)[keep])
+        assert np.max(np.abs(d)) < 0.01
 
 
 @pytest.fixture(scope="module")
@@ -2894,7 +3067,8 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         assert readers == {"_lstar_tilt"}, readers
         assert calls["_lstar_tilt"] == {"_shift", "_sigma_lx", "lstar_of_mstar",
                                         "_selected_nodes",
-                                        "_central_bh_conditional", "active_bhmf"}
+                                        "_central_bh_conditional", "active_bhmf",
+                                        "log10_lx_grid_top"}
         assert calls["_shift"] == {"p_loglx_given_m", "p_loglx_given_mstar",
                                    "joint_mbh_lx"}
         # _kernel_at picks the kernel of p_loglx_given_m and p_loglx_given_mstar

@@ -520,14 +520,14 @@ class RadioSector:
                    * mu[:, None, None] - const) / a)
         lstar = lstar_of_mstar(ms, ap, z)
         grid = self.agn.loglam
-        e_grid = erdf_agn(grid[None, :], lstar[:, None], ap, ms[:, None])
+        e_grid = erdf_agn(grid[None, :], lstar[:, None], ap, ms[:, None], z=z)
         norm = jnp.trapezoid(e_grid, grid, axis=-1)
         inside = (loglam >= grid[0]) & (loglam <= grid[-1])
         e = erdf_agn(jnp.clip(loglam, grid[0], grid[-1]),
-                     lstar[:, None, None], ap, ms[:, None, None])
+                     lstar[:, None, None], ap, ms[:, None, None], z=z)
         e = jnp.where(inside, e, 0.0) / norm[:, None, None]
         dens = jnp.sum(e * self._gh_w, axis=-1) / a
-        return dens * self.agn._duty_above_cut(ms, ap)[:, None]
+        return dens * self.agn._duty_above_cut(ms, ap, z)[:, None]
 
     def p_log10_l150_sf(self, log10_mstar, p: RadioParams, xp=None, *, z=0.0,
                         red_fraction=None, log10_l150=None):
