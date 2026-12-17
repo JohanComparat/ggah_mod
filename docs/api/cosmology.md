@@ -21,6 +21,10 @@
 
 ```{eval-rst}
 .. automodule:: ggah_mod.cosmology.background
+
+.. autofunction:: ggah_mod.cosmology.background.cosmic_time
+
+.. autofunction:: ggah_mod.cosmology.background.dt_dz
 ```
 
 ## `ggah_mod.cosmology.drag`

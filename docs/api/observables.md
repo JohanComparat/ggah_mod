@@ -29,6 +29,18 @@
 .. automodule:: ggah_mod.observables.limber
 ```
 
+## `ggah_mod.observables.nonlimber`
+
+```{eval-rst}
+.. automodule:: ggah_mod.observables.nonlimber
+```
+
+## `ggah_mod.observables.redshift_space`
+
+```{eval-rst}
+.. automodule:: ggah_mod.observables.redshift_space
+```
+
 ## `ggah_mod.observables.kernels`
 
 ```{eval-rst}

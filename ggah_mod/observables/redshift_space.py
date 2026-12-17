@@ -12,7 +12,7 @@ Multipoles from one transform
 
 Every multipole of order :math:`\ell \le 4` follows from the order-zero
 transform :math:`\xi = {\rm FT}_0[P]` and two of its volume averages
-:citep:`Hamilton_1992ApJ...385L...5H`:
+:cite:p:`Hamilton_1992ApJ...385L...5H`:
 
 .. math::
 

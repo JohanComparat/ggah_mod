@@ -104,14 +104,23 @@ depends on halo mass:
 $$
 \begin{aligned}
 \log_{10}M_h &= \log_{10}M_1 + \beta x
-  + \frac{1}{\ln 10}\left[\frac{t^{\delta}}{1 + t^{-\gamma}} - \tfrac12\right],\\
+  + \frac{1}{\ln 10}\left[\frac{t^{\delta}}{1 + t^{-\gamma}} - \tfrac12\right]
+  + \delta_{\rm hi}\max\left[0,\ \log_{10}M_\star - 11\right],\\
 \sigma_{\ln M_\star}(M_h) &= \max\left\{\sigma_{\rm floor},\ \sigma_0
-   + \eta\max\left[0,\ \log_{10}(M_h/M_1)\right]\right\},
+   + \eta(z)\max\left[0,\ \log_{10}(M_h/M_1)\right]
+   + \eta_{\rm hi}\max\left[0,\ \log_{10}M_h - 13.5\right]\right\},\\
+\eta(z) &= \eta + \eta_z\log_{10}(1+z),
 \end{aligned}
 $$ (eq-zm-shmr)
 
 with $x = \log_{10}(M_\star/M_\star^0)$, $t = 10^{x}$ and
 $\sigma_{\rm floor} = 0.01$.
+Three terms are not in Zu & Mandelbaum's relation, and each is zero by default, which is their Eqs. 19 and 20 bit for bit.
+$\delta_{\rm hi}$ = `delta_hi` changes the high-mass slope above $M_\star = 10^{11}\,h^{-2}{\rm M}_\odot$ (`sham.LG_MSTAR_HI`), so that the most massive centrals can sit in more massive haloes; its box is $(-0.5, 3)$.
+$\eta_{\rm hi}$ = `eta_hi` is a second slope of the scatter above $10^{13.5}\,h^{-1}{\rm M}_\odot$ (`sham.LG_MH_ETA_HI`), in group and cluster haloes; its box is $(-1, 1.5)$.
+$\eta_z$ = `eta_zslope` makes the first slope evolve, kept inside the box of $\eta$, $(-0.4, 0.4)$, at every redshift ({py:func}`~ggah_mod.sectors.evolution.evolve_in_redshift`), so that $\eta$ keeps its $z = 0$ meaning; its box is $\pm8$ per dex of $1+z$.
+{py:class}`~ggah_mod.sectors.galaxies.GalaxySector` resolves $\eta(z)$ at the field's redshift in every method that reads the scatter, and at the caller's `z=` in {py:meth}`~ggah_mod.sectors.galaxies.GalaxySector.log10_mstar_scatter`.
+
 The occupation needs $M_\star^{\rm c}(M_h)$ on the halo-mass grid, so the
 relation is inverted numerically:
 {py:func}`~ggah_mod.numerics.invert_monotone` brackets the root by bisection
@@ -162,6 +171,9 @@ $$ (eq-zm16-quench)
 
 with $(M_h^{qc}, \mu_{\rm c})$ for centrals and $(M_h^{qs}, \mu_{\rm s})$ for
 satellites.
+{py:meth}`~ggah_mod.sectors.galaxies.GalaxySector.red_fraction` gives $f$ for the centrals or the satellites of the field's haloes, with the masses translated to $M_{200{\rm m}}$, the definition of Zu & Mandelbaum, and {py:meth}`~ggah_mod.sectors.galaxies.GalaxySector.mean_red_fraction` the quenched fraction of all galaxies of one stellar mass, $\bar f_q(M_\star)$.
+A quenching parameter the galaxy parameters do not carry, as those of `galaxy_defaults("zumandelbaum15")` do not, is taken at Zu & Mandelbaum's own fit (`ZU16_PUBLISHED`).
+The AGN and radio sectors read both for their host terms ({doc}`layer3_agn`).
 
 ```python
 p = galaxy_defaults("zumandelbaum15")

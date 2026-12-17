@@ -52,3 +52,9 @@
 ```{eval-rst}
 .. automodule:: ggah_mod.spectra.transition
 ```
+
+## `ggah_mod.spectra.redshift_space`
+
+```{eval-rst}
+.. automodule:: ggah_mod.spectra.redshift_space
+```

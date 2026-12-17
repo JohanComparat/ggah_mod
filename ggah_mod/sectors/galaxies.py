@@ -271,11 +271,13 @@ class GalaxyParams(SectorParams):
     lensing across eight stellar-mass samples, so fixing any of them at its
     posterior mean would import a constraint from that data set without
     importing its covariance.
-    Two more are in neither paper: ``delta_hi``, a change of the high-mass
-    slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`, and
+    Three more are in neither paper: ``delta_hi``, a change of the high-mass
+    slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`,
     ``eta_hi``, a second slope of the scatter of Eq. 20 above
-    :data:`~ggah_mod.sectors.sham.LG_MH_ETA_HI`; at their neutral value 0
-    the model is the published one.
+    :data:`~ggah_mod.sectors.sham.LG_MH_ETA_HI`, and ``eta_zslope``, the
+    redshift slope of ``eta``
+    (:func:`~ggah_mod.sectors.evolution.evolve_in_redshift`); at their neutral
+    value 0 the model is the published one.
 
     The thirteen iHOD defaults are not Zu \& Mandelbaum's (0.8.5, refitted
     in 1.1.0).

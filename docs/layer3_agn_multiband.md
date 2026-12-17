@@ -3,13 +3,13 @@
 These sectors take the black holes of the {doc}`AGN sector <layer3_agn>` and predict, from the same parameters, the light they emit in the X-ray, ultraviolet and optical, mid-infrared and radio bands, the clustering of the AGN each band selects, and the energy they deliver to the gas.
 One population of black holes, one stellar-mass to black-hole-mass relation and one Eddington-ratio distribution, feeds every band; a band differs from another only in how it converts that population into luminosity and in which AGN its selection keeps.
 The budget splits the AGN energy of the closure of {doc}`layer3_hot_gas` into a radiative and a kinetic channel and keeps a share as heat; the heat enters the gas profiles through hydrostatic equilibrium, and the energy can be released along the mean accretion history of each halo.
-Every piece is off by default: at the defaults every number of the package is that of 1.7.7.
+The budget, the hydrostatic heat and the accretion history are off by default, and leave the gas sector as it is bit for bit; the AGN, obscuration, torus and radio parameters default to the maximum a posteriori point of run 137n, the joint fit described in {doc}`layer3_agn`.
 Stellar and black-hole masses are physical, in ${\rm M}_\odot$; halo masses are in $h^{-1}{\rm M}_\odot$; luminosities are in erg/s, radio luminosity densities in W/Hz.
 
 :::{warning}
 Layer 3 is **work in progress**: released as tested code ahead of its
 verification, so its interface and results may change.
-The torus SED, the host colours and the redshift evolution of the Eddington-ratio break are provisional, and the validation below shows where the defaults fail.
+The torus SED, the host colours and the redshift evolution of the Eddington-ratio break are provisional, and the validation figures below, drawn at the defaults before run 137n (the earlier defaults), show where those fail.
 :::
 
 | module | provides |
@@ -30,7 +30,7 @@ One population of black holes feeds two accretion modes.
 The radiative mode gives the X-ray, ultraviolet and optical, mid-infrared and radio-core emission, which share one covering factor; the jet mode gives the radio jets.
 Each band's selection enters layer 4 as mean numbers of central and satellite AGN per halo (solid arrows, at the redshift of observation).
 The accretion history follows the mean central history back in time and integrates the mean bolometric luminosity and jet power of the halo's black hole into the energy budget of the gas (dashed arrows); it does not change the emission of any band.
-Terms marked stage 9 let each band select its own centrals and satellites; at their defaults they change nothing.
+Terms marked stage 9 let each band select its own centrals and satellites through the star-formation state and the halo mass of the host ([the section on hosts](#hosts-quenching-and-halo-mass)).
 The diagram is drawn by `docs/tools/agn_multiband_diagram.py`.
 ```
 
@@ -83,6 +83,7 @@ N_{\rm s}(M_h) = f_{\rm sat}^{\rm duty}\int {\rm d}\lg M_*\,\frac{{\rm d}N_{\rm 
 $$ (eq-mb-occupation)
 
 with $F_{\rm c}$ the fraction of centrals above the sector's stellar-mass floor, $10^8\,{\rm M}_\odot$, and $f_{\rm sat}^{\rm duty}$ the duty cycle of a satellite's nucleus relative to a central's of the same stellar mass.
+The host terms of [the section on hosts](#hosts-quenching-and-halo-mass) multiply $P_{\rm sel}^{\rm c}$ and the integrand of $N_{\rm s}$.
 
 ## X-ray: the black-hole chain
 
@@ -95,6 +96,7 @@ L_X = \frac{L_{\rm bol}}{K_X(L_{\rm bol})},
 $$ (eq-mb-chain)
 
 with a log-normal black-hole mass of width $\sigma_{\rm BH}$ at fixed $M_*$ and the bolometric correction of {cite:t}`DurasBongiornoRicci_2020A&A...636A..73D` (their Eq. 2, general sample).
+A central's black-hole mass gains $s_{\rm BH}\,\Delta(M_h)$, with $\Delta$ the offset of its halo from the mean halo of the centrals of its stellar mass and $s_{\rm BH} = 1.365$ by default ({doc}`layer3_agn`, Eq. {eq}`eq-mbh-halo`).
 The Eddington ratio follows a broken power law about a break that moves with stellar mass and redshift,
 
 $$
@@ -102,7 +104,7 @@ $$
 \log\lambda_*(M_*, z) = \log\lambda_* + s_\lambda(\lg M_* - 10.5) - \log\frac{f(x)}{f(x_0)},
 $$ (eq-mb-erdf)
 
-with $f(u) = u^{\gamma_\lambda} + u^{-\gamma_\lambda^{\rm hi}}$, $x = (1+z_\lambda)/(1+z)$ and $x_0 = 1+z_\lambda$, the luminosity-evolution shape of {cite:t}`AirdCoilGeorgakakis_2015MNRAS.451.1892A` applied to the break; at the default $\gamma_\lambda = \gamma_\lambda^{\rm hi} = 0$ the break does not evolve.
+with $f(u) = u^{\gamma_\lambda} + u^{-\gamma_\lambda^{\rm hi}}$, $x = (1+z_\lambda)/(1+z)$ and $x_0 = 1+z_\lambda$, the luminosity-evolution shape of {cite:t}`AirdCoilGeorgakakis_2015MNRAS.451.1892A` applied to the break; at the defaults, $\gamma_\lambda = 5.922$, $\gamma_\lambda^{\rm hi} = -4.616$ and $z_\lambda = 2.465$, the break brightens by $1.69$ dex at $z = 1$ and $2.64$ dex at $z = 2$, and $\gamma_\lambda = \gamma_\lambda^{\rm hi} = 0$ is no evolution.
 A fraction of black holes is active,
 
 $$
@@ -110,7 +112,7 @@ f_{\rm ERDF}(M_*) = {\rm smin}\left(10^{\log f_{\rm ERDF} + s_f(\lg M_* - 10.5)}
 $$ (eq-mb-duty)
 
 so that a galaxy of stellar mass $M_*$ hosts an AGN brighter than $L_{\min}$ with probability $P(>L_{\min}|M_*) = f_{\rm ERDF}(M_*)\int_{\log L_{\min}} P(\log L_X|M_*)\,{\rm d}\log L_X$, the Eddington-ratio distribution convolved with the black-hole scatter and shifted by the relation of Eq. {eq}`eq-mb-chain`.
-The satellites' duty cycle is `f_duty_sat`.
+The satellites' duty cycle is `f_duty_sat`, one by default, times the host terms.
 
 The obscured fraction, everything above $N_{\rm H} = 10^{22}\,{\rm cm^{-2}}$ with the Compton-thick share inside it, is the blend of {cite:t}`ComparatMerloniSalvato_2019MNRAS.487.2005C` (their Eqs. 4–11),
 
@@ -119,16 +121,16 @@ f_{\rm obs} = f_{\rm b} + (f_{\rm f}-f_{\rm b})\,\tfrac12\left[1+{\rm erf}\left(
 L_{\rm b} = L_{{\rm b},0} + a_z\,{\rm erf}(z) + a_M\,(\log M_h - 13),
 $$ (eq-mb-obscured)
 
-between a faint branch $f_{\rm f} = A_{\rm f}\sqrt{41/\log L_X}$ and a bright one $f_{\rm b} = f_{\rm CT} + 0.01 + 0.4\,{\rm erf}(z/4)$, capped smoothly at one; the halo-mass tilt $a_M$ applies to centrals.
+between a faint branch $f_{\rm f} = A_{\rm f}\sqrt{41/\log L_X}$ and a bright one $f_{\rm b} = f_{\rm CT} + 0.01 + 0.4\,{\rm erf}(z/4)$, capped smoothly at one, with the Compton-thick fraction $f_{\rm CT}$ = `f_thick` free ($0.462$ by default); the halo-mass tilt $a_M$ applies to centrals.
 The X-ray luminosity function and the occupations of an X-ray selection follow from Eq. {eq}`eq-mb-occupation` with $P_{\rm sel} = P(>L_{\min}|M_*)$, times the unobscured or obscured fraction where a sample asks for one.
 
 ```{figure} _static/validation/agn_validation_xray.png
-:alt: Hard X-ray luminosity functions, the absorbed and Compton-thick fractions, the occupation of an X-ray selection and published X-ray AGN biases, against the model at its defaults and at the joint-fit candidate.
+:alt: Hard X-ray luminosity functions, the absorbed and Compton-thick fractions, the occupation of an X-ray selection and published X-ray AGN biases, against the model at its earlier defaults and at the joint-fit candidate.
 
-X-ray AGN at the defaults (solid) and at the provisional joint-fit candidate (dashed): the hard luminosity function against the binned measurements of Buchner et al. (2015, every AGN) and Miyaji et al. (2015, Compton-thin), the absorbed fraction of Compton-thin AGN (Merloni et al. 2014; Buchner et al. 2015), the Compton-thick fraction, the mean numbers of central and satellite AGN per halo of the `agn` tracer at $z = 0.3$, and the published large-scale biases, each model at the sample's redshift and luminosity range.
+X-ray AGN at the earlier defaults (solid) and at the provisional joint-fit candidate (dashed): the hard luminosity function against the binned measurements of Buchner et al. (2015, every AGN) and Miyaji et al. (2015, Compton-thin), the absorbed fraction of Compton-thin AGN (Merloni et al. 2014; Buchner et al. 2015), the Compton-thick fraction, the mean numbers of central and satellite AGN per halo of the `agn` tracer at $z = 0.3$, and the published large-scale biases, each model at the sample's redshift and luminosity range.
 ```
 
-At the defaults the luminosity function follows the measurements below $L_X \approx 10^{44.5}$ erg/s and falls below them at the bright end, the absorbed fraction is too high below $10^{43.5}$ erg/s, and most published biases lie above the model.
+At the earlier defaults the luminosity function follows the measurements below $L_X \approx 10^{44.5}$ erg/s and falls below them at the bright end, the absorbed fraction is too high below $10^{43.5}$ erg/s, and most published biases lie above the model.
 The candidate raises the biases to the measured ones by making satellites as active as centrals, which the occupation panel shows, at the price of the luminosity function at $z < 0.3$ and of its bright end.
 
 ## Ultraviolet and optical
@@ -157,12 +159,12 @@ print(np.asarray(opt.m1450(jnp.array([44.0, 45.0]), ap, OpticalAgnParams())))
 ```
 
 ```{figure} _static/validation/agn_validation_optical.png
-:alt: The type-1 ultraviolet luminosity function in every redshift bin of Kulkarni et al. (2019), quasar biases and the occupation of a quasar selection, against the model at its defaults and at the joint-fit candidate.
+:alt: The type-1 ultraviolet luminosity function in every redshift bin of Kulkarni et al. (2019), quasar biases and the occupation of a quasar selection, against the model at its earlier defaults and at the joint-fit candidate.
 
-Type-1 AGN at the defaults (solid) and at the provisional joint-fit candidate (dashed): the luminosity function at 1450 Å against every binned measurement of {cite:t}`KulkarniWorseckHennawi_2019MNRAS.488.1035K` (bins outside the joint fit are marked), the mean numbers of central and satellite AGN per halo of the `agn_optical` tracer at $z = 1.5$, and the quasar biases of {cite:t}`LaurentEftekharzadehLeGoff_2017JCAP...07..017L` and Retana-Montenegro & Röttgering (2017).
+Type-1 AGN at the earlier defaults (solid) and at the provisional joint-fit candidate (dashed): the luminosity function at 1450 Å against every binned measurement of {cite:t}`KulkarniWorseckHennawi_2019MNRAS.488.1035K` (bins outside the joint fit are marked), the mean numbers of central and satellite AGN per halo of the `agn_optical` tracer at $z = 1.5$, and the quasar biases of {cite:t}`LaurentEftekharzadehLeGoff_2017JCAP...07..017L` and Retana-Montenegro & Röttgering (2017).
 ```
 
-At the defaults the luminosity function is too low above $z \approx 0.6$, increasingly so with redshift, and every quasar bias lies above the model: the break of the Eddington-ratio distribution does not evolve.
+At the earlier defaults the luminosity function is too low above $z \approx 0.6$, increasingly so with redshift, and every quasar bias lies above the model: the break of the Eddington-ratio distribution did not evolve.
 The candidate, whose break evolves, reproduces the fitted bins and stays within a few tenths of a dex of the bins above $z = 2.2$ it was not fitted to; the quasar biases at $z > 1.5$ remain above it.
 
 ## Mid-infrared and the WISE selection
@@ -192,12 +194,12 @@ print(float(torus.w1_w2(*torus.agn_lnu(44.0))))   # the colour of the AGN alone
 ```
 
 ```{figure} _static/validation/agn_validation_midir.png
-:alt: The 5 µm luminosity function per redshift bin, the redshift distribution and count of WISE AGN, the occupation of a WISE selection and the biases of WISE AGN, against the model at its defaults and at the joint-fit candidate.
+:alt: The 5 µm luminosity function per redshift bin, the redshift distribution and count of WISE AGN, the occupation of a WISE selection and the biases of WISE AGN, against the model at its earlier defaults and at the joint-fit candidate.
 
-Mid-infrared AGN at the defaults (solid) and at the provisional joint-fit candidate (dashed): the 5 µm luminosity function against the binned measurements of {cite:t}`LacyRidgwaySajina_2015ApJ...802..102L`, the redshift distribution of the $W1-W2 \ge 0.8$, $W2 < 15.05$ selection with the count of {cite:t}`SternAssefBenford_2012ApJ...753...30S`, the mean numbers of central and satellite AGN per halo of the `agn_ir` tracer at $z = 1$, and the biases of obscured and unobscured WISE AGN ({cite:t}`PetterHickoxAlexander_2023ApJ...946...27P`; DiPompeo et al. 2017).
+Mid-infrared AGN at the earlier defaults (solid) and at the provisional joint-fit candidate (dashed): the 5 µm luminosity function against the binned measurements of {cite:t}`LacyRidgwaySajina_2015ApJ...802..102L`, the redshift distribution of the $W1-W2 \ge 0.8$, $W2 < 15.05$ selection with the count of {cite:t}`SternAssefBenford_2012ApJ...753...30S`, the mean numbers of central and satellite AGN per halo of the `agn_ir` tracer at $z = 1$, and the biases of obscured and unobscured WISE AGN ({cite:t}`PetterHickoxAlexander_2023ApJ...946...27P`; DiPompeo et al. 2017).
 ```
 
-At the defaults the WISE count agrees with Stern et al., but the luminosity function evolves too little, too high at $z < 0.4$ and too low above $z \approx 0.9$, and the biases are far below the measured ones.
+At the earlier defaults the WISE count agrees with Stern et al., but the luminosity function evolves too little, too high at $z < 0.4$ and too low above $z \approx 0.9$, and the biases are far below the measured ones.
 The candidate follows the luminosity function in every bin and the biases of Petter et al.; it overshoots those of DiPompeo et al., which lie below Petter et al.'s for a similar selection.
 
 ## Radio
@@ -225,9 +227,10 @@ $$
 P_{\rm sel}(M_*) = f_{\rm RL}(M_*)\,P\big(L_\nu^{\rm jet} > L_{150}^{\min}\,\big|\,M_*\big),
 $$ (eq-mb-radio-sel)
 
-and its satellites follow the galaxies, with the jet duty cycle at their own stellar mass.
+and its satellites follow the galaxies, with the jet duty cycle at their own stellar mass and the host terms of the jet mode below.
 The mean jet power per halo, $f_{\rm RL}\langle\lambda_j\rangle\,1.26\times10^{38}\,\langle M_{\rm BH}\rangle$ averaged over the halo's galaxies, is the input of the kinetic channel below.
-The jet defaults are the maximum a posteriori point of a fit to the binned radio-loud fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B` and to the radio-AGN and LERG luminosity functions, those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` at $0.5 < z < 2.5$ included, at the AGN sector's defaults.
+The jet defaults are those of run 137n, whose radio census holds the radio-loud fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B` and the radio-AGN and LERG luminosity functions, those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` at $0.5 < z < 2.5$ included.
+The earlier defaults, drawn in the figure below, were a fit of the jets alone to the same data at the AGN sector's earlier defaults.
 
 ```python
 radio = RadioSector(agn)
@@ -236,13 +239,33 @@ print(np.asarray(radio.jet_fraction_above(jnp.array([11.0, 11.5]), 23.7,
 ```
 
 ```{figure} _static/validation/agn_validation_radio.png
-:alt: Radio-loud fractions, the local and LERG radio luminosity functions with the jet, core and star-formation components, the occupation of a radio selection and the radio-AGN biases, against the model at its defaults and at the joint-fit candidate.
+:alt: Radio-loud fractions, the local and LERG radio luminosity functions with the jet, core and star-formation components, the occupation of a radio selection and the radio-AGN biases, against the model at its earlier defaults and at the joint-fit candidate.
 
-Radio AGN at the defaults (solid) and at the provisional joint-fit candidate (dashed): the radio-AGN fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B`, the local radio-AGN and LERG luminosity functions and those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` to $z = 2.5$ with the jet, core and star-formation components drawn separately, the mean numbers of central and satellite AGN per halo of the `agn_radio` tracer at $z = 0.7$, and the biases of radio AGN of Hale et al. (2018, 2025).
+Radio AGN at the earlier defaults (solid) and at the provisional joint-fit candidate (dashed): the radio-AGN fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B`, the local radio-AGN and LERG luminosity functions and those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` to $z = 2.5$ with the jet, core and star-formation components drawn separately, the mean numbers of central and satellite AGN per halo of the `agn_radio` tracer at $z = 0.7$, and the biases of radio AGN of Hale et al. (2018, 2025).
 ```
 
-The jets reproduce the radio-loud fractions and the luminosity functions they were fitted to, from the local volume to $z = 2.5$.
-The cores alone exceed the local radio-AGN function below $10^{24}$ W/Hz, and every radio bias lies above the model: the satellites of a radio selection follow the galaxies, so one radio AGN in eight is a satellite, where the measurements favour massive centrals.
+At the earlier defaults the jets reproduce the radio-loud fractions and the luminosity functions they were fitted to, from the local volume to $z = 2.5$.
+The cores alone exceed the local radio-AGN function below $10^{24}$ W/Hz, and every radio bias lies above the model: the satellites of a radio selection followed the galaxies, so one radio AGN in eight was a satellite, where the measurements favour massive centrals.
+
+## Hosts: quenching and halo mass
+
+Each mode selects its own centrals and satellites through two properties of the host: its star-formation state and its halo mass.
+The radiative mode, and with it the X-ray, optical, mid-infrared and radio-core emission, multiplies the duty cycle of a host with quenched probability $f_q$ by $D = [1 + f_q(A_q - 1)]/[1 + \bar f_q(M_*)(A_q - 1)]$, so that the number of AGNs at fixed stellar mass is unchanged, and suppresses its satellites above a pivot by $S(M_h) = (1 + M_h/M_p)^{-\gamma_{\rm sat}}$; {doc}`layer3_agn` gives both, with their defaults.
+The jet mode weights the galaxies of a halo as
+
+$$
+\frac{{\rm d}N^{\rm jet}}{{\rm d}\lg M_*} = \frac{{\rm d}N_{\rm c}}{{\rm d}\lg M_*}\,c(B, f_{\rm RL})\,D_{\rm c}^{\rm RL}
+  + \frac{{\rm d}N_{\rm s}}{{\rm d}\lg M_*}\,f_{\rm sat}^{\rm RL}\,S_{\rm RL}(M_h)\,D_{\rm s}^{\rm RL},
+\qquad
+B = \left(1 + M_h/M_p^{\rm RL}\right)^{\kappa_{\rm RL}},\quad
+S_{\rm RL} = \left(1 + M_h/M_p^{\rm RL}\right)^{-\gamma_{\rm sat}^{\rm RL}},
+$$ (eq-mb-jet-host)
+
+with $c$ the boost $B$ capped smoothly so that $f_{\rm RL}c$ stays below one ({py:func}`~ggah_mod.sectors.agn.capped_boost`), and $D^{\rm RL}$ the host term with the roles swapped: $A_{\rm SF}$ = `log10_a_sf_rl` is the jet duty cycle of a star-forming host relative to a quiescent one.
+Both $\log A_q$ and $\log A_{\rm SF}$ tilt in stellar mass about $10^{11}\,{\rm M}_\odot$ (`log10_a_q_mslope`, `log10_a_sf_rl_mslope`).
+{py:meth}`~ggah_mod.sectors.radio.RadioSector.jet_distribution` gives the weights; the mean jet power, the occupation and the jet's luminosity function integrate them, and the cores and star formation do not.
+The defaults are those of run 137n: $f_{\rm sat}^{\rm RL} = 0.433$, $\gamma_{\rm sat}^{\rm RL} = -0.352$, $\kappa_{\rm RL} = -0.15$, $\log A_{\rm SF} = 0.225$ with a slope of $-1.034$ per dex, and $\log M_p^{\rm RL} = 13.0$; at $f_{\rm sat}^{\rm RL} = 1$ and the others zero the weights are the galaxies' own.
+The priors are read from {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` (Fig. 10), Best et al. (2007), Croston et al. (2019) and Pan et al. (2026).
 
 ## Tracers
 
@@ -301,7 +324,7 @@ $$ (eq-history)
 
 with $P_c$ the coupled power of channel $c$: the central's mean bolometric luminosity times the radiative coupling, and its mean jet power.
 `timing="memory"` adds a return of the displaced gas after a retention time and the radiation of the heat after a cooling time.
-`growth_stretch` stretches the logarithmic growth of the history, the freedom the cosmology dependence of the accretion rate {cite:p}`BeraDiemer_2026arXiv260609997B` asks for, and {py:func}`~ggah_mod.cosmology.cosmic_time` gives the time axis.
+`growth_stretch` stretches the logarithmic growth of the history, the freedom the cosmology dependence of the accretion rate {cite:p}`BeraDiemer_2026arXiv260609997B` asks for, and {py:func}`~ggah_mod.cosmology.background.cosmic_time` gives the time axis.
 
 ```python
 print(np.asarray(cosmic_time(jnp.array([0.0, 1.0]), PLANCK18)))   # Gyr
@@ -311,11 +334,12 @@ print(np.asarray(cosmic_time(jnp.array([0.0, 1.0]), PLANCK18)))   # Gyr
 :alt: The accretion rate of the mean history against the fitting function of Bera and Diemer (2026), and the integrated luminosity over the black-hole mass.
 ```
 
-## Validation at the defaults
+## Validation at the earlier defaults
 
-We compare every band, at its default parameters, with published luminosity functions, radio-loud fractions, surface densities and clustering amplitudes, at each measurement's own redshift and selection; the script is `scripts/98_agn_multiband_validation.py` of the calibration repository, and it writes the figures above and the table below.
-The defaults were not adjusted to these data, apart from the radio jets, fitted to the radio-loud fractions and luminosity functions shown.
-The joint-fit candidate is a provisional fit of the AGN chain to the optical and mid-infrared luminosity functions and the published biases, together with the X-ray data the defaults were fitted to; it is not a default, and it shows how far one population of black holes, with one satellite duty cycle, can go.
+We compare every band, at the earlier defaults, with published luminosity functions, radio-loud fractions, surface densities and clustering amplitudes, at each measurement's own redshift and selection; the script is `scripts/98_agn_multiband_validation.py` of the calibration repository, and it writes the figures above and the table below.
+The earlier defaults were not adjusted to these data, apart from the radio jets, fitted to the radio-loud fractions and luminosity functions shown.
+The figures and the table have not been redrawn at the run-137n defaults, which were fitted to the multi-band censuses and the AGN biases.
+The joint-fit candidate is a provisional fit of the AGN chain to the optical and mid-infrared luminosity functions and the published biases, together with the X-ray data the earlier defaults were fitted to; it is not a default, and it shows how far one population of black holes, with one satellite duty cycle, can go.
 
 ```{include} _static/validation/validation_summary.md
 ```
@@ -324,6 +348,7 @@ The joint-fit candidate is a provisional fit of the AGN chain to the optical and
 
 The torus colours are rest-frame, valid at $z \lesssim 0.5$; observer-frame selections such as the R90 criterion of mid-IR quasar samples need a torus template with k-corrections.
 The total radio luminosity function sums the components' functions, exact only where one component dominates a galaxy's luminosity.
-One satellite duty cycle serves the X-ray, optical and mid-infrared selections, independent of halo mass, and the radio satellites follow the galaxies with no preference for centrals; the selections cannot yet differ in where in the halo their AGN sit.
+One satellite duty cycle, with one suppression in halo mass, serves the X-ray, optical and mid-infrared selections; the jet mode has its own.
+The obscured fraction of satellites does not carry the halo-mass tilt of the centrals', and the radio cores and the satellite share of the X-ray binaries carry no host term.
 The accretion history counts the central only, so black holes brought in by mergers are absent from the integrated energy.
 The cooling time of `timing="memory"` is a parameter, not yet derived from the gas profiles.

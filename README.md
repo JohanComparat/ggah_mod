@@ -154,7 +154,7 @@ Each layer depends only on the ones above it.
 |---|---|---|---|
 | 1 | `ggah_mod.cosmology` | parameters and density budget, background and distances, linear `P(k)`, amplitude and growth | [layer 1](https://ggah-mod.readthedocs.io/en/latest/layer1_cosmology.html) |
 | 2 | `ggah_mod.halos` | variance and peak height, mass function, bias, concentration, profiles, the halo field | [layer 2](https://ggah-mod.readthedocs.io/en/latest/layer2_halos.html) |
-| 3 | `ggah_mod.sectors` | the tracers | [galaxies](https://ggah-mod.readthedocs.io/en/latest/layer3_galaxies.html), [AGN](https://ggah-mod.readthedocs.io/en/latest/layer3_agn.html), [hot gas](https://ggah-mod.readthedocs.io/en/latest/layer3_hot_gas.html) ⚠️ |
+| 3 | `ggah_mod.sectors` | the tracers | [galaxies](https://ggah-mod.readthedocs.io/en/latest/layer3_galaxies.html), [AGN](https://ggah-mod.readthedocs.io/en/latest/layer3_agn.html), [multi-band AGN](https://ggah-mod.readthedocs.io/en/latest/layer3_agn_multiband.html), [hot gas](https://ggah-mod.readthedocs.io/en/latest/layer3_hot_gas.html) ⚠️ |
 | 4 | `ggah_mod.spectra` | power spectra of pairs of tracers | [layer 4](https://ggah-mod.readthedocs.io/en/latest/layer4_spectra.html) ⚠️ |
 | 5 | `ggah_mod.observables` | projected observables | [layer 5](https://ggah-mod.readthedocs.io/en/latest/layer5_observables.html) ⚠️ |
 | 6 | `ggah_mod.covariance` | covariances of data vectors | [layer 6](https://ggah-mod.readthedocs.io/en/latest/layer6_covariance.html) ⚠️ |
@@ -203,7 +203,7 @@ The parity budget (`tests/test_parity_budget.py`) measures their disagreement, r
 
 ## Status
 
-The current version is 1.8.0; version 1.0 was the first public release.
+The current version is 1.8.1; version 1.0 was the first public release.
 Layers 1 and 2 are verified and documented; layers 3 to 6 and the interfaces are work in progress.
 Calibrated values of the astrophysical parameters are not yet released.
 

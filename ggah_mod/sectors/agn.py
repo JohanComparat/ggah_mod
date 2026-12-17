@@ -887,11 +887,12 @@ def obscured_fraction(log10lx, z, p: "ObscurationParams" = None,
     With their coefficients, :data:`OBSCURATION_PUBLISHED`, the curve is their
     Fig. 6: 0.94 at :math:`\log L_X = 38`, falling to 0.31 at :math:`z = 0` and
     towards 0.70 at high redshift at the bright end.
-    The defaults of :class:`ObscurationParams` move five of the coefficients to
+    The defaults of :class:`ObscurationParams` move six of the coefficients to
     the run-137n MAP (:class:`AgnParams`): faint-branch normalisation 1.000, its
     upper bound; changeover at 44.331, with no rise with redshift
     (``l_blend_z_amp`` = 0, its lower bound) and 2.026 dex wide; tilted by
-    +1.106 dex per dex of host halo mass.
+    +1.106 dex per dex of host halo mass; and ``f_thick``, the
+    Compton-thick fraction, to 0.462.
     Every piece is an ``erf``, so the whole thing is smooth.
 
     **The ceiling is a smooth minimum with one, exact below it.**  A fraction
@@ -1314,7 +1315,8 @@ class AgnParams(SectorParams):
             "(its velocity dispersion, its hot gas) at least as tightly as the "
             "stellar mass (Ferrarese 2002; Bogdan & Goulding 2015; Marasco et "
             "al. 2021). Centrals only. ZERO IS THE STELLAR-MASS RELATION ALONE, "
-            "BIT FOR BIT, and the default",
+            "BIT FOR BIT; the default, 1.365, is the run-137n MAP's (class "
+            "docstring)",
             "prior"),
         "log10_lstar_mh_slope": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
@@ -1397,10 +1399,10 @@ class AgnParams(SectorParams):
         "gam_lam": Param(
             5.922, (-2.0, 8.0), Flat(), "",
             "how fast the ERDF break brightens with redshift, the low-z "
-            "exponent of `lstar_of_z`. THE DEFAULT IS 0, WHICH IS THE MODEL "
-            "THIS SECTOR SHIPPED: no evolution, the one value that asserts "
-            "nothing, and the value at which every existing golden is "
-            "reproduced exactly. It is not the fiducial -- at 0 the predicted "
+            "exponent of `lstar_of_z`. ZERO IS NO EVOLUTION, the model this "
+            "sector shipped before run 137n, the one value that asserts "
+            "nothing; the default, 5.922, is the run-137n MAP's (class "
+            "docstring). Zero is not a fiducial -- at 0 the predicted "
             "XLF is high at the z = 0.1 knee and low at the z = 1 knee, and "
             "the 0.9 dex of brightening that removes both is near 3.9, which "
             "is Aird et al. (2015)'s own p1 = 3.87 for L_X. The box reaches 8 "
@@ -1523,7 +1525,8 @@ class AgnParams(SectorParams):
             "fractions (AgnSector.central_host_factor, "
             "satellite_host_factor), normalised so that the number of AGN at "
             "fixed M* does not change. ZERO REPRODUCES 1.7.7 EXACTLY, bit for "
-            "bit, and is the default. The prior is Aird et al. (2018, Sec. "
+            "bit; the default, -0.982, is the run-137n MAP's (class "
+            "docstring). The prior is Aird et al. (2018, Sec. "
             "3.3, Figs. 3 and 7): at z < 1 and M* > 1e10 Msun the fraction of "
             "galaxies with lambda_sBHAR > 0.01 is 2-6 times lower in quiescent "
             "than in star-forming galaxies, and about 10 times lower at "
@@ -1541,7 +1544,8 @@ class AgnParams(SectorParams):
             "the slope of log10 A_q in log10 M*, about M* = 1e11 Msun "
             "(HOST_MSLOPE_PIVOT): log10 A_q(M*) = log10_a_q + slope (log10 M* "
             "- 11), read wherever log10_a_q is. ZERO IS THE MASS-INDEPENDENT "
-            "TERM, BIT FOR BIT, and the default. Aird et al. (2018, Fig. 7; "
+            "TERM, BIT FOR BIT; the default, -1.135, is the run-137n MAP's. "
+            "Aird et al. (2018, Fig. 7; "
             "their machine-readable duty cycles) find the quiescent-to-star-"
             "forming ratio of f(lambda_sBHAR > 0.01) falling from about 0.6 at "
             "1e10.25 to 0.03-0.1 at 1e11.25 Msun at 0.5 < z < 1, a slope near "
@@ -1553,7 +1557,8 @@ class AgnParams(SectorParams):
             "above lg_mh_sat_pivot, f_sat(M_h) = f_duty_sat S(M_h) with "
             "S = halo_mass_suppression: one well below the pivot, "
             "(M_h/M_p)^(-gamma_sat) well above it. ZERO REPRODUCES 1.7.7 "
-            "EXACTLY, bit for bit, and is the default. Positive values "
+            "EXACTLY, bit for bit; the default, 0.601, is the run-137n MAP's. "
+            "Positive values "
             "suppress the AGN of satellites in groups and clusters, as the "
             "radial distribution of X-ray AGN in massive haloes suggests; "
             "negative ones enhance them. No measurement of the slope is "

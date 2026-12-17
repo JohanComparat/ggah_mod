@@ -1,4 +1,4 @@
-| Wavelength | Observable and reference | Redshift | Model at the ggah_mod defaults vs data | Model at the joint-fit candidate (provisional) vs data |
+| Wavelength | Observable and reference | Redshift | Model at the defaults before run 137n vs data | Model at the joint-fit candidate (provisional) vs data |
 |---|---|---|---|---|
 | X-ray | hard XLF, all AGN, Buchner et al. (2015) | 0–0.1 | median +0.07 dex, worst −2.96 dex; 4/10 within 1σ: fair agreement | median −1.08 dex, worst −8.23 dex; 2/10 within 1σ: model 1.1 dex low |
 | X-ray | hard XLF, all AGN, Buchner et al. (2015) | 0.1–0.3 | median +0.00 dex, worst −2.95 dex; 4/10 within 1σ: fair agreement | median −0.61 dex, worst −7.65 dex; 3/10 within 1σ: model 0.6 dex low |

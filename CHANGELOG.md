@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased (eta_zslope)
+## Unreleased
+
+**Documentation of the unreleased version.**
+`docs/layer3_agn.md` gives the run-137n defaults and the fit they come from, the halo term of a central's black-hole mass (`log10_mbh_mh_slope`, Eq. `eq-mbh-halo`) and its luminosity twin, the host terms of the duty cycle (`log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `lg_mh_sat_pivot`) in a section of their own, the three shapes of the Eddington-ratio distribution that are off by default (`erdf_cut`, `delta2_mslope`, `lo_frac`), the free Compton-thick fraction `f_thick`, the evolution of the break at the defaults, the top of the Eddington-ratio grid at the run-137n defaults, and the methods that need `field=`.
+At the run-137n defaults and $z = 0.1$, extending the grid to `loglam_max=4.004` raises the X-ray luminosity function by 0.19 dex at $10^{45}$ erg/s and 1.3 dex at $10^{45.5}$ erg/s, so the page states that the grid is part of the fitted model.
+`docs/layer3_agn_multiband.md` gives the host terms of the jet mode (`RadioSector.jet_distribution`) and the run-137n jet defaults, and says that its validation figures and table were drawn at the defaults before run 137n; the box diagram no longer says that the stage-9 terms change nothing at their defaults.
+`docs/layer3_galaxies.md` adds `delta_hi`, `eta_hi` and `eta_zslope` to the relation of Zu & Mandelbaum, and `GalaxySector.red_fraction` and `mean_red_fraction`.
+The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift_space`, `observables.redshift_space`, `observables.nonlimber`, `cosmology.background.cosmic_time` and `dt_dz`.
+The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
+The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
+
+### Redshift evolution of the iHOD scatter
 
 **The slope of the iHOD scatter may evolve with redshift, `eta_zslope`. Off by default; every number is unchanged bit for bit.**
 `GalaxyParams.eta_zslope` makes $\eta(z) = \eta + \eta_z\log_{10}(1+z)$, kept inside the box of `eta` (−0.4, 0.4) at every redshift by `evolve_in_redshift`; `eta` keeps meaning its $z = 0$ value.
@@ -11,7 +22,7 @@ A fit of the LS10 × DESI-BGS stellar-mass bins in four redshift slices between 
 `evolve_in_redshift` moves to `sectors/evolution.py`, shared by the AGN and galaxy sectors; `sectors.agn` still exports it.
 `tests/test_eta_zslope.py` checks the neutral value bit for bit, $z = 0$ unchanged under a slope, the box, and the scatter read by the AGN sector.
 
-## Unreleased (agn-redshift-terms)
+### Redshift evolution of the AGN duty cycle and Eddington-ratio distribution
 
 **The bright end of the Eddington-ratio distribution and the AGN duty cycle may evolve with redshift.**
 Two new parameters of `AgnParams`, `delta2_zslope` and `log10_ferdf_zslope`, make the bright-end slope $\delta_2(z) = \delta_2 + \delta_{2,z}\log_{10}(1+z)$ and the active fraction at the pivot $\log_{10}f_{\rm ERDF}(z) = \log_{10}f_{\rm ERDF} + f_z\log_{10}(1+z)$, each kept inside the box of the parameter it moves by the new `evolve_in_redshift`.
@@ -25,7 +36,7 @@ At the run-137n defaults it is $10^{44.56}$ erg/s at $10^{10.5}\,M_\odot$ ($10^{
 At `sig_bh` = 0.02 dex, the floor of its box, a fit of the X-ray, optical and mid-infrared luminosity functions puts it at $10^{45.0}$–$10^{45.1}$ erg/s at every stellar mass, and its luminosity function falls by 26 dex between $10^{45.0}$ and $10^{45.5}$ erg/s; `AgnSector(loglam_max=4.004, n_lam=373)`, the same spacing, removes the cut.
 The defaults of the grid are unchanged.
 
-## Unreleased (feature/shmr-highmass)
+### Run-137n AGN defaults and the high-mass terms of the galaxy relation
 
 **The AGN, obscuration, torus and radio defaults are the maximum a posteriori point of run 137n.**
 Run 137n is the multi-band joint fit of the calibration repository (`scripts/137n_agn_final_joint_fit.py`, `leauthaud` variant): the X-ray, optical, mid-infrared and radio censuses, the AGN biases, the lensing satellite fraction of Leauthaud et al. (2015), and the black-hole mass function of Greene, Strader & Ho (2020) with a 0.3 dex systematic in quadrature; it has −ln P = 709.3.
@@ -54,7 +65,7 @@ Every caller inside this package passes it.
 `n_cen_zu15`, `n_sat_zu15`, the four `zumandelbaum16` occupations and `GalaxySector.log10_mstar_scatter` take it, default 0; `GalaxyParams.eta_hi` declares it with the box (−1, 1.5), wider than that of `eta` because the Planck 2013 Y–M* stacks ask for +0.5.
 `tests/test_shmr_eta_hi.py` checks the neutral value bit for bit, that only the scatter above the pivot moves, and the gradient.
 
-## Unreleased (feature/agn-multiband-budget)
+### Multi-band AGN, feedback budget and host terms
 
 **The AGN feedback budget split by channel, with heat split off before ejection. Off by default; every 1.7.7 number is unchanged bit for bit.**
 `sectors/budget.py` writes the closure as $E_{\rm AGN} = \epsilon_{\rm qso}E_{\rm rad} + E_{\rm kin}$ and keeps a share $f_{\rm th}$ of the injected energy as heat before any gas is ejected: $x = (1-f_{\rm th})(E_{\rm AGN}+E_{\rm SN})/E_{\rm bind}$, $E_{\rm th} = f_{\rm th}f_{\rm surv}(E_{\rm AGN}+E_{\rm SN})$.

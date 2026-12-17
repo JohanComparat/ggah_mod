@@ -4,7 +4,7 @@ This module takes two number-counts kernels, the large-scale bias, growth
 factor and growth rate of each on the projection grid, and a linear spectrum,
 and returns the difference between the exact angular power spectrum of the
 linear, Kaiser-distorted two-halo term and its Limber approximation
-:citep:`FangKrauseEifler_2020JCAP...05..010F`:
+:cite:p:`FangKrauseEifler_2020JCAP...05..010F`:
 
 .. math::
 

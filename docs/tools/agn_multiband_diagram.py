@@ -149,8 +149,8 @@ parts.append(f'<text x="20" y="{ly + 44}" font-size="12" fill="{MUTED}">Solid ar
              f'band at the redshift of observation. Dashed: the mean powers the accretion history integrates '
              f'along M(z\'); the radio cores read the radiative mode.</text>')
 parts.append(f'<text x="20" y="{ly + 64}" font-size="12" fill="{MUTED}">[stage 9]: terms that let each band '
-             f'select its own centrals and satellites (host star formation, satellite duty against halo mass); '
-             f'at their defaults they change nothing.</text>')
+             f'select its own centrals and satellites (host star formation, satellite duty against halo mass), '
+             f'active at the run-137n defaults.</text>')
 
 colors = {c for c in (RULE, *(e for _, e in COL.values()))}
 markers = "".join(f'<marker id="a_{c[1:]}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '

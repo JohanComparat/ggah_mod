@@ -95,6 +95,12 @@
 .. automodule:: ggah_mod.sectors.xrb
 ```
 
+## `ggah_mod.sectors.evolution`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.evolution
+```
+
 ## `ggah_mod.sectors.gas`
 
 ```{eval-rst}
@@ -141,6 +147,12 @@
 
 ```{eval-rst}
 .. automodule:: ggah_mod.sectors.hse
+```
+
+## `ggah_mod.sectors.history`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.history
 ```
 
 ## `ggah_mod.sectors.ejecta`
