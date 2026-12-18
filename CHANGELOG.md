@@ -11,6 +11,16 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### A bound on the halo term of a central's black hole
+
+**The shift of a central's black-hole mass by its halo may be bounded, `log10_mbh_mh_dmax`. Zero, the default, is no bound; every number is unchanged bit for bit.**
+`AgnParams.log10_mbh_mh_dmax` $= D$ turns the term $t = s\,\Delta$ of `log10_mbh_mh_slope` into $D\tanh(t/D)$, equal to $t$ where it is small and never above $D$; the box is 0–3 dex and the prior flat.
+`AgnSector._mbh_central`, through which every method reads the central's black hole, applies it.
+The halo offset $\Delta$ grows without bound above $10^{14}\,h^{-1}M_\odot$, where the stellar-to-halo relation flattens.
+At the run-137n defaults and $z = 0$ the mean $\log_{10}M_{\rm BH}$ of central galaxies is 10.89 at $10^{15}$ and 12.40 at $10^{16}\,h^{-1}M_\odot$, and haloes above $10^{14}\,h^{-1}M_\odot$ hold 34% of the black-hole mass density, $\Omega_{\rm BH} = 5.7\times10^{-6}$.
+With $D$ = 1 dex these become 9.71, 10.10, 14% and $3.2\times10^{-6}$, and the black-hole mass function falls 0.27 dex below that of Greene, Strader & Ho (2020) at $10^{10}\,M_\odot$, so the bound is to be fitted with the other AGN parameters rather than set alone (ggah_cal `scripts/138_bh_halo_diagnostic.py`).
+`tests/test_mbh_halo_cap.py` checks the default bit for bit, the bound at every halo mass, small terms unchanged, and a finite gradient under `jit`, also at a traced bound of zero.
+
 ### Redshift evolution of the iHOD scatter
 
 **The slope of the iHOD scatter may evolve with redshift, `eta_zslope`. Off by default; every number is unchanged bit for bit.**

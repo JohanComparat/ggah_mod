@@ -1246,6 +1246,7 @@ class AgnParams(SectorParams):
     sig_bh: float = 0.386
     rho: float = -0.406
     log10_mbh_mh_slope: float = 1.365
+    log10_mbh_mh_dmax: float = 0.0
     log10_lstar_mh_slope: float = 0.0
     erdf_cut: float = 0.0
     delta2_mslope: float = 0.0
@@ -1318,6 +1319,17 @@ class AgnParams(SectorParams):
             "BIT FOR BIT; the default, 1.365, is the run-137n MAP's (class "
             "docstring)",
             "prior"),
+        "log10_mbh_mh_dmax": Param(
+            0.0, (0.0, 3.0), Flat(), "dex",
+            "the largest shift of a central's <log M_BH> by its halo: the term "
+            "slope (log M_h - <log M_h | M_*>) becomes D tanh(term / D), equal "
+            "to it where it is small and bounded by D. Above 10^14 h^-1 Msun the "
+            "halo offset grows without bound, so that at the run-137n defaults "
+            "<M_BH> reaches 10^12.5 Msun at 10^16 h^-1 Msun and haloes above "
+            "10^14 h^-1 Msun hold 41% of the black-hole mass density, against "
+            "about 10^10 Msun for the most massive brightest cluster galaxies "
+            "(McConnell & Ma 2013). ZERO IS NO BOUND, BIT FOR BIT, and the default",
+            "physical"),
         "log10_lstar_mh_slope": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
             "the dependence of a central's Eddington-ratio break on its halo at "
@@ -1739,6 +1751,21 @@ def _a_q_active(p) -> bool:
 def _mbh_mh_active(p) -> bool:
     """Whether a central's black-hole mass reads its halo (``log10_mbh_mh_slope``)."""
     return _is_active(getattr(p, "log10_mbh_mh_slope", 0.0))
+
+
+def _mbh_halo_term(p, halo_offset):
+    r"""The shift of a central's :math:`\langle\log M_{\rm BH}\rangle` by its halo [dex]:
+    :math:`t = s\,\Delta` with ``s`` = ``log10_mbh_mh_slope`` and :math:`\Delta` the
+    halo offset (:meth:`AgnSector.central_halo_offset`), or :math:`D\tanh(t/D)` with
+    ``D`` = ``log10_mbh_mh_dmax`` > 0, which is :math:`t` for :math:`|t| \ll D` and
+    bounded by :math:`D`.  ``D`` = 0 (the default) returns :math:`t` exactly."""
+    t = p.log10_mbh_mh_slope * halo_offset
+    d = getattr(p, "log10_mbh_mh_dmax", 0.0)
+    if isinstance(d, (int, float)) and d == 0:
+        return t
+    on = d > 0
+    safe = jnp.where(on, d, 1.0)
+    return jnp.where(on, safe * jnp.tanh(t / safe), t)
 
 
 #: Pivot stellar mass of ``delta2_mslope`` [log10 Msun].
@@ -2391,22 +2418,22 @@ class AgnSector:
 
     def _mbh_central(self, ms, p, z, field, galaxy_params, log10m, halo_offset=None):
         r""":math:`\langle\log M_{\rm BH}\rangle` of the central of each halo of
-        ``log10m``: :meth:`_mbh` at its mean stellar mass ``ms``, plus
-        ``log10_mbh_mh_slope`` times :meth:`central_halo_offset` when that slope is
-        on.  The offset needs the field whose mass grid ``log10m`` is."""
+        ``log10m``: :meth:`_mbh` at its mean stellar mass ``ms``, plus the halo
+        term of :func:`_mbh_halo_term` (``log10_mbh_mh_slope`` times
+        :meth:`central_halo_offset`, bounded by ``log10_mbh_mh_dmax``) when that
+        slope is on.  The offset needs the field whose mass grid ``log10m`` is."""
         mean = self._mbh(ms, p, z)
         if not _mbh_mh_active(p):
             return mean
         if halo_offset is not None:
-            return mean + p.log10_mbh_mh_slope * halo_offset
+            return mean + _mbh_halo_term(p, halo_offset)
         if field is None or jnp.size(field.m) != jnp.size(log10m):
             if isinstance(p.log10_mbh_mh_slope, (int, float)) and p.log10_mbh_mh_slope == 0:
                 return mean
             raise ValueError(
                 "log10_mbh_mh_slope ties the central's black hole to its halo and "
                 "needs the field whose mass grid log10m is: pass field=")
-        return mean + p.log10_mbh_mh_slope * self.central_halo_offset(field,
-                                                                       galaxy_params)
+        return mean + _mbh_halo_term(p, self.central_halo_offset(field, galaxy_params))
 
     def sigma_mstar(self, log10m, galaxy_params, *, h, z=None):
         r""":math:`\sigma_{M_*}(M_h)`, the scatter of a central's
