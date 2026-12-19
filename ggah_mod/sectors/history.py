@@ -204,9 +204,14 @@ class AccretionHistory:
     def log10_m(self, field, p: HistoryParams = None):
         r""":math:`\log_{10}M(z)` [Msun/h, the field's definition] at the
         nodes, shape ``(NM, Nt)``."""
+        _, t, _ = self.nodes(field.z, field.cosmo)
+        return self.log10_m_at(field, t, p)
+
+    def log10_m_at(self, field, t, p: HistoryParams = None):
+        r""":math:`\log_{10}M(t)` [Msun/h, the field's definition] at cosmic
+        times ``t`` [Gyr], none later than the observation, shape ``(NM, Nt)``."""
         p = HistoryParams() if p is None else p
         cosmo, z0 = field.cosmo, field.z
-        z, t, _ = self.nodes(z0, cosmo)
         # DiffmahPop's histories are of virial masses: data of its calibration.
         m_vir, _, _ = translate_mass(field.m, field.conc, field.mdef, "vir",
                                      z0, cosmo)
@@ -254,10 +259,17 @@ class AccretionHistory:
                               * C2_KMS2)
 
     def terms(self, field, ap, galaxy_params, energetics, *, budget,
-              p: HistoryParams = None, radio_params=None) -> HistoryTerms:
+              p: HistoryParams = None, radio_params=None,
+              cumulative: bool = False) -> HistoryTerms:
         r"""The energies of :class:`HistoryTerms` for the channel ``budget``
         (:class:`~ggah_mod.sectors.budget.BudgetParams`; ``None`` reads the
-        radiated energy only)."""
+        radiated energy only).
+
+        ``cumulative=True`` returns the running sums instead, shape
+        ``(NM, Nt)``, column :math:`i` the energy released up to node
+        :math:`i` (earliest first), the last column the totals.  The memory
+        weights are those of the observation, so a column is the share of the
+        final energy released by then, not the energy a progenitor held."""
         p = HistoryParams() if p is None else p
         cosmo, h, z0 = field.cosmo, field.cosmo.h, field.z
         z, t, dt = self.nodes(z0, cosmo)
@@ -275,7 +287,10 @@ class AccretionHistory:
         from .agn import _lstar_mh_active, _mbh_mh_active
         offset = (self.agn.central_halo_offset(field, galaxy_params)
                   if _mbh_mh_active(ap) or _lstar_mh_active(ap) else None)
+        steps = []
         for i in range(self.n_t):
+            if cumulative and i:
+                steps.append((e_rad, e_qso, e_kin, e_heat))
             zi, lg = z[i], lgm[:, i]
             mi = jnp.power(10.0, lg)
             lbol = self.mean_lbol(lg, ap, galaxy_params, h=h, z=zi, halo_offset=offset)
@@ -307,5 +322,9 @@ class AccretionHistory:
             e_kin = e_kin + p_kin * w_bind * keep * w
             e_heat = e_heat + (p_qso + p_kin) * jnp.exp(
                 -(t0 - t[i]) / t_cool) * w
+        if cumulative:
+            steps.append((e_rad, e_qso, e_kin, e_heat))
+            return HistoryTerms(*(jnp.stack([st[j] for st in steps], axis=1)
+                                  for j in range(4)))
         return HistoryTerms(e_rad=e_rad, e_qso=e_qso, e_kin=e_kin,
                             e_heat=e_heat)

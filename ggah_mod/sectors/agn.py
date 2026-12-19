@@ -2448,7 +2448,9 @@ class AgnSector:
         as the mean relation is (:meth:`log10_mstar`), so the AGN and the
         galaxies of one spectrum share both.  It sets
         :meth:`central_fraction`, :meth:`_sigma_lm` and :meth:`_sigma_lx`.
-        ``z`` resolves the galaxy parameters that evolve (``eta_zslope``).
+        ``z`` resolves the galaxy parameters that evolve (their
+        ``<name>_zslope``,
+        :data:`~ggah_mod.sectors.galaxies.GALAXY_ZSLOPE_PARAMS`).
         """
         return self.galaxies.log10_mstar_scatter(log10m, galaxy_params, h=h, z=z)
 

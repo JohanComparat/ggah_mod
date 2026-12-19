@@ -2,8 +2,9 @@ r"""Parameters linear in :math:`\log_{10}(1+z)`, kept inside their boxes.
 
 Every sector's redshift slope ``<name>_zslope`` evolves its parameter this way,
 pivoted at :math:`z = 0`: the AGN sector's ``delta2`` and ``log10_ferdf``
-(:mod:`~ggah_mod.sectors.agn`) and the galaxy sector's ``eta``
-(:mod:`~ggah_mod.sectors.galaxies`).
+(:mod:`~ggah_mod.sectors.agn`) and the galaxy sector's nineteen parameters of
+:data:`~ggah_mod.sectors.galaxies.GALAXY_ZSLOPE_PARAMS` (the iHOD, its two
+high-mass terms and the halo quenching; :mod:`~ggah_mod.sectors.galaxies`).
 """
 
 from __future__ import annotations

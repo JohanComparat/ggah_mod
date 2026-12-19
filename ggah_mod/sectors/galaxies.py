@@ -44,6 +44,8 @@ from __future__ import annotations
 
 import inspect
 
+import math
+
 import jax
 import jax.numpy as jnp
 
@@ -274,10 +276,16 @@ class GalaxyParams(SectorParams):
     Three more are in neither paper: ``delta_hi``, a change of the high-mass
     slope of Eq. 19 above :data:`~ggah_mod.sectors.sham.LG_MSTAR_HI`,
     ``eta_hi``, a second slope of the scatter of Eq. 20 above
-    :data:`~ggah_mod.sectors.sham.LG_MH_ETA_HI`, and ``eta_zslope``, the
-    redshift slope of ``eta``
-    (:func:`~ggah_mod.sectors.evolution.evolve_in_redshift`); at their neutral
-    value 0 the model is the published one.
+    :data:`~ggah_mod.sectors.sham.LG_MH_ETA_HI`, and the redshift slopes
+    ``<name>_zslope`` of the nineteen parameters of
+    :data:`GALAXY_ZSLOPE_PARAMS`,
+    :math:`p(z) = p + s\log_{10}(1+z)` kept inside :math:`p`'s box
+    (:func:`~ggah_mod.sectors.evolution.evolve_in_redshift`); at their
+    neutral value 0 the model is the published one.
+    Every reader resolves the slopes at the redshift of its field (or of the
+    node of an accretion history), so the occupation, the stellar masses and
+    their scatter, the red fraction, and through them the AGN, radio, mid-IR
+    and gas sectors all see one evolved set.
 
     The thirteen iHOD defaults are not Zu \& Mandelbaum's (0.8.5, refitted
     in 1.1.0).
@@ -341,6 +349,25 @@ class GalaxyParams(SectorParams):
     # Shared with MisCenteringParams: see miscentering.P_OFF / R_OFF.
     p_off: float = 0.0
     r_off: float = 0.25
+    # -- redshift slopes, p(z) = p + s log10(1+z) (eta_zslope is above) ------
+    lg_m1h_zslope: float = 0.0
+    lg_m0star_zslope: float = 0.0
+    beta_zslope: float = 0.0
+    delta_zslope: float = 0.0
+    gamma_zslope: float = 0.0
+    delta_hi_zslope: float = 0.0
+    sigma_lnmstar_zslope: float = 0.0
+    eta_hi_zslope: float = 0.0
+    fc_zslope: float = 0.0
+    bsat_zslope: float = 0.0
+    beta_sat_zslope: float = 0.0
+    bcut_zslope: float = 0.0
+    beta_cut_zslope: float = 0.0
+    alpha_sat_zslope: float = 0.0
+    lg_mh_qc_zslope: float = 0.0
+    mu_c_zslope: float = 0.0
+    lg_mh_qs_zslope: float = 0.0
+    mu_s_zslope: float = 0.0
 
     _PARAMS = {
         "log10m_star_thresh": Param(
@@ -456,6 +483,55 @@ class GalaxyParams(SectorParams):
         "r_off": R_OFF,
     }
     _STATIC = ()
+
+
+#: The galaxy parameters that may evolve in redshift, each through
+#: ``<name>_zslope`` (:func:`~ggah_mod.sectors.evolution.evolve_in_redshift`):
+#: the thirteen iHOD parameters, the two high-mass terms and the four of halo
+#: quenching.  Not ``log10m_star_thresh``, which is the selection, nor the
+#: mis-centring pair, shared with :class:`MisCenteringParams`.
+GALAXY_ZSLOPE_PARAMS: tuple[str, ...] = (
+    "lg_m1h", "lg_m0star", "beta", "delta", "gamma", "delta_hi",
+    "sigma_lnmstar", "eta", "eta_hi", "fc",
+    "bsat", "beta_sat", "bcut", "beta_cut", "alpha_sat",
+    "lg_mh_qc", "mu_c", "lg_mh_qs", "mu_s",
+)
+
+#: Why a parameter's slope may be wanted, where there is more to say than the
+#: shared reason of :func:`_zslope_param`.
+_ZSLOPE_NOTES = {
+    "lg_m1h": ("The literature's SHMRs move the characteristic halo mass with "
+               "redshift (Behroozi et al. 2013, sham.mstar_behroozi13)"),
+    "lg_m0star": "The characteristic stellar mass, likewise",
+    "lg_mh_qc": ("Galaxy-formation histories along DiffmahPop fitted to the "
+                 "quiescent fractions to z = 2 want the central quenching mass "
+                 "nearly constant, rising by 0.12-0.25 dex to z = 1"),
+    "lg_mh_qs": "The satellite quenching mass, likewise",
+}
+
+
+def _zslope_param(name: str) -> Param:
+    r"""The :class:`Param` of ``<name>_zslope``: default 0, a box that lets the
+    parameter cross its own box by :math:`z = 1`,
+    :math:`|s| \le (v_{\rm hi}-v_{\rm lo})/\log_{10}2`, rounded up to one
+    decimal."""
+    base = GalaxyParams._PARAMS[name]
+    lo, hi = base.bounds
+    s = math.ceil(10.0 * (hi - lo) / math.log10(2.0)) / 10.0
+    unit = f"{base.unit} per dex of 1+z" if base.unit else "per dex of 1+z"
+    why = (f"Not in Papers I-II: how {name} changes with redshift, "
+           f"{name}(z) = {name} + {name}_zslope log10(1+z), kept inside "
+           f"{name}'s box at every redshift (evolve_in_redshift); 0 is the "
+           f"redshift-independent model, bit for bit, and {name} keeps meaning "
+           f"its z = 0 value.  The box lets {name} cross its own box, "
+           f"({lo:g}, {hi:g}), by z = 1")
+    if name in _ZSLOPE_NOTES:
+        why += ".  " + _ZSLOPE_NOTES[name]
+    return Param(0.0, (-s, s), Flat(), unit, why, "physical")
+
+
+GalaxyParams._PARAMS.update({f"{n}_zslope": _zslope_param(n)
+                             for n in GALAXY_ZSLOPE_PARAMS if n != "eta"})
 
 
 #: Where the conditional stellar mass function is integrated, in
@@ -606,12 +682,17 @@ class GalaxySector:
     @staticmethod
     def _as_dict(params, z=None) -> dict:
         """Accept a mapping or a :class:`SectorParams`; return a mapping, with
-        the parameters that evolve (``eta_zslope``) resolved at redshift ``z``
-        and their slopes dropped.  Without ``z`` the parameters are as given."""
+        the parameters that evolve (:data:`GALAXY_ZSLOPE_PARAMS`, each through
+        ``<name>_zslope``) resolved at redshift ``z`` and their slopes dropped.
+        Without ``z`` the parameters are as given."""
         p = dict(params if isinstance(params, dict) else params.as_dict())
-        if z is not None and "eta_zslope" in p and "eta" in p:
-            p["eta"] = evolve_in_redshift(p["eta"], p.pop("eta_zslope"), z,
-                                          GalaxyParams._PARAMS["eta"].bounds)
+        if z is None:
+            return p
+        for name in GALAXY_ZSLOPE_PARAMS:
+            key = f"{name}_zslope"
+            if key in p and name in p:
+                p[name] = evolve_in_redshift(p[name], p.pop(key), z,
+                                             GalaxyParams._PARAMS[name].bounds)
         return p
 
     def occupation(self, field, params):
@@ -803,12 +884,13 @@ class GalaxySector:
         return self.log10_mstar_msun(log10m, params, h=h, z=z) + jnp.log10(h)
 
     # ------------------------------------------------------- quenched hosts
-    def _quenching_params(self, params) -> dict:
+    def _quenching_params(self, params, z=None) -> dict:
         r"""The zu16 halo-quenching parameters, and the separable ones of
-        :attr:`quenching`, from ``params``; any missing one at
+        :attr:`quenching`, from ``params``, resolved at redshift ``z``; any
+        missing one at
         :data:`~ggah_mod.sectors.occupation.ZU16_PUBLISHED` or
         :data:`~ggah_mod.sectors.occupation.SEPARABLE_QUENCHING_DEFAULTS`."""
-        p = self._as_dict(params)
+        p = self._as_dict(params, z)
         q = {k: p.get(k, ZU16_PUBLISHED[k]) for k in ZU16_QUENCHING_PARAMS}
         if self.quenching != "halo":
             q.update({k: p.get(k, SEPARABLE_QUENCHING_DEFAULTS[k])
@@ -868,7 +950,7 @@ class GalaxySector:
         """
         if role not in ("cen", "sat"):
             raise ValueError(f"role must be 'cen' or 'sat', not {role!r}")
-        q = self._quenching_params(params)
+        q = self._quenching_params(params, getattr(field, "z", None))
         m200m, _, _ = translate_mass(field.m, field.conc, field.mdef,
                                      ZU16_MASS_DEFINITION, field.z, field.cosmo)
         lgm = jnp.log10(m200m)

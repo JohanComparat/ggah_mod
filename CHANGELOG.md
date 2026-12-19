@@ -11,6 +11,24 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Redshift slopes of the galaxy parameters and the stellar history
+
+**Every parameter of the zu15 relation, its two high-mass terms and the four of halo quenching evolve in redshift, each through a `<name>_zslope` at 0 by default; every output is unchanged bit for bit.**
+`GalaxyParams` gains eighteen slopes beside `eta_zslope`, listed in `galaxies.GALAXY_ZSLOPE_PARAMS`: $p(z) = p + s\log_{10}(1+z)$, kept inside the box of $p$ (`evolution.evolve_in_redshift`), so $p$ keeps meaning its value at $z = 0$.
+The box of each slope lets its parameter cross its own box by $z = 1$, $|s| \le (p_{\rm hi} - p_{\rm lo})/\log_{10}2$; that of `eta_zslope` stays at 8.
+`GalaxySector._as_dict` resolves them all at the redshift it is given, and `red_fraction` now passes the field's redshift, so the quenching parameters evolve in the red fraction and, through it, in the host terms of the AGN, radio and mid-infrared sectors.
+Every other reader of the galaxy parameters already passed its field's redshift, or its node's along an accretion history.
+`tests/test_galaxy_zslopes.py` checks the null bit for bit at $z$ = 0 and 0.5, that a slope at $z = 0$ changes nothing, that at $z = 0.5$ it is the parameter evolved by hand, and that a slope of `lg_mh_qc` moves the AGN occupation at $z = 0.5$ only.
+
+**`sectors/stellar_history.py` reads the galaxy model along the mean accretion history of each halo.**
+`StellarHistory.track` follows the mean stellar mass of a central, $10^{\mu}e^{(\ln 10\,\sigma)^2/2}$, along the DiffmahPop history of `AccretionHistory`, with the redshift slopes resolved at each node, and its growth rate by a backward difference (0.05 Gyr).
+`implied_sfr` converts the growth into the mass formed in situ, $(1-f_{\rm ex})\dot M_*/(1-R)$, with `RETURN_FRACTION` and the accreted share `StellarHistoryParams.f_ex` (0 by default, which makes the rate an upper bound).
+`sfr_ratio` divides it by the mean rate of galaxies of that stellar mass and red fraction (`xrb.mean_sfr`, the main sequence of Speagle et al. 2014); `quench_redshift` gives where the central red fraction reaches one half, `sfrd` the star-formation rate density of the centrals.
+`quench_energy_ratio` gives the AGN energy coupled to the gas by the time a central quenches, each increment in units of the binding energy of the progenitor that received it.
+`AccretionHistory.terms` takes `cumulative=True` for the running sums, whose last column is the totals bit for bit, and `AccretionHistory.log10_m_at` gives the mass history at any time before the observation.
+At the defaults and $z = 0.1$, the implied in-situ rate is 0.94 times the main sequence at $10^{11.5}\,h^{-1}M_\odot$ and 0.41 times at $z \approx 1$; above $10^{12}\,h^{-1}M_\odot$ it is 3–14 times the mean rate unless most of the growth is accreted; centrals quench at $z$ = 1.0, 3.1 and 4.9 at $10^{12}$, $10^{13}$ and $10^{14}\,h^{-1}M_\odot$, having coupled 0.4–1.6 per cent of their binding energy; the centrals form 0.0076 $M_\odot$ yr$^{-1}$ Mpc$^{-3}$, against 0.019 in Madau & Dickinson (2014).
+The history needs JAX in double precision: in single precision the AGN energy along it is NaN at every node.
+
 ### Run-137n_v51d AGN defaults
 
 **The AGN, obscuration, torus and radio defaults are the maximum a posteriori point of run 137n_v51d.**
