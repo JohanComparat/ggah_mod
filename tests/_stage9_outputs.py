@@ -3,7 +3,10 @@
 ``compute()`` evaluates the X-ray, mid-IR, optical and radio chains at their
 defaults on one field (z = 0.3).  ``tests/goldens/stage9_null.npz`` holds the
 same outputs from commit 33459cc, the last one before the host-dependent duty
-cycles; ``tests/test_host_duty.py`` compares the two.  Not collected by pytest
+cycles, with the radio outputs (``radio_*``) recomputed at 99c04be, when the jet
+and core distributions began integrating their scatter over fixed grids (every
+other output is still 33459cc's, bit for bit); ``tests/test_host_duty.py``
+compares the two.  Not collected by pytest
 (leading underscore).
 """
 from __future__ import annotations

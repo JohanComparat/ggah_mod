@@ -20,7 +20,7 @@ A node that crossed a truncation made the distribution jump, so `cav_norm`, `cav
 The scatter is now integrated over the fixed grid, with the Gaussian weight carrying the parameters: the jet mode through a table in the median Eddington ratio with cubic Hermite interpolation (`_jet_table`, `_jet_lookup`), the core directly.
 `jet_fraction_above` uses the same table; `_jet_lamj` remains for callers outside the package.
 The results change: at the defaults and $z = 0.1$ the jet distribution moves by a median of 0.05% and at most 17% where it exceeds $10^{-3}$ of its peak, the fraction above $10^{23}$ W/Hz by at most 0.04%, and the core distribution loses the lumps of its 32 nodes (its mean $\log L$ moves by at most 0.02 dex, its integral is now the duty cycle to $10^{-4}$, against 0.3% before).
-`tests/test_radio.py` checks the gradients of the jet and core distributions against central differences in these six parameters.
+`tests/test_radio.py` checks the gradients of the jet and core distributions against central differences in these six parameters; the radio outputs of the stage-9 goldens (`tests/goldens/stage9_null.npz`) are recomputed, and the luminosity function of jet and core together moves by at most 2.3% there.
 
 ### A bound on the halo term of a central's black hole
 
