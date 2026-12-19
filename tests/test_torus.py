@@ -56,13 +56,13 @@ class TestStalevski16:
 
 class TestTheFreeComptonThickFraction:
 
-    def test_the_default_is_the_run_137n_fit(self):
+    def test_the_default_is_the_run_137n_v51d_fit(self):
         """Comparat et al. (2019)'s 0.3 stays the module constant; the default
-        is the run-137n MAP, and it is the thick share at every luminosity."""
+        is the run-137n_v51d MAP, and it is the thick share at every luminosity."""
         assert A.F_THICK == 0.3
-        assert A.ObscurationParams().f_thick == 0.462
+        assert A.ObscurationParams().f_thick == 0.521
         br = A.obscuration_branches(jnp.linspace(40, 46, 13), 0.5)
-        np.testing.assert_allclose(np.asarray(br["thick"]), 0.462, atol=1e-6)
+        np.testing.assert_allclose(np.asarray(br["thick"]), 0.521, atol=1e-6)
 
     def test_it_moves_agn_between_thin_and_thick(self):
         """Below the changeover the obscured fraction is the faint branch, so

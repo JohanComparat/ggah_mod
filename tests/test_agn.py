@@ -720,19 +720,19 @@ class TestSatellites:
         assert one.max() > 1.0, "a massive host carries several active satellites"
 
     def test_the_measured_numbers_the_docstring_quotes(self, field, sector):
-        """At the run-137n AGN defaults and the ``zumandelbaum15`` galaxy
-        defaults satellites are 9.5% of the AGN and b_eff is 1.095, against
-        1.063 for centrals alone (module docstring)."""
+        """At the run-137n_v51d AGN defaults and the ``zumandelbaum15`` galaxy
+        defaults satellites are 11.7% of the AGN and b_eff is 1.120, against
+        1.061 for centrals alone (module docstring)."""
         d = A.AgnParams()
         n_cen, _ = sector.occupation(field, d, GP)
         n_sat = sector.satellite_occupation(field, d, GP)
         nc = float(field.number_density(n_cen))
         ns = float(field.number_density(n_sat))
-        assert ns / (nc + ns) == pytest.approx(0.0952, abs=0.0005)
+        assert ns / (nc + ns) == pytest.approx(0.1175, abs=0.0005)
         assert float(sector.effective_bias(field, d.replace(f_duty_sat=0.0),
-                                           GP)) == pytest.approx(1.063, abs=0.001)
+                                           GP)) == pytest.approx(1.061, abs=0.001)
         assert float(sector.effective_bias(field, d, GP)) == \
-            pytest.approx(1.095, abs=0.001)
+            pytest.approx(1.120, abs=0.001)
 
     def test_the_satellite_xlf_integrates_to_the_satellite_density(
             self, field, sector):
@@ -2479,7 +2479,7 @@ class TestTheDutyCycleDependsOnStellarMass:
 
     def test_it_is_declared_in_both_copies_with_a_reason(self):
         par = A.AgnParams._PARAMS["log10_ferdf_mslope"]
-        assert A.AgnParams().log10_ferdf_mslope == 1.896 == par.default
+        assert A.AgnParams().log10_ferdf_mslope == 1.769 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"
@@ -2891,7 +2891,7 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         import dataclasses
         par = A.AgnParams._PARAMS["log10_lstar_mslope"]
         assert "log10_lstar_mslope" in {f.name for f in dataclasses.fields(A.AgnParams)}
-        assert A.AgnParams().log10_lstar_mslope == -2.329 == par.default
+        assert A.AgnParams().log10_lstar_mslope == -2.291 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"

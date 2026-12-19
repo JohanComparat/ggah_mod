@@ -10,6 +10,7 @@ AGN_PRE_137N = {
     'sig_bh': 0.314,
     'rho': 0.0,
     'log10_mbh_mh_slope': 0.0,
+    'log10_mbh_mh_dmax': 0.0,
     'log10_lstar': -0.967,
     'log10_lstar_mslope': -2.219,
     'delta1': 0.319,

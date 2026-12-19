@@ -11,6 +11,18 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Run-137n_v51d AGN defaults
+
+**The AGN, obscuration, torus and radio defaults are the maximum a posteriori point of run 137n_v51d.**
+Run 137n_v51d is run 137n of ggah_cal (`scripts/137n_agn_final_joint_fit.py`, variant `leauthaud`) with the two changes below: the halo term of a central's black hole bounded, its bound `log10_mbh_mh_dmax` free, and the smooth radio-luminosity distributions.
+Its $-\ln P$ is 679.9, against 709.3 for run 137n; started from two points with $-\ln P$ = 711.0 and 689.7, it reaches the same minimum to 0.01.
+Forty of the 46 fitted values change, rounded to three decimals as before; `f_duty_sat`, `f_faint_norm`, `l_blend_z_amp`, `lg_mh_rl_pivot`, `sig_l6` and `sig_uv` stay where the fit holds them.
+The bound is $D$ = 1.393 dex, so the default is no longer the unbounded term.
+The parameters of the joint model move by less than 1.2 of their run-137n errors; the jet mode moves most (`delta1_j` from −1.484 to −2.669, `cav_norm` from 2.31 to 1.551, `sig_cav` from 0.705 to 0.407), because its distribution changed.
+At the new defaults the X-ray luminosity at the top of the Eddington-ratio grid is $10^{44.76}$, $10^{44.56}$ and $10^{44.35}$ erg/s at $10^{9.5}$, $10^{10.5}$ and $10^{11.5}\,M_\odot$.
+The docstrings and the reasons of the parameters quote the new values.
+The tests that check a number at the defaults are recomputed or, where they test a mechanism, keep the earlier defaults.
+
 ### Smooth radio-luminosity distributions
 
 **The jet and core luminosity distributions of `RadioSector` integrate their scatter over fixed Eddington-ratio grids, so they are smooth in every parameter.**
@@ -24,7 +36,7 @@ The results change: at the defaults and $z = 0.1$ the jet distribution moves by 
 
 ### A bound on the halo term of a central's black hole
 
-**The shift of a central's black-hole mass by its halo may be bounded, `log10_mbh_mh_dmax`. Zero, the default, is no bound; every number is unchanged bit for bit.**
+**The shift of a central's black-hole mass by its halo may be bounded, `log10_mbh_mh_dmax`. Zero is no bound, which leaves every number unchanged bit for bit; the default is the run-137n_v51d value, 1.393 dex.**
 `AgnParams.log10_mbh_mh_dmax` $= D$ turns the term $t = s\,\Delta$ of `log10_mbh_mh_slope` into $D\tanh(t/D)$, equal to $t$ where it is small and never above $D$; the box is 0–3 dex and the prior flat.
 `AgnSector._mbh_central`, through which every method reads the central's black hole, applies it.
 The halo offset $\Delta$ grows without bound above $10^{14}\,h^{-1}M_\odot$, where the stellar-to-halo relation flattens.

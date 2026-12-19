@@ -141,9 +141,9 @@ def log10_lx_stern15(log10_l6):
 class TorusParams(SectorParams):
     r"""The torus emission's freedoms (I1)."""
 
-    log10_f6: float = -0.478
+    log10_f6: float = -0.525
     sig_l6: float = 0.05
-    alpha_mir: float = 1.869
+    alpha_mir: float = 2.01
     log10_l34_per_msun: float = 32.44
     log10_f46_sf: float = -2.0
     alpha_sf: float = 0.0
@@ -153,7 +153,7 @@ class TorusParams(SectorParams):
 
     _PARAMS = {
         "log10_f6": Param(
-            -0.478, (-1.5, 0.0), Flat(), "",
+            -0.525, (-1.5, 0.0), Flat(), "",
             "log10 of nu L_nu(6 micron) / L_torus, the 6 micron share of the "
             "torus SED. A torus SED flat in nu L_nu from about 2 to 30 micron "
             "puts 1/ln(15) = 0.37 of its luminosity per e-fold at 6 micron, "
@@ -167,7 +167,7 @@ class TorusParams(SectorParams):
             "the spread of Stern (2015, Fig. 2), which quotes no number; the "
             "floor keeps the luminosity function a smooth density", "physical"),
         "alpha_mir": Param(
-            1.869, (0.0, 3.0), Flat(), "",
+            2.01, (0.0, 3.0), Flat(), "",
             "the AGN's hot-dust spectral index between 3.4 and 6 micron, "
             "F_nu ~ nu^-alpha. W1 - W2 = 0.344 alpha + 0.639 (Vega) for a power "
             "law, so 1.5 gives 1.16, the colour of AGN-dominated WISE sources "

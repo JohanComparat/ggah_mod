@@ -73,8 +73,8 @@ star-formation relation, Part 6 of the plan).
 
 Every function is differentiable in :class:`RadioParams`, in
 :class:`~ggah_mod.sectors.agn.AgnParams` and in the galaxy parameters.
-The defaults are the maximum a posteriori point of run 137n, the multi-band
-AGN fit of ``ggah_cal`` (``scripts/137n_agn_final_joint_fit.py``; the
+The defaults are the maximum a posteriori point of run 137n_v51d, the
+multi-band AGN fit of ``ggah_cal`` (``scripts/137n_agn_final_joint_fit.py``; the
 :class:`~ggah_mod.sectors.agn.AgnParams` docstring), in which the radio
 census of AGN per host constrains the jet mode jointly with the X-ray,
 optical and mid-infrared data.
@@ -113,7 +113,7 @@ JET_C_PAD = 8.0
 _LN10 = math.log(10.0)
 
 #: Where the jet-mode defaults come from, for the ``why`` texts.
-_FIT = ("the run-137n MAP, with its Laplace error where the Hessian gives one "
+_FIT = ("the MAP of run 137n_v51d, with its Laplace error where the Hessian gives one "
         "(AgnParams docstring)")
 _SEC_PER_GYR = 3.15576e16
 
@@ -123,17 +123,17 @@ class RadioParams(SectorParams):
     r"""The radio sector's freedoms (R1--R5 of the module docstring)."""
 
     # -- R1: radio-loud duty cycle -------------------------------------------
-    log10_f_rl0: float = -1.02
-    beta_rl: float = 1.072
-    gamma_rl: float = 2.685
+    log10_f_rl0: float = -0.995
+    beta_rl: float = 0.743
+    gamma_rl: float = 2.447
     # -- R2: jet Eddington-ratio distribution ---------------------------------
-    log10_lamj_star: float = -3.971
-    delta1_j: float = -1.484
-    delta2_j: float = 0.736
+    log10_lamj_star: float = -4.153
+    delta1_j: float = -2.669
+    delta2_j: float = 0.962
     # -- R3: cavity power to radio luminosity --------------------------------
-    cav_norm: float = 2.31
-    cav_slope: float = 0.94
-    sig_cav: float = 0.705
+    cav_norm: float = 1.551
+    cav_slope: float = 0.759
+    sig_cav: float = 0.407
     alpha_radio: float = -0.7
     # -- R4: fundamental plane ----------------------------------------------
     fp_lx: float = 0.60
@@ -147,43 +147,43 @@ class RadioParams(SectorParams):
     sf_norm: float = 22.22
     sig_sf: float = 0.3
     # -- host terms of the jet mode (stage 9) ----------------------------------
-    f_sat_rl: float = 0.433
-    gamma_sat_rl: float = -0.352
-    kappa_rl: float = -0.15
-    log10_a_sf_rl: float = 0.225
-    log10_a_sf_rl_mslope: float = -1.034
+    f_sat_rl: float = 0.36
+    gamma_sat_rl: float = -0.373
+    kappa_rl: float = -0.102
+    log10_a_sf_rl: float = 0.228
+    log10_a_sf_rl_mslope: float = -1.042
     lg_mh_rl_pivot: float = 13.0
 
     _STATIC = ()
 
     _PARAMS = {
         "log10_f_rl0": Param(
-            -1.02, (-4.0, 0.5), Flat(), "",
+            -0.995, (-4.0, 0.5), Flat(), "",
             "log10 of the fraction of black holes with an active jet at "
             "M* = 1e11 Msun, z = 0, before the cap at one. The default, "
             "-1.020 +- 0.028, is " + _FIT + "; the box runs from almost no "
             "jets to the cap binding at 1e11", "physical"),
         "beta_rl": Param(
-            1.072, (0.0, 5.0), Flat(), "",
+            0.743, (0.0, 5.0), Flat(), "",
             "the stellar-mass slope of the duty cycle, f_RL ~ M*^beta. The "
             "default, 1.072, is " + _FIT + ". It is shallower than the "
             "2.5 of the fraction above 1e23 W/Hz (Best et al. 2005) because "
             "the black-hole mass, and with it the jet power, also rises with "
             "M*. Zero is no mass dependence", "physical"),
         "gamma_rl": Param(
-            2.685, (-3.0, 5.0), Flat(), "",
+            2.447, (-3.0, 5.0), Flat(), "",
             "the redshift evolution of the duty cycle, (1+z)^gamma. The "
             "default, 2.685 +- 0.142, is " + _FIT + "; the LoTSS Deep Fields "
             "LERG functions of Kondapally et al. (2022) at 0.5 < z < 2.5 set "
             "it. Zero is no evolution", "physical"),
         "log10_lamj_star": Param(
-            -3.971, (-6.0, -0.5), Flat(), "",
+            -4.153, (-6.0, -0.5), Flat(), "",
             "log10 of the break of the jet Eddington-ratio distribution, "
             "P_jet/L_Edd. The default, -3.971 +- 0.267, is " + _FIT + "; "
             "low-excitation radio galaxies accrete at lambda < 0.01 (Heckman "
             "& Best 2014)", "physical"),
         "delta1_j": Param(
-            -1.484, (-3.0, 2.0), Flat(), "",
+            -2.669, (-3.0, 2.0), Flat(), "",
             "the slope of the jet Eddington-ratio distribution below its "
             "break, as delta1 of the X-ray ERDF; a negative value is a "
             "distribution that falls below the break. The default, "
@@ -191,13 +191,13 @@ class RadioParams(SectorParams):
             "a distribution peaked at the break. Must stay below delta2_j",
             "physical"),
         "delta2_j": Param(
-            0.736, (0.5, 4.0), Flat(), "",
+            0.962, (0.5, 4.0), Flat(), "",
             "the slope above the break. The default, 0.736 +- 0.116, is " + _FIT
             + ". Above one the mean jet power converges at the break; below "
             "one, as at the default, it is set at the top of the "
             "Eddington-ratio grid", "physical"),
         "cav_norm": Param(
-            2.31, (0.5, 3.5), Gaussian(1.91, 0.18), "",
+            1.551, (0.5, 3.5), Gaussian(1.91, 0.18), "",
             "the normalisation of the cavity calibration, "
             "log(P_jet/1e42 erg/s) = slope log(P_1.4/1e40 erg/s) + norm, "
             "Cavagnolo et al. (2010) Eq. 1, whose value and error are the "
@@ -206,12 +206,12 @@ class RadioParams(SectorParams):
             "radio luminosity function, the calibration Part 7 of the plan "
             "names as limiting", "prior"),
         "cav_slope": Param(
-            0.94, (0.3, 1.5), Gaussian(0.75, 0.14), "",
+            0.759, (0.3, 1.5), Gaussian(0.75, 0.14), "",
             "the slope of the cavity calibration, Cavagnolo et al. (2010), "
             "whose value and error are the prior. The default, 0.940 +- 0.115, "
             "is " + _FIT + ", 1.4 sigma above the prior", "prior"),
         "sig_cav": Param(
-            0.705, (0.1, 2.5), Gaussian(1.30, 0.25), "dex",
+            0.407, (0.1, 2.5), Gaussian(1.30, 0.25), "dex",
             "the scatter of the radio luminosity at fixed jet power, carried "
             "as a Gaussian in log L. Cavagnolo et al. (2010, Sect. 4) quote "
             "0.78 dex, a weighted scatter orthogonal to their relation; at "
@@ -263,12 +263,12 @@ class RadioParams(SectorParams):
             "find SFRs good to < 0.5 dex once the mass term is included",
             "physical"),
         "f_sat_rl": Param(
-            0.433, (0.0, 2.0), Gaussian(1.0, 0.5), "",
+            0.36, (0.0, 2.0), Gaussian(1.0, 0.5), "",
             "the jet duty cycle of a satellite relative to a central of the "
             "same stellar mass, in hosts below lg_mh_rl_pivot "
             "(RadioSector.jet_distribution). ONE IS THE STAGE-8 MODEL, BIT FOR "
-            "BIT: satellites follow the galaxies; the default, 0.433, is "
-            "the run-137n MAP's. Best et al. "
+            "BIT: satellites follow the galaxies; the default, 0.36, is "
+            "the MAP of run 137n_v51d. Best et al. "
             "(2007) find the brightest cluster galaxies more often radio-loud "
             "than other galaxies of the same stellar mass, and Pan et al. "
             "(2026, arXiv:2605.23750) find 75 per cent of the cluster-"
@@ -279,7 +279,7 @@ class RadioParams(SectorParams):
             "is 1.3 sigma away; the box reaches 2 as f_duty_sat's does",
             "prior"),
         "gamma_sat_rl": Param(
-            -0.352, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
+            -0.373, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
             "how the satellite jet duty falls with the host's halo mass above "
             "lg_mh_rl_pivot, f_sat_rl S(M_h) with S = "
             "halo_mass_suppression(log10 M_h, gamma_sat_rl, lg_mh_rl_pivot): "
@@ -288,7 +288,7 @@ class RadioParams(SectorParams):
             "slope is adopted: the prior is that of AgnParams.gamma_sat",
             "prior"),
         "kappa_rl": Param(
-            -0.15, (-1.0, 2.0), Gaussian(0.3, 0.3), "",
+            -0.102, (-1.0, 2.0), Gaussian(0.3, 0.3), "",
             "how the jet duty of a central rises with its halo mass above "
             "lg_mh_rl_pivot, f_RL,cen = f_RL(M*) capped_boost(B, f_RL(M*)) "
             "with B = halo_mass_suppression(log10 M_h, -kappa_rl, "
@@ -296,7 +296,7 @@ class RadioParams(SectorParams):
             "well above it, capped smoothly at one, for the "
             "hot-halo fuelling that puts luminous radio AGN at the centres of "
             "groups and clusters. ZERO IS THE STAGE-8 MODEL, BIT FOR BIT; the "
-            "default, -0.15, is the run-137n MAP's. The fraction of radio AGN "
+            "default, -0.102, is the MAP of run 137n_v51d. The fraction of radio AGN "
             "in clusters rises with "
             "radio luminosity at fixed stellar mass (Croston et al. 2019, "
             "LoTSS DR1), and brightest cluster galaxies are more often "
@@ -306,13 +306,13 @@ class RadioParams(SectorParams):
             "reading of these trends, not a fit",
             "prior"),
         "log10_a_sf_rl": Param(
-            0.225, (-2.0, 1.0), Gaussian(-0.4, 0.3), "",
+            0.228, (-2.0, 1.0), Gaussian(-0.4, 0.3), "",
             "log10 of the jet duty cycle of a star-forming host relative to a "
             "quiescent one at fixed M*, applied through "
             "host_duty_ratio(1 - f_q, 1 - f_bar_q, log10_a_sf_rl), normalised "
             "so that the number of jets at fixed M* does not change. ZERO IS "
-            "THE STAGE-8 MODEL, BIT FOR BIT; the default, 0.225, is the "
-            "run-137n MAP's. The prior is "
+            "THE STAGE-8 MODEL, BIT FOR BIT; the default, 0.228, is the "
+            "MAP of run 137n_v51d. The prior is "
             "Kondapally et al. (2022, Sec. 5, Fig. 10): at M* = 1e11 Msun the "
             "LERG fraction of star-forming hosts rises by a factor of about 4 "
             "from 0.3 < z < 0.5 to z ~ 1.5, where it slightly exceeds that of "
@@ -322,11 +322,11 @@ class RadioParams(SectorParams):
             "this normalisation does not carry; log10_a_sf_rl_mslope does",
             "prior"),
         "log10_a_sf_rl_mslope": Param(
-            -1.034, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
+            -1.042, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
             "the slope of log10 A_sf in log10 M*, about M* = 1e11 Msun "
             "(agn.HOST_MSLOPE_PIVOT): log10 A_sf(M*) = log10_a_sf_rl + slope "
             "(log10 M* - 11). ZERO IS THE MASS-INDEPENDENT TERM, BIT FOR BIT; "
-            "the default, -1.034, is the run-137n MAP's. Kondapally et al. "
+            "the default, -1.042, is the MAP of run 137n_v51d. Kondapally et al. "
             "(2025, fig:lerg_frac_sfr_ms) "
             "find star-forming hosts more often LERGs than quiescent ones below "
             "1e11 Msun and less often above it, at 0.3 < z < 0.7: the ratio "

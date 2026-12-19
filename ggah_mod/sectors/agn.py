@@ -119,10 +119,10 @@ at fixed :math:`M_*` relative to a central's:
 At one, a satellite galaxy is as likely to host an active nucleus as a central
 of the same stellar mass; zero is the centrals-only opt-out, under which an AGN
 auto-spectrum has **no one-halo term at all**, because a Bernoulli central
-occupation has no self-pairs.  The default, one, is the run-137n MAP
+occupation has no self-pairs.  The default, one, is the MAP of run 137n_v51d
 (:class:`AgnParams`).  On the ``zumandelbaum15`` defaults at :math:`z = 0.135`
-and :math:`L_X > 10^{42}`, satellites are 9.5% of the AGN at the defaults,
-and :math:`b_{\rm eff}` is 1.095 against 1.063 for centrals alone.
+and :math:`L_X > 10^{42}`, satellites are 11.7% of the AGN at the defaults,
+and :math:`b_{\rm eff}` is 1.120 against 1.061 for centrals alone.
 At ``f_duty_sat = 1`` and the published AGN parameters they were 30%, 1.051
 and 0.764 (0.8.6): the largest clustering choice in this sector.
 
@@ -776,7 +776,7 @@ class ObscurationParams(SectorParams):
     (2019) quote no covariance for their coefficients, so a Gaussian here would
     invent a precision, and the bounds are what each coefficient can mean.
     The defaults of ``f_faint_norm``, ``l_blend_0``, ``l_blend_z_amp``,
-    ``l_blend_width`` and ``l_blend_m_amp`` are the run-137n MAP
+    ``l_blend_width`` and ``l_blend_m_amp`` are the MAP of run 137n_v51d
     (:class:`AgnParams`); the other four are the published coefficients
     (their Eqs. 5-10), which
     :data:`OBSCURATION_PUBLISHED` holds in full, ``l_blend_m_amp`` = 0
@@ -788,11 +788,11 @@ class ObscurationParams(SectorParams):
     f_bright_floor: float = 0.01
     z_bright_scale: float = 4.0
     f_bright_amp: float = 0.4
-    l_blend_0: float = 44.331
+    l_blend_0: float = 44.382
     l_blend_z_amp: float = 0.0
-    l_blend_width: float = 2.026
-    l_blend_m_amp: float = 1.106
-    f_thick: float = 0.462
+    l_blend_width: float = 1.858
+    l_blend_m_amp: float = 1.276
+    f_thick: float = 0.521
 
     _STATIC = ()
 
@@ -827,7 +827,7 @@ class ObscurationParams(SectorParams):
             "Comparat et al. (2019) Eq. 8's 0.4 (0.3 until 1.3.0.dev0). A "
             "fraction added to a fraction, so [0, 1]", "definitional"),
         "l_blend_0": Param(
-            44.331, (41.0, 46.0), Flat(), "log10(erg/s)",
+            44.382, (41.0, 46.0), Flat(), "log10(erg/s)",
             "the luminosity at which the faint and bright branches change "
             "over, at z = 0. Bounded by the range the X-ray luminosity "
             "functions in this module are fitted over", "physical"),
@@ -837,7 +837,7 @@ class ObscurationParams(SectorParams):
             "because the crossover tracks L*, which brightens with redshift in "
             "every published XLF", "physical"),
         "l_blend_m_amp": Param(
-            1.106, (-2.0, 2.0), Flat(), "dex per dex",
+            1.276, (-2.0, 2.0), Flat(), "dex per dex",
             "how the obscured/unobscured transition luminosity moves with host "
             "halo mass, about 1e13 Msun/h. ZERO IS THE "
             "FORM ADAPTED FROM Comparat et al. (2019), whose obscured fraction "
@@ -850,11 +850,11 @@ class ObscurationParams(SectorParams):
             "tension the published form fits badly but one it cannot express "
             "at any value of its eight coefficients. Positive means obscured "
             "AGN sit in more massive halos, which is the sign the measurement "
-            "asks for. The default, 1.106, is the run-137n MAP's "
+            "asks for. The default, 1.276, is the MAP of run 137n_v51d "
             "(AgnParams docstring) and has that sign. The box is "
             "+/- 2 dex per dex", "physical"),
         "f_thick": Param(
-            0.462, (0.0, 0.8), Flat(), "",
+            0.521, (0.0, 0.8), Flat(), "",
             "the Compton-thick fraction of all AGN (log N_H > 24), the same "
             "at every L_X and z: Comparat et al. (2019) Eq. 4 fix it at 0.3. "
             "Free since the multiband budget, because mid-IR counts see the "
@@ -863,7 +863,7 @@ class ObscurationParams(SectorParams):
             "the X-ray background put it between about 0.1 and 0.5; the box "
             "holds that range with room on both sides", "physical"),
         "l_blend_width": Param(
-            2.026, (0.05, 3.0), Flat(), "log10(erg/s)",
+            1.858, (0.05, 3.0), Flat(), "log10(erg/s)",
             "the width of the changeover in dex. Strictly positive by "
             "definition -- zero is a discontinuity, not a blend -- and above "
             "~3 dex the two branches overlap across the whole luminosity "
@@ -888,11 +888,11 @@ def obscured_fraction(log10lx, z, p: "ObscurationParams" = None,
     Fig. 6: 0.94 at :math:`\log L_X = 38`, falling to 0.31 at :math:`z = 0` and
     towards 0.70 at high redshift at the bright end.
     The defaults of :class:`ObscurationParams` move six of the coefficients to
-    the run-137n MAP (:class:`AgnParams`): faint-branch normalisation 1.000, its
-    upper bound; changeover at 44.331, with no rise with redshift
-    (``l_blend_z_amp`` = 0, its lower bound) and 2.026 dex wide; tilted by
-    +1.106 dex per dex of host halo mass; and ``f_thick``, the
-    Compton-thick fraction, to 0.462.
+    the MAP of run 137n_v51d (:class:`AgnParams`): faint-branch normalisation 1.000,
+    its upper bound; changeover at 44.382, with no rise with redshift
+    (``l_blend_z_amp`` = 0, its lower bound) and 1.858 dex wide; tilted by
+    +1.276 dex per dex of host halo mass; and ``f_thick``, the
+    Compton-thick fraction, to 0.521.
     Every piece is an ``erf``, so the whole thing is smooth.
 
     **The ceiling is a smooth minimum with one, exact below it.**  A fraction
@@ -1208,17 +1208,21 @@ K_BOL = Param(K_BOL_HARD, (5.0, 100.0), Gaussian(20.0, 5.0), "",
 class AgnParams(SectorParams):
     """The AGN sector's free parameters.
 
-    **The fitted defaults are the maximum a posteriori point of run 137n**,
-    the multi-band AGN fit of ggah_cal (``scripts/137n_agn_final_joint_fit.py``,
-    variant ``leauthaud``), with the bolometric correction of Duras et al.
+    **The fitted defaults are the maximum a posteriori point of run
+    137n_v51d**, the multi-band AGN fit of ggah_cal
+    (``scripts/137n_agn_final_joint_fit.py``, variant ``leauthaud``, with
+    ``AGN137_TAG=_v51d``), with the bolometric correction of Duras et al.
     (2020) (``AgnSector(kbol="duras20")``) and the duty cycle capped at one.
+    It is run 137n with the halo term of a central's black-hole mass bounded
+    (``log10_mbh_mh_dmax`` free) and with the radio luminosity distributions
+    smooth in every parameter (:class:`~ggah_mod.sectors.radio.RadioSector`).
     The likelihood holds the X-ray luminosity functions and clustering of Fit 2
     of ggah_cal's ``docs/agn_defaults.rst``, p(lambda_SAR | M_*, z) of Igo et
     al. (2026), the X-ray, optical, mid-infrared and radio censuses of AGN per
     host, the AGN biases, the lensing satellite fraction of Leauthaud et al.
     (2015) and the black-hole mass function of Greene, Strader & Ho (2020)
-    with a 0.3 dex systematic in quadrature: -ln P = 709.3.
-    The 45 fitted values of this class, :class:`ObscurationParams`,
+    with a 0.3 dex systematic in quadrature: -ln P = 679.9 (run 137n: 709.3).
+    The 46 fitted values of this class, :class:`ObscurationParams`,
     :class:`~ggah_mod.sectors.torus.TorusParams` and
     :class:`~ggah_mod.sectors.radio.RadioParams` are rounded to three
     decimals; ``f_faint_norm``, ``l_blend_z_amp``, ``lg_mh_rl_pivot``,
@@ -1241,12 +1245,12 @@ class AgnParams(SectorParams):
     Both slopes at zero give the mass-independent forms exactly.
     """
 
-    mu_bh: float = 7.479
-    al_bh: float = 1.866
-    sig_bh: float = 0.386
-    rho: float = -0.406
-    log10_mbh_mh_slope: float = 1.365
-    log10_mbh_mh_dmax: float = 0.0
+    mu_bh: float = 7.506
+    al_bh: float = 1.927
+    sig_bh: float = 0.402
+    rho: float = -0.326
+    log10_mbh_mh_slope: float = 1.678
+    log10_mbh_mh_dmax: float = 1.393
     log10_lstar_mh_slope: float = 0.0
     erdf_cut: float = 0.0
     delta2_mslope: float = 0.0
@@ -1255,26 +1259,26 @@ class AgnParams(SectorParams):
     lo_lg_ms_pivot: float = 10.8
     lo_dlstar: float = 0.0
     lo_delta2: float = 2.0
-    log10_lstar: float = -1.801
-    log10_lstar_mslope: float = -2.329
-    delta1: float = 0.072
-    delta2: float = 1.588
-    gam_lam: float = 5.922
-    gam_lam_hi: float = -4.616
-    z_lam: float = 2.465
-    log10_ferdf: float = -0.797
-    log10_ferdf_mslope: float = 1.896
+    log10_lstar: float = -1.851
+    log10_lstar_mslope: float = -2.291
+    delta1: float = 0.045
+    delta2: float = 1.606
+    gam_lam: float = 5.897
+    gam_lam_hi: float = -4.695
+    z_lam: float = 2.012
+    log10_ferdf: float = -0.771
+    log10_ferdf_mslope: float = 1.769
     log10lx_min: float = 42.0
     k_bol: float = K_BOL_HARD
-    gamma_x: float = 1.848
+    gamma_x: float = 1.859
     log10_nh: float = 22.5
     lx_sel_width: float = 0.05
     log10_flux_min: float = -13.3
     f_duty_sat: float = 1.0
-    log10_a_q: float = -0.982
-    log10_a_q_mslope: float = -1.135
-    gamma_sat: float = 0.601
-    lg_mh_sat_pivot: float = 13.247
+    log10_a_q: float = -0.919
+    log10_a_q_mslope: float = -0.984
+    gamma_sat: float = 0.426
+    lg_mh_sat_pivot: float = 13.664
     delta2_zslope: float = 0.0
     log10_ferdf_zslope: float = 0.0
 
@@ -1285,30 +1289,30 @@ class AgnParams(SectorParams):
 
     _PARAMS = {
         "mu_bh": Param(
-            7.479, (6.5, 9.0), Gaussian(8.27, 0.20), "log10 Msun",
+            7.506, (6.5, 9.0), Gaussian(8.27, 0.20), "log10 Msun",
             "M_BH-M_* normalisation at log10 M_* = 11. The prior is the "
             "dynamical black-hole masses against total stellar mass, "
             "Greene et al. (2020), sample 'All': 7.43 + 1.61 log10(M_*/3e10) "
             "at M_* = 1e11, with a width of 0.20 dex; the default, "
-            "7.479 +- 0.148, is the run-137n MAP (class docstring)", "prior"),
-        "al_bh": Param(1.866, (0.0, 3.0), Gaussian(1.05, 0.11), "",
+            "7.506 +- 0.139, is the MAP of run 137n_v51d (class docstring)", "prior"),
+        "al_bh": Param(1.927, (0.0, 3.0), Gaussian(1.05, 0.11), "",
                        "M_BH-M_* slope. The prior is Reines & Volonteri (2015)'s "
                        "for AGN hosts and their total stellar mass, 1.05 +- 0.11; "
                        "it sets the slope, because every luminosity observable "
                        "reads al_bh only through al_bh + log10_lstar_mslope. "
                        "Negative would invert the relation",
                        "physical"),
-        "sig_bh": Param(0.386, (0.02, 1.5), Gaussian(0.33, 0.18), "dex",
+        "sig_bh": Param(0.402, (0.02, 1.5), Gaussian(0.33, 0.18), "dex",
                         "intrinsic scatter; the floor keeps the convolution "
                         "kernel wider than the grid spacing", "definitional"),
         "rho": Param(
-            -0.406, (-1.0, 0.99), Flat(), "",
+            -0.326, (-1.0, 0.99), Flat(), "",
             "correlation between M_BH and halo mass at fixed M_* -- Powell's "
             "'Model 2'. Bounded below 1 because the M_BH|M_h variance would "
             "otherwise collapse to zero and the kernel become a delta",
             "definitional"),
         "log10_mbh_mh_slope": Param(
-            1.365, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
+            1.678, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
             "the dependence of a central's black-hole mass on its halo at fixed "
             "stellar mass: <log M_BH> gains slope (log M_h - <log M_h | M_*>), "
             "<log M_h | M_*> the mean halo mass of centrals of that stellar mass "
@@ -1316,11 +1320,11 @@ class AgnParams(SectorParams):
             "(its velocity dispersion, its hot gas) at least as tightly as the "
             "stellar mass (Ferrarese 2002; Bogdan & Goulding 2015; Marasco et "
             "al. 2021). Centrals only. ZERO IS THE STELLAR-MASS RELATION ALONE, "
-            "BIT FOR BIT; the default, 1.365, is the run-137n MAP's (class "
+            "BIT FOR BIT; the default, 1.678, is the MAP of run 137n_v51d (class "
             "docstring)",
             "prior"),
         "log10_mbh_mh_dmax": Param(
-            0.0, (0.0, 3.0), Flat(), "dex",
+            1.393, (0.0, 3.0), Flat(), "dex",
             "the largest shift of a central's <log M_BH> by its halo: the term "
             "slope (log M_h - <log M_h | M_*>) becomes D tanh(term / D), equal "
             "to it where it is small and bounded by D. Above 10^14 h^-1 Msun the "
@@ -1328,7 +1332,8 @@ class AgnParams(SectorParams):
             "<M_BH> reaches 10^12.5 Msun at 10^16 h^-1 Msun and haloes above "
             "10^14 h^-1 Msun hold 41% of the black-hole mass density, against "
             "about 10^10 Msun for the most massive brightest cluster galaxies "
-            "(McConnell & Ma 2013). ZERO IS NO BOUND, BIT FOR BIT, and the default",
+            "(McConnell & Ma 2013). ZERO IS NO BOUND, BIT FOR BIT; the default, "
+            "1.393, is the MAP of run 137n_v51d (class docstring)",
             "physical"),
         "log10_lstar_mh_slope": Param(
             0.0, (-1.0, 3.0), Gaussian(0.0, 1.0), "",
@@ -1339,12 +1344,12 @@ class AgnParams(SectorParams):
             "the black-hole masses do not. Centrals only. ZERO IS THE "
             "HALO-INDEPENDENT BREAK, BIT FOR BIT, and the default",
             "prior"),
-        "log10_lstar": Param(-1.801, (-2.8, 0.5), Gaussian(-0.8861, 0.20),
+        "log10_lstar": Param(-1.851, (-2.8, 0.5), Gaussian(-0.8861, 0.20),
                              "log10 lambda_Edd",
                              "ERDF break; above 0.5 the typical AGN would be "
                              "super-Eddington", "physical"),
         "log10_lstar_mslope": Param(
-            -2.329, (-3.0, 3.0), Flat(), "",
+            -2.291, (-3.0, 3.0), Flat(), "",
             "the slope of the Eddington-ratio break with host stellar mass, "
             "log10 lambda*(M*) = log10_lstar(z) + log10_lstar_mslope (log10 M* "
             "- 10.5), M* physical in Msun and the pivot 10^10.5 Msun, the duty "
@@ -1357,14 +1362,14 @@ class AgnParams(SectorParams):
             "al_bh is set by its prior, and the quantities built on M_BH "
             "itself (the black-hole mass function, omega_bh, the Soltan E_AGN) "
             "by al_bh alone. ZERO REPRODUCES THE MASS-INDEPENDENT BREAK "
-            "EXACTLY, bit for bit; the default, -2.329 +- 0.328, is the "
-            "run-137n MAP's (class docstring). Flat: no "
+            "EXACTLY, bit for bit; the default, -2.291 +- 0.354, is the "
+            "MAP of run 137n_v51d (class docstring). Flat: no "
             "measurement of it is adopted "
             "here. The box, +-3 dex per dex, moves the break by up to 7.5 dex "
             "at the ends of the 10^8-10^12.5 Msun grid, far wider than any "
             "plausible fit",
             "physical"),
-        "delta1": Param(0.072, (0.0, 1.5), Gaussian(0.30, 0.15), "",
+        "delta1": Param(0.045, (0.0, 1.5), Gaussian(0.30, 0.15), "",
                         "faint-end ERDF slope; must be below delta2 for the "
                         "break to be a break", "physical"),
         "delta2_mslope": Param(
@@ -1405,15 +1410,15 @@ class AgnParams(SectorParams):
             "(Paper III, Eq. p3-cutoff). ZERO IS THE BROKEN POWER LAW, BIT FOR "
             "BIT, and the default",
             "prior"),
-        "delta2": Param(1.588, (1.0, 6.0), Gaussian(3.70, 0.66), "",
+        "delta2": Param(1.606, (1.0, 6.0), Gaussian(3.70, 0.66), "",
                         "bright-end ERDF slope; > 1 for a finite integral",
                         "definitional"),
         "gam_lam": Param(
-            5.922, (-2.0, 8.0), Flat(), "",
+            5.897, (-2.0, 8.0), Flat(), "",
             "how fast the ERDF break brightens with redshift, the low-z "
             "exponent of `lstar_of_z`. ZERO IS NO EVOLUTION, the model this "
             "sector shipped before run 137n, the one value that asserts "
-            "nothing; the default, 5.922, is the run-137n MAP's (class "
+            "nothing; the default, 5.897, is the MAP of run 137n_v51d (class "
             "docstring). Zero is not a fiducial -- at 0 the predicted "
             "XLF is high at the z = 0.1 knee and low at the z = 1 knee, and "
             "the 0.9 dex of brightening that removes both is near 3.9, which "
@@ -1424,7 +1429,7 @@ class AgnParams(SectorParams):
             "construction would be a prior wearing a bound's clothes",
             "physical"),
         "gam_lam_hi": Param(
-            -4.616, (-10.0, 8.0), Flat(), "",
+            -4.695, (-10.0, 8.0), Flat(), "",
             "the high-redshift branch of the same break: above z_lam the "
             "brightening reverses, which is what both published XLFs here do "
             "-- LADE through its second exponent, LDDE through z_c(L). Zero is "
@@ -1432,7 +1437,7 @@ class AgnParams(SectorParams):
             "fitting below z_lam, where it is unconstrained and degenerate "
             "with z_lam", "physical"),
         "z_lam": Param(
-            2.465, (0.5, 5.0), Gaussian(2.0, 0.5), "",
+            2.012, (0.5, 5.0), Gaussian(2.0, 0.5), "",
             "the redshift the break stops brightening at. Aird et al. (2015) "
             "turn over at z_c = 2.00 and Ueda et al. (2014)'s z*_c1 is "
             "1.86, so this prior is those two agreeing rather than a fit of "
@@ -1441,13 +1446,13 @@ class AgnParams(SectorParams):
             "above at 5, over which nothing in this package has data",
             "prior"),
         "log10_ferdf": Param(
-            -0.797, (-5.0, 0.0), Flat(), "",
+            -0.771, (-5.0, 0.0), Flat(), "",
             "active fraction at the pivot stellar mass, 10^10.5 Msun "
             "(`log10_duty`; the whole of it while `log10_ferdf_mslope` is "
             "0). The upper bound is definitional: a fraction cannot exceed 1",
             "definitional"),
         "log10_ferdf_mslope": Param(
-            1.896, (-3.0, 3.0), Flat(), "",
+            1.769, (-3.0, 3.0), Flat(), "",
             "the slope of the active fraction with host stellar mass, "
             "log10 f_ERDF(M*) = log10_ferdf + log10_ferdf_mslope (log10 M* - "
             "10.5), M* physical in Msun and the pivot 10^10.5 Msun: a "
@@ -1455,8 +1460,8 @@ class AgnParams(SectorParams):
             "its own. Motivated by Igo et al. (2026), whose p(lambda_SAR|M*) "
             "the constant duty cycle over-predicts by 0.3-0.6 dex at "
             "10^11-10^12 Msun. ZERO REPRODUCES THE CONSTANT DUTY CYCLE "
-            "EXACTLY, bit for bit; the default, 1.896 +- 0.106, is the "
-            "run-137n MAP's (class docstring). Flat: no measurement of it is "
+            "EXACTLY, bit for bit; the default, 1.769 +- 0.103, is the "
+            "MAP of run 137n_v51d (class docstring). Flat: no measurement of it is "
             "adopted here. The box, +-3 dex per dex, moves the fraction by "
             "up to 7.5 dex at the ends of the 10^8-10^12.5 Msun grid, far "
             "wider than any plausible fit; the fraction is capped smoothly "
@@ -1487,7 +1492,7 @@ class AgnParams(SectorParams):
             "property of the mode rather than a defect", "validity"),
         "k_bol": K_BOL,
         "gamma_x": Param(
-            1.848, (1.0, 3.0), Gaussian(GAMMA_X, 0.2), "",
+            1.859, (1.0, 3.0), Gaussian(GAMMA_X, 0.2), "",
             "photon index of the AGN power law, N(E) ~ E^-Gamma. It sets every "
             "band ratio this sector forms -- `k_h2s` is nothing but its 0.5-2 "
             "over 2-10 keV value, and was carried separately as a second free "
@@ -1518,7 +1523,7 @@ class AgnParams(SectorParams):
             "the duty cycle of a satellite AGN at fixed M_*, RELATIVE to a "
             "central's, so 0 means no satellite is active and 1 says one is as "
             "likely to be active as a central of the same stellar mass. The "
-            "default, 1.0, is the run-137n MAP's (class docstring), at the "
+            "default, 1.0, is the MAP of run 137n_v51d (class docstring), at the "
             "top of that fit's box: a black hole sees its own galaxy whether that "
             "galaxy is a central or a satellite.  Whether the two "
             "are equal is a physical question with observational claims on "
@@ -1530,14 +1535,14 @@ class AgnParams(SectorParams):
             "ceiling at 1 would refuse it by construction. PLAN.md item T7-7, "
             "step S3", "physical"),
         "log10_a_q": Param(
-            -0.982, (-2.0, 1.0), Gaussian(-0.5, 0.3), "",
+            -0.919, (-2.0, 1.0), Gaussian(-0.5, 0.3), "",
             "log10 of A_q, the duty cycle of a quenched host relative to a "
             "star-forming one at fixed M*, applied to centrals and satellites "
             "through host_duty_ratio with the galaxy sector's quenched "
             "fractions (AgnSector.central_host_factor, "
             "satellite_host_factor), normalised so that the number of AGN at "
             "fixed M* does not change. ZERO REPRODUCES 1.7.7 EXACTLY, bit for "
-            "bit; the default, -0.982, is the run-137n MAP's (class "
+            "bit; the default, -0.919, is the MAP of run 137n_v51d (class "
             "docstring). The prior is Aird et al. (2018, Sec. "
             "3.3, Figs. 3 and 7): at z < 1 and M* > 1e10 Msun the fraction of "
             "galaxies with lambda_sBHAR > 0.01 is 2-6 times lower in quiescent "
@@ -1552,11 +1557,11 @@ class AgnParams(SectorParams):
             "a 10-fold enhancement",
             "prior"),
         "log10_a_q_mslope": Param(
-            -1.135, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
+            -0.984, (-3.0, 3.0), Gaussian(0.0, 1.5), "1/dex",
             "the slope of log10 A_q in log10 M*, about M* = 1e11 Msun "
             "(HOST_MSLOPE_PIVOT): log10 A_q(M*) = log10_a_q + slope (log10 M* "
             "- 11), read wherever log10_a_q is. ZERO IS THE MASS-INDEPENDENT "
-            "TERM, BIT FOR BIT; the default, -1.135, is the run-137n MAP's. "
+            "TERM, BIT FOR BIT; the default, -0.984, is the MAP of run 137n_v51d. "
             "Aird et al. (2018, Fig. 7; "
             "their machine-readable duty cycles) find the quiescent-to-star-"
             "forming ratio of f(lambda_sBHAR > 0.01) falling from about 0.6 at "
@@ -1564,12 +1569,12 @@ class AgnParams(SectorParams):
             "-1 per dex; the prior, 0 +- 1.5, takes no sign from that",
             "prior"),
         "gamma_sat": Param(
-            0.601, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
+            0.426, (-1.0, 3.0), Gaussian(0.0, 0.5), "",
             "how the satellite duty cycle falls with the host's halo mass "
             "above lg_mh_sat_pivot, f_sat(M_h) = f_duty_sat S(M_h) with "
             "S = halo_mass_suppression: one well below the pivot, "
             "(M_h/M_p)^(-gamma_sat) well above it. ZERO REPRODUCES 1.7.7 "
-            "EXACTLY, bit for bit; the default, 0.601, is the run-137n MAP's. "
+            "EXACTLY, bit for bit; the default, 0.426, is the MAP of run 137n_v51d. "
             "Positive values "
             "suppress the AGN of satellites in groups and clusters, as the "
             "radial distribution of X-ray AGN in massive haloes suggests; "
@@ -1579,7 +1584,7 @@ class AgnParams(SectorParams):
             "1000-fold suppression per decade, and -1",
             "prior"),
         "lg_mh_sat_pivot": Param(
-            13.247, (12.0, 14.5), Flat(), "log10 h^-1 Msun",
+            13.664, (12.0, 14.5), Flat(), "log10 h^-1 Msun",
             "M_p of gamma_sat, where the suppression of satellite AGN starts, "
             "in the field's mass definition. Read only when gamma_sat is "
             "non-zero. The box runs from Milky-Way groups to rich clusters, "
@@ -2594,9 +2599,9 @@ class AgnSector:
         ends at this luminosity, smoothed only by the black-hole scatter at
         fixed stellar mass (``sig_bh``) and, for centrals, by the stellar-mass
         scatter at fixed halo mass (:meth:`_sigma_lx`).  At the defaults (run
-        137n) it is :math:`10^{44.81}`, :math:`10^{44.56}` and
-        :math:`10^{44.28}` erg/s at :math:`10^{9.5}`, :math:`10^{10.5}` and
-        :math:`10^{11.5}\,M_\odot`, and the scatter of 0.39 dex carries the
+        137n_v51d) it is :math:`10^{44.76}`, :math:`10^{44.56}` and
+        :math:`10^{44.35}` erg/s at :math:`10^{9.5}`, :math:`10^{10.5}` and
+        :math:`10^{11.5}\,M_\odot`, and the scatter of 0.40 dex carries the
         luminosity function above it.  At the 1.8.1 defaults it is
         :math:`10^{45.55}`, :math:`10^{44.99}` and :math:`10^{44.36}` erg/s,
         with a scatter of 0.31 dex: extending the grid to ``loglam_max`` = 4
@@ -3899,7 +3904,7 @@ class AgnSector:
 
         ``f_duty_sat`` is the one number the model cannot supply: a
         satellite's duty cycle at fixed :math:`M_*`, relative to a central's.
-        One says they match, and is the default, the run-137n MAP
+        One says they match, and is the default, the MAP of run 137n_v51d
         (:class:`AgnParams`).
 
         With ``f_duty_sat = 0``, the centrals-only opt-out, ``w_extended`` is
