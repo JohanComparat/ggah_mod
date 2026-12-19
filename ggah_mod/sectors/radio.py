@@ -106,6 +106,9 @@ RADIO_COMPONENTS = ("jet", "core", "sf")
 #: Jet Eddington-ratio range, definitional: from a jet too faint for any radio
 #: survey to the Eddington limit.
 LOGLAMJ_MIN, LOGLAMJ_MAX = -8.0, 0.0
+#: the jet distribution is tabulated in the median jet Eddington ratio over the ERDF's range
+#: widened by this many dex on each side (beyond it the table's edge value is kept)
+JET_C_PAD = 8.0
 
 _LN10 = math.log(10.0)
 
@@ -395,6 +398,14 @@ class RadioSector:
         self.log10_l150 = (jnp.linspace(19.0, 29.0, 201) if log10_l150 is None
                            else jnp.asarray(log10_l150, dtype=float))
         self.loglamj = jnp.linspace(LOGLAMJ_MIN, LOGLAMJ_MAX, int(n_lamj))
+        # the median jet Eddington ratio of a (M*, L) pair, on which the jet distribution is
+        # tabulated: the ERDF's range widened by JET_C_PAD dex on each side, at its spacing
+        dx = (LOGLAMJ_MAX - LOGLAMJ_MIN) / (int(n_lamj) - 1)
+        n_c = int(round((LOGLAMJ_MAX - LOGLAMJ_MIN + 2 * JET_C_PAD) / dx)) + 1
+        self._jet_c_grid = jnp.linspace(LOGLAMJ_MIN - JET_C_PAD, LOGLAMJ_MAX + JET_C_PAD, n_c)
+        tw = np.full(int(n_lamj), dx)
+        tw[[0, -1]] = 0.5 * dx
+        self._lamj_trap_w = jnp.asarray(tw)
         x, w = np.polynomial.hermite_e.hermegauss(int(n_gh))
         self._gh_x = jnp.asarray(x)
         self._gh_w = jnp.asarray(w / w.sum())
@@ -459,28 +470,79 @@ class RadioSector:
         return self.f_rl(ms, p, z) * self.mean_lamj(p) * mbh
 
     def _jet_lamj(self, log10_l150, log10_mstar, p, ap, z):
-        r"""``(loglam, jac, w)``: the jet Eddington ratio that gives
-        ``log10_l150`` at each Gauss--Hermite node of the combined scatter,
-        shape ``(N*, NL, n_gh)``, the Jacobian :math:`d\log\lambda/d\log L`,
-        and the node weights."""
+        r"""``(loglam, jac, w)``: the jet Eddington ratio that gives ``log10_l150`` at each
+        Gauss--Hermite node of the combined scatter, shape ``(N*, NL, n_gh)``, the Jacobian
+        :math:`d\log\lambda/d\log L`, and the node weights.  Kept for callers outside the
+        package; the sector integrates the scatter with :meth:`_jet_table`, whose result is
+        smooth in the parameters where the nodes would cross the ERDF's truncation."""
         s = p.cav_slope
-        sig = jnp.sqrt(p.sig_cav ** 2 + (self._sig_bh(ap) / s) ** 2)
-        l14 = log10_l14_of_l150(jnp.asarray(log10_l150), p.alpha_radio)
+        g = (self._jet_scatter(p, ap) / s) * self._gh_x
+        c = self._jet_c(log10_l150, log10_mstar, p, ap, z)
+        return c[:, :, None] - s * g[None, None, :], s, self._gh_w
+
+    def _jet_scatter(self, p, ap):
+        r"""The scatter of the jet Eddington ratio at fixed :math:`L` and :math:`M_*` [dex]:
+        the cavity slope times the combined scatter of :math:`\log L` at fixed jet power and
+        of the black-hole mass, :math:`s\,(\sigma_{\rm cav}^2 + (\sigma_{\rm BH}/s)^2)^{1/2}`."""
+        s = p.cav_slope
+        return s * jnp.sqrt(p.sig_cav ** 2 + (self._sig_bh(ap) / s) ** 2)
+
+    def _jet_c(self, log10_l150, log10_mstar, p, ap, z):
+        r"""The median jet :math:`\log\lambda_j` that gives ``log10_l150`` at
+        ``log10_mstar`` (the scatter at zero), shape ``(N*, NL)``: the cavity calibration
+        :math:`\log P_{\rm jet} = 42 + {\rm cav\_norm} + s(\log L_{1.4} - 40)` [erg/s]
+        divided by the Eddington luminosity of :math:`\langle\log M_{\rm BH}\rangle(M_*)`."""
+        l14 = log10_l14_of_l150(jnp.atleast_1d(jnp.asarray(log10_l150)), p.alpha_radio)
         mu = self._mu_bh(jnp.atleast_1d(jnp.asarray(log10_mstar)), ap, z)
-        g = sig * self._gh_x
-        logp = (42.0 + p.cav_norm
-                + s * (l14[None, :, None] - 40.0 - g[None, None, :]))
-        loglam = logp - LOG10_LEDD_COEF - mu[:, None, None]
-        return loglam, s, self._gh_w
+        return (42.0 + p.cav_norm + p.cav_slope * (l14[None, :] - 40.0)
+                - LOG10_LEDD_COEF - mu[:, None])
+
+    def _jet_table(self, p, ap, kind):
+        r"""``(y, dy)``: the jet ERDF, normalised on :math:`[10^{-8}, 1]` and zero outside it,
+        convolved with the Gaussian scatter of :meth:`_jet_scatter`, and its derivative in
+        :math:`c`, on :attr:`_jet_c_grid`.
+
+        ``kind="pdf"`` gives :math:`\int \xi_j(u)\,N(c - u; S)\,du` per dex of :math:`c`;
+        ``kind="sf"`` gives :math:`\int \xi_j(u)\,\Phi((u - c)/S)\,du`, the probability that
+        the jet's Eddington ratio exceeds the median :math:`c`.  The integral runs over the fixed
+        :attr:`loglamj` grid, so the truncation of the ERDF at its ends is integrated exactly
+        and the result is smooth in every parameter (Gauss--Hermite nodes placed by the
+        parameters would cross the truncation and make it jump)."""
+        xi, norm = self._xi_j(p)
+        w = self._lamj_trap_w * xi / norm
+        S = self._jet_scatter(p, ap)
+        d = (self._jet_c_grid[:, None] - self.loglamj[None, :]) / S
+        phi = jnp.exp(-0.5 * d ** 2) / (S * math.sqrt(2.0 * math.pi))
+        pdf = jnp.sum(phi * w[None, :], axis=-1)
+        if kind == "pdf":
+            return pdf, jnp.sum(-phi * d / S * w[None, :], axis=-1)
+        return jnp.sum(jax.scipy.special.ndtr(-d) * w[None, :], axis=-1), -pdf
+
+    def _jet_lookup(self, c, table):
+        """Cubic Hermite interpolation of ``table = (y, dy)`` on :attr:`_jet_c_grid` at ``c``,
+        continuous with its first derivative; the edge values beyond the grid."""
+        y, dy = table
+        g = self._jet_c_grid
+        h = g[1] - g[0]
+        n = g.shape[0]
+        cc = jnp.clip(c.ravel(), g[0], g[-1])
+        t = (cc - g[0]) / h
+        i = jnp.clip(jnp.floor(t).astype(jnp.int32), 0, n - 2)
+        u = t - i
+        u2, u3 = u * u, u * u * u
+        out = ((2 * u3 - 3 * u2 + 1) * y[i] + (u3 - 2 * u2 + u) * h * dy[i]
+               + (-2 * u3 + 3 * u2) * y[i + 1] + (u3 - u2) * h * dy[i + 1])
+        return out.reshape(c.shape)
 
     def p_log10_l150_jet(self, log10_mstar, p: RadioParams, ap: AgnParams, *,
                          z=0.0, log10_l150=None):
         r""":math:`dP(\log L_{150}^{\rm jet}|M_*)/d\log L`, shape ``(N*, NL)``,
-        per dex, integrating to :math:`f_{\rm RL}(M_*)` (R1--R3)."""
+        per dex, integrating to :math:`f_{\rm RL}(M_*)` (R1--R3): the cavity slope times the
+        jet ERDF convolved with the scatter, at the median Eddington ratio of each pair."""
         ll = self.log10_l150 if log10_l150 is None else jnp.asarray(log10_l150)
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
-        loglam, jac, w = self._jet_lamj(ll, ms, p, ap, z)
-        dens = jnp.sum(self.p_log10_lamj(loglam, p) * w, axis=-1) * jac
+        c = self._jet_c(ll, ms, p, ap, z)
+        dens = self._jet_lookup(c, self._jet_table(p, ap, "pdf")) * p.cav_slope
         return dens * self.f_rl(ms, p, z)[:, None]
 
     def jet_fraction_above(self, log10_mstar, log10_l150_min, p: RadioParams,
@@ -490,9 +552,8 @@ class RadioSector:
         survey measures above that luminosity (Best et al. 2005; Sabater et
         al. 2019), shape ``(N*,)``."""
         ms = jnp.atleast_1d(jnp.asarray(log10_mstar, dtype=float))
-        loglam, _, w = self._jet_lamj(jnp.atleast_1d(log10_l150_min), ms, p,
-                                      ap, z)
-        frac = jnp.sum(self._sf_lamj(loglam, p) * w, axis=-1)[:, 0]
+        c = self._jet_c(jnp.atleast_1d(log10_l150_min), ms, p, ap, z)
+        frac = self._jet_lookup(c, self._jet_table(p, ap, "sf"))[:, 0]
         return frac * self.f_rl(ms, p, z)
 
     def p_log10_l150_core(self, log10_mstar, p: RadioParams, ap: AgnParams, *,
@@ -519,18 +580,21 @@ class RadioSector:
         l5 = (ll + 7.0 + math.log10(5e9)
               - p.alpha_core * math.log10(150.0 / 5000.0))
         const = (a * (LOG10_LEDD_COEF - jnp.log10(ap.k_bol)) + p.fp_norm)
-        g = sig * self._gh_x
-        loglam = ((l5[None, :, None] - g[None, None, :] - (a + b)
-                   * mu[:, None, None] - const) / a)
+        # the median log lambda of each (M*, L) pair; the scatter, sig / a in log lambda, is
+        # integrated over the sector's fixed log lambda grid, so that the ERDF's truncation at the
+        # grid's ends is integrated exactly and the density is smooth in every parameter
+        c = (l5[None, :] - (a + b) * mu[:, None] - const) / a
+        S = sig / a
         lstar = lstar_of_mstar(ms, ap, z)
         grid = self.agn.loglam
         e_grid = erdf_agn(grid[None, :], lstar[:, None], ap, ms[:, None], z=z)
         norm = jnp.trapezoid(e_grid, grid, axis=-1)
-        inside = (loglam >= grid[0]) & (loglam <= grid[-1])
-        e = erdf_agn(jnp.clip(loglam, grid[0], grid[-1]),
-                     lstar[:, None, None], ap, ms[:, None, None], z=z)
-        e = jnp.where(inside, e, 0.0) / norm[:, None, None]
-        dens = jnp.sum(e * self._gh_w, axis=-1) / a
+        dg = jnp.diff(grid)
+        tw = 0.5 * (jnp.concatenate([dg, jnp.zeros(1)]) + jnp.concatenate([jnp.zeros(1), dg]))
+        en = e_grid * tw[None, :] / norm[:, None]
+        k = jnp.exp(-0.5 * ((c[:, :, None] - grid[None, None, :]) / S) ** 2) / (
+            S * math.sqrt(2.0 * math.pi))
+        dens = jnp.sum(k * en[:, None, :], axis=-1) / a
         return dens * self.agn._duty_above_cut(ms, ap, z)[:, None]
 
     def p_log10_l150_sf(self, log10_mstar, p: RadioParams, xp=None, *, z=0.0,

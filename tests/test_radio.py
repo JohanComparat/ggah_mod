@@ -150,3 +150,44 @@ class TestPerHalo:
             assert np.all(np.isfinite(np.asarray(leaf)))
         assert float(g_r.log10_f_rl0) > 0.0
         assert float(g_a.mu_bh) > 0.0
+
+
+class TestSmoothInTheParameters:
+    """The jet and core distributions integrate the scatter over fixed log lambda grids, so the
+    truncation of the ERDFs at the grids' ends cannot make them jump: their gradients match
+    central differences in every parameter that places the scatter."""
+
+    @staticmethod
+    def _check(fun, x0, rtol=2e-3):
+        g = float(jax.grad(fun)(x0))
+        for h in (1e-3, 1e-4):
+            fd = (float(fun(x0 + h)) - float(fun(x0 - h))) / (2 * h)
+            assert abs(fd - g) <= rtol * max(abs(g), 1e-3), (h, fd, g)
+
+    @pytest.mark.parametrize("name", ["cav_norm", "cav_slope", "sig_cav"])
+    def test_the_bright_jet_density_has_its_gradient(self, sectors, name):
+        r, _, _, ap, _ = sectors
+        rp = RadioParams()
+        ll = jnp.linspace(24.0, 28.0, 41)
+
+        def fun(v):
+            pdf = r.p_log10_l150_jet(MS, rp.replace(**{name: v}), ap, z=0.1, log10_l150=ll)
+            return jnp.sum(jnp.log(pdf + 1e-300))
+
+        self._check(fun, float(getattr(rp, name)))
+
+    @pytest.mark.parametrize("name", ["mu_bh", "al_bh", "sig_bh"])
+    def test_the_jet_and_core_densities_have_their_black_hole_gradients(self, sectors, name):
+        r, _, _, ap, _ = sectors
+        rp = RadioParams()
+        ll = jnp.linspace(21.0, 28.0, 36)
+
+        def fun(v):
+            a = ap.replace(**{name: v})
+            jet = r.p_log10_l150_jet(MS, rp, a, z=0.1, log10_l150=ll)
+            core = r.p_log10_l150_core(MS, rp, a, z=0.1, log10_l150=ll)
+            frac = r.jet_fraction_above(MS, 25.0, rp, a, z=0.1)
+            return (jnp.sum(jnp.log(jet + 1e-300)) + jnp.sum(jnp.log(core + 1e-300))
+                    + jnp.sum(jnp.log(frac)))
+
+        self._check(fun, float(getattr(ap, name)))

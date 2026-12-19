@@ -11,6 +11,17 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Smooth radio-luminosity distributions
+
+**The jet and core luminosity distributions of `RadioSector` integrate their scatter over fixed Eddington-ratio grids, so they are smooth in every parameter.**
+Each distribution is the Eddington-ratio distribution, truncated at the ends of its grid, convolved with a Gaussian scatter.
+The jet mode ($\log\lambda_j \in [-8, 0]$) and the core ($\log\lambda \in [-3, 1.5]$, the AGN sector's grid) evaluated it at 32 Gauss–Hermite nodes placed by the parameters.
+A node that crossed a truncation made the distribution jump, so `cav_norm`, `cav_slope`, `sig_cav`, `mu_bh`, `al_bh` and `sig_bh` had automatic gradients that disagreed with finite differences by factors of up to ten, and the fits of the AGN sector stopped on their line searches.
+The scatter is now integrated over the fixed grid, with the Gaussian weight carrying the parameters: the jet mode through a table in the median Eddington ratio with cubic Hermite interpolation (`_jet_table`, `_jet_lookup`), the core directly.
+`jet_fraction_above` uses the same table; `_jet_lamj` remains for callers outside the package.
+The results change: at the defaults and $z = 0.1$ the jet distribution moves by a median of 0.05% and at most 17% where it exceeds $10^{-3}$ of its peak, the fraction above $10^{23}$ W/Hz by at most 0.04%, and the core distribution loses the lumps of its 32 nodes (its mean $\log L$ moves by at most 0.02 dex, its integral is now the duty cycle to $10^{-4}$, against 0.3% before).
+`tests/test_radio.py` checks the gradients of the jet and core distributions against central differences in these six parameters.
+
 ### A bound on the halo term of a central's black hole
 
 **The shift of a central's black-hole mass by its halo may be bounded, `log10_mbh_mh_dmax`. Zero, the default, is no bound; every number is unchanged bit for bit.**
