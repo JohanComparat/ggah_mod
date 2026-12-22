@@ -28,8 +28,21 @@ applies the logarithmic growth to the field's own mass definition.
 The fitting function of Bera & Diemer (2026, arXiv:2606.09997), evaluated
 with Colossus (model ``bera26``) over the cosmologies of the WP1 suite,
 changes the accretion rate of a :math:`10^{13}\,h^{-1}M_\odot` halo at
-:math:`z = 0.3` by :math:`-25` to :math:`+32` per cent;
-``growth_stretch`` carries that freedom.
+:math:`z = 0.3` by :math:`-25` to :math:`+32` per cent.
+
+**The cosmology.**  With ``cosmology_scaling=True`` the history follows the
+field's cosmology.
+DiffmahPop's history is read as a function of redshift in its own cosmology,
+SMDPL (:data:`DIFFMAH_REFERENCE`), and each of its steps in :math:`\log M` is
+multiplied by the ratio of the accretion rates of the two cosmologies at that
+mass and redshift,
+:math:`\Gamma_{\rm dyn}^{\rm field}/\Gamma_{\rm dyn}^{\rm SMDPL}`
+(:func:`~ggah_mod.halos.accretion.accretion_rate_on_track`, Bera & Diemer
+2026), integrated back from the observation on a grid in :math:`\ln a` that
+stops at :data:`Z_MAX_SCALING`.
+At SMDPL the history is the unscaled one, bit for bit.
+Off by default, ``growth_stretch`` is the only freedom; on, it is a residual
+on top of the scaling.
 
 **The rates.** Along the history, centrals only (a progenitor's satellites are
 mostly separate haloes at early times):
@@ -75,7 +88,10 @@ import jax.numpy as jnp
 import numpy as np
 
 from ..cosmology import constants as C
+from ..cosmology.amplitude import ln10A_s_for_sigma8
 from ..cosmology.background import SEC_PER_GYR, cosmic_time, dt_dz
+from ..cosmology.parameters import Cosmology
+from ..halos.accretion import accretion_rate_on_track
 from ..halos.mass_definitions import parse_mass_def, translate_mass
 from .energetics import ERG_PER_MSUN_KMS2, eps_agn_dpl, v_delta_squared
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
@@ -86,6 +102,20 @@ __all__ = ["HistoryParams", "HistoryTerms", "AccretionHistory",
 #: Mass range of the DiffmahPop calibration [log10 Msun, virial]; a halo
 #: outside it is given the history of the nearest edge.
 LOG10_M_DIFFMAH = (10.0, 15.0)
+#: The cosmology of SMDPL, the simulation of the DiffmahPop kernels of
+#: ``diffmah`` 0.7.3 (their :math:`t_0 = 13.79` Gyr), without massive neutrinos;
+#: its amplitude is set by :data:`DIFFMAH_REFERENCE_SIGMA8`.
+DIFFMAH_REFERENCE = {"Omega_m": 0.307115, "Omega_b": 0.048206, "h": 0.6777,
+                     "n_s": 0.96, "sum_mnu": 0.0, "nu_hierarchy": "massless"}
+#: :math:`\sigma_8` of SMDPL.
+DIFFMAH_REFERENCE_SIGMA8 = 0.8228
+#: Points of the grid in :math:`\ln a` on which the cosmology scaling of the
+#: history is integrated.
+N_SCALING_GRID = 48
+#: Earliest redshift of that grid, inside the range of ``emu_pk`` (z <= 5) with
+#: room for the difference step of the growth rate; before it the history keeps
+#: the offset reached there.
+Z_MAX_SCALING = 4.9
 #: Proper Mpc in km.
 _MPC_KM = C.MPC_CM / 1.0e5
 
@@ -140,7 +170,9 @@ class HistoryParams(SectorParams):
             "history, which is calibrated at one cosmology. The fitting "
             "function of Bera & Diemer (2026), evaluated over the WP1 suite, "
             "changes the accretion rate of a 1e13 halo at z = 0.3 by -25 to "
-            "+32 per cent, the prior's width",
+            "+32 per cent, the prior's width. With "
+            "AccretionHistory(cosmology_scaling=True) that dependence is "
+            "computed, and s is a residual on top of it",
             "prior"),
         "log10_t_ret": Param(
             0.3, (-1.0, 2.0), Flat(), "log10(t_dyn)",
@@ -181,9 +213,18 @@ class AccretionHistory:
         Gauss--Legendre nodes in :math:`\ln(1+z)`.
     z_max : float
         Earliest redshift of the integral.
+    pk : LinearPowerSpectrum, optional
+        A backend with its own redshift dependence; needed by
+        ``cosmology_scaling``.
+    cosmology_scaling : bool
+        Carry the history from the cosmology of DiffmahPop
+        (:data:`DIFFMAH_REFERENCE`) to the field's cosmology with the accretion
+        rate of Bera & Diemer (2026); off by default, which leaves every output
+        unchanged.
     """
 
-    def __init__(self, agn, radio=None, *, n_t: int = 24, z_max: float = 8.0):
+    def __init__(self, agn, radio=None, *, n_t: int = 24, z_max: float = 8.0,
+                 pk=None, cosmology_scaling: bool = False):
         self.agn, self.radio = agn, radio
         self.n_t, self.z_max = int(n_t), float(z_max)
         # Import diffmah here, outside any trace: imported first inside a jitted
@@ -191,6 +232,15 @@ class AccretionHistory:
         _diffmah()
         x, w = np.polynomial.legendre.leggauss(self.n_t)
         self._x, self._w = 0.5 * (x + 1.0), 0.5 * w
+        self.pk, self.cosmology_scaling = pk, bool(cosmology_scaling)
+        self.reference = None
+        if self.cosmology_scaling:
+            if pk is None:
+                raise ValueError("cosmology_scaling needs a power-spectrum "
+                                 "backend: AccretionHistory(..., pk=make_pk(...))")
+            ref = Cosmology(**DIFFMAH_REFERENCE)
+            self.reference = ref.replace(ln10A_s=ln10A_s_for_sigma8(
+                DIFFMAH_REFERENCE_SIGMA8, ref, pk))
 
     def nodes(self, z_obs, cosmo):
         r"""``(z, t, dt)``: the redshifts, cosmic times [Gyr] and the weights
@@ -216,9 +266,51 @@ class AccretionHistory:
         m_vir, _, _ = translate_mass(field.m, field.conc, field.mdef, "vir",
                                      z0, cosmo)
         t0 = cosmic_time(z0, cosmo)[0]
-        dlg = mean_log10_history(jnp.log10(m_vir / cosmo.h), t0, t,
-                                 cosmic_time(0.0, cosmo)[0])
+        t_today = cosmic_time(0.0, cosmo)[0]
+        lgm_vir = jnp.log10(m_vir / cosmo.h)
+        dlg = mean_log10_history(lgm_vir, t0, t, t_today)
+        if self.cosmology_scaling:
+            dlg = dlg + self._scaling_offset(field, lgm_vir, t0, t_today, t)
         return jnp.log10(field.m)[:, None] + (1.0 + p.growth_stretch) * dlg
+
+    def _scaling_offset(self, field, lgm_vir, t0, t_today, t):
+        r"""The change of :math:`\log_{10}M(t)` from the reference cosmology to
+        the field's, shape ``(NM, Nt)``; zero at the reference cosmology.
+
+        The reference history is read as a function of redshift (at the
+        reference cosmology's cosmic times); each of its steps in
+        :math:`\log M` is multiplied by
+        :math:`r = \Gamma_{\rm dyn}^{\rm field}/\Gamma_{\rm dyn}^{\rm ref}` at
+        that mass and redshift, integrated back from the observation on a grid
+        in :math:`\ln a`; the difference to the unscaled history (read at the
+        field's cosmic times) is interpolated to the times ``t``.
+        """
+        cosmo, z0 = field.cosmo, field.z
+        z_first = min(self.z_max, Z_MAX_SCALING)
+        a = jnp.exp(jnp.linspace(-np.log1p(z_first), -jnp.log1p(z0),
+                                 N_SCALING_GRID))
+        z_g = 1.0 / a - 1.0
+        t_g = cosmic_time(z_g, cosmo)
+        # The unscaled history, at the field's times, and the reference
+        # history at the same redshifts, at the reference cosmology's times:
+        # the rate is per unit ln a, so the reference is read in redshift.
+        d_plain = mean_log10_history(lgm_vir, t0, t_g, t_today)
+        ref = self.reference
+        d_ref = mean_log10_history(lgm_vir, cosmic_time(z0, ref)[0],
+                                   cosmic_time(z_g, ref),
+                                   cosmic_time(0.0, ref)[0])
+        # The rate is calibrated on M_200m; along the track the ratio of the
+        # field's mass to M_200m is held at its value at the observation.
+        m200, _, _ = translate_mass(field.m, field.conc, field.mdef, "200m",
+                                    z0, cosmo)
+        m_track = m200[:, None] * jnp.power(10.0, d_ref)
+        r = (accretion_rate_on_track(m_track, z_g, cosmo, self.pk)
+             / accretion_rate_on_track(m_track, z_g, self.reference, self.pk))
+        inc = 0.5 * (r[:, 1:] + r[:, :-1]) * jnp.diff(d_ref, axis=1)
+        tail = jnp.cumsum(inc[:, ::-1], axis=1)[:, ::-1]
+        d_cos = -jnp.concatenate([tail, jnp.zeros_like(tail[:, :1])], axis=1)
+        diff = d_cos - d_plain
+        return jax.vmap(lambda row: jnp.interp(jnp.atleast_1d(t), t_g, row))(diff)
 
     def mean_lbol(self, log10m, ap, galaxy_params, *, h, z, halo_offset=None):
         r""":math:`\langle L_{\rm bol}\rangle` [erg/s] of the central AGN of

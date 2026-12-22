@@ -326,6 +326,20 @@ with $P_c$ the coupled power of channel $c$: the central's mean bolometric lumin
 `timing="memory"` adds a return of the displaced gas after a retention time and the radiation of the heat after a cooling time.
 `growth_stretch` stretches the logarithmic growth of the history, the freedom the cosmology dependence of the accretion rate {cite:p}`BeraDiemer_2026arXiv260609997B` asks for, and {py:func}`~ggah_mod.cosmology.background.cosmic_time` gives the time axis.
 
+The history of DiffmahPop is calibrated in one cosmology, that of SMDPL.
+With `AccretionHistory(..., pk=..., cosmology_scaling=True)` it follows the cosmology of the field: read as a function of redshift in SMDPL, each of its steps in $\log M$ is multiplied by the ratio of the mean accretion rates of the two cosmologies at that mass and redshift, from the fitting function of {cite:t}`BeraDiemer_2026arXiv260609997B` ({py:func}`~ggah_mod.halos.accretion.accretion_rate_bera26`), integrated back from the observation.
+The rate depends on the cosmology through the peak height, the slope of the variance and the growth rate only,
+
+$$
+\Gamma_{\rm dyn} = A_0\,[\ln(1+\nu)]^{A_1}, \qquad
+A_i = \frac{a_i}{3 + n_{\rm eff}} + b_i + c_i\,(1 - f),
+$$ (eq-bera26)
+
+with the six coefficients of the paper; with the peak height, slope and growth rate of Colossus 1.4.0 it equals Colossus's rate to rounding, and with the linear spectrum of `emu_pk` it lies within 2 per cent of Colossus's, whose Eisenstein & Hu spectrum differs from CLASS by that much.
+The default is off, and at the cosmology of SMDPL the scaled history is the unscaled one bit for bit.
+Raising $\Omega_{\rm m}$ from 0.26 to 0.36 at fixed amplitude moves the half-mass redshift of haloes observed at $z = 0.3$ earlier by 0.45 at $10^{11.5}\,h^{-1}M_\odot$ and 0.11 at $10^{14.5}\,h^{-1}M_\odot$, 1.3 to 1.5 times the shift of the formation redshift that Bera & Diemer fit separately; before $z = 4.9$, the top of the range of `emu_pk`, the history keeps the offset reached there.
+`growth_stretch` then remains as a residual on top of the scaling.
+
 ```python
 print(np.asarray(cosmic_time(jnp.array([0.0, 1.0]), PLANCK18)))   # Gyr
 ```

@@ -11,6 +11,17 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The accretion history in any cosmology
+
+**`halos/accretion.py` gives the mean accretion rate of haloes in any cosmology, from the fitting function of Bera & Diemer (2026), and `AccretionHistory` can carry DiffmahPop's history to the field's cosmology with it; off by default, every output unchanged bit for bit.**
+`accretion_rate_bera26(m, z, cosmo, pk)` returns $\Gamma_{\rm dyn} = A_0[\ln(1+\nu)]^{A_1}$ from the peak height, the slope of the cold variance and the growth rate, and `accretion_rate_on_track` the same along mass tracks, one mass per redshift.
+Given Colossus's peak height, slope and growth rate, it equals Colossus 1.4.0 (`marModelBera26`) to rounding; with `emu_pk` it lies within 2 per cent of Colossus, the difference between CLASS and the Eisenstein & Hu spectrum.
+`AccretionHistory(..., pk=..., cosmology_scaling=True)` reads DiffmahPop's history in redshift in its own cosmology, SMDPL (`DIFFMAH_REFERENCE`, $\sigma_8 = 0.8228$), multiplies each of its steps in $\log M$ by the ratio of the rates of the field's cosmology and of SMDPL, and integrates back from the observation on 48 points in $\ln a$ down to $z = 4.9$ (`Z_MAX_SCALING`, inside the range of `emu_pk`); earlier, the history keeps the offset reached there.
+At SMDPL the scaled history equals the unscaled one exactly, and `growth_stretch` stays as a residual on top of the scaling.
+From $\Omega_{\rm m} = 0.26$ to 0.36 at fixed amplitude, the half-mass redshift of haloes observed at $z = 0.3$ moves earlier by 0.45, 0.30, 0.19 and 0.11 at $10^{11.5}$, $10^{12.5}$, $10^{13.5}$ and $10^{14.5}\,h^{-1}M_\odot$, 1.3–1.5 times the shift of the formation redshift of Bera & Diemer in Colossus; from $\ln 10^{10}A_s = 2.9$ to 3.2, by 0.18 to 0.07, 1.1–1.25 times.
+Without the scaling, the same change of $\Omega_{\rm m}$ moved it later, by 0.12 to 0.25, through the cosmic time alone.
+`tests/test_accretion_rate.py` and `tests/test_history_cosmology.py` check these, and that the rate and the history have finite derivatives in the cosmology.
+
 ### Redshift slopes of the galaxy parameters and the stellar history
 
 **Every parameter of the zu15 relation, its two high-mass terms and the four of halo quenching evolve in redshift, each through a `<name>_zslope` at 0 by default; every output is unchanged bit for bit.**

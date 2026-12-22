@@ -41,6 +41,12 @@
 .. automodule:: ggah_mod.halos.concentration
 ```
 
+## `ggah_mod.halos.accretion`
+
+```{eval-rst}
+.. automodule:: ggah_mod.halos.accretion
+```
+
 ## `ggah_mod.halos.profiles`
 
 ```{eval-rst}

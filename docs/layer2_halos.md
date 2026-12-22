@@ -17,6 +17,7 @@ concentration relations, each behind one contract.
 | {py:mod}`ggah_mod.halos.mass_function` | ${\rm d}n/{\rm d}M$ and the multiplicity registry |
 | {py:mod}`ggah_mod.halos.linear_bias` | $b(\nu)$, the bias registry, the peak-background-split integrals |
 | {py:mod}`ggah_mod.halos.concentration` | $c(M)$ and its registry |
+| {py:mod}`ggah_mod.halos.accretion` | the mean accretion rate $\Gamma_{\rm dyn}(M, z)$ of Bera & Diemer (2026) in any cosmology |
 | {py:mod}`ggah_mod.halos.profiles`, {py:mod}`~ggah_mod.halos.lensing_profiles` | $\rho(r)$, $u(k\vert M)$, $\Sigma(R)$, $\Delta\Sigma(R)$ |
 | {py:mod}`ggah_mod.halos.beyond_linear_bias` | $\beta^{\rm NL}(k,\nu_1,\nu_2)$ |
 | {py:mod}`ggah_mod.halos.calibration` | which fits may be used at which mass definition |
