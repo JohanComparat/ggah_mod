@@ -167,6 +167,12 @@
 .. automodule:: ggah_mod.sectors.sfh
 ```
 
+## `ggah_mod.sectors.bh_history`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.bh_history
+```
+
 ## `ggah_mod.sectors.ejecta`
 
 ```{eval-rst}

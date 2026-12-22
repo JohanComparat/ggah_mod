@@ -11,6 +11,15 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The black hole grown along the history
+
+**`sectors/bh_history.py` grows the central's black hole along its mean accretion history from the AGN luminosity, and compares it with the black-hole mass of the AGN sector's relation; a new module, which changes no existing output.**
+`BlackHoleHistory.track` returns, at the nodes of `AccretionHistory`, the mean bolometric luminosity of the central's AGN (`mean_lbol`, active fraction included, without the host terms), the energy radiated since the first node, the relation's mean black-hole mass (`AgnSector.mean_mbh`) and the mass grown from it, $\langle M_{\rm BH}\rangle(t_1) + (1-\epsilon_r)/(\epsilon_r c^2)\int\langle L_{\rm bol}\rangle{\rm d}t$; `growth_ratio` divides the two.
+`luminosity_density` gives $\rho_L$ of the centrals, and `accreted_density` the mass density accreted after each redshift (Soltan 1982).
+`AgnSector.mean_log10_mbh` and `mean_mbh` take `halo_offset=` in place of `field=` for a halo off the field's mass grid, as `mean_lbol` does; `None` by default, which leaves every result unchanged.
+At the defaults, Planck 2018 and the history carried to it, the centrals accrete $3.8\times10^5\,M_\odot\,{\rm Mpc^{-3}}$ between $z = 4.9$ and 0, within the $4.3^{+1.8}_{-1.3}\times10^5$ of Marconi et al. (2004) at this $h$, while the relation assigns $6.6\times10^5$; per halo, the grown mass at $z = 0.1$ is 0.26–0.81 times the relation's above $10^{11.5}\,h^{-1}M_\odot$; the luminosity density peaks at $z$ = 2–2.5.
+`tests/test_bh_history.py` checks the start and growth of the mass, the halo offset by hand against the field's, and the accreted density of a constant luminosity density.
+
 ### The star-formation history of centrals
 
 **`sectors/sfh.py` gives the mean in-situ star formation of the central of each halo along its mean accretion history, the stellar mass it forms and the energy its supernovae release over time; a new module, which changes no existing output.**

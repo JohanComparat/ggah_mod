@@ -2365,7 +2365,7 @@ class AgnSector:
         return self.galaxies.log10_mstar_msun(log10m, galaxy_params, h=h, z=z)
 
     def mean_log10_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0,
-                       field=None):
+                       field=None, halo_offset=None):
         r""":math:`\langle\log M_\bullet\rangle` from the selected chain.
 
         ``powell`` takes the stellar mass this sector computes.  ``trinity``
@@ -2384,7 +2384,10 @@ class AgnSector:
         field pass its redshift; the ones that do not take it explicitly.
         """
         ms = self.log10_mstar(log10m, galaxy_params, h=h, z=z)
-        return self._mbh_central(ms, p, z, field, galaxy_params, log10m)
+        # ``halo_offset`` stands in for ``field`` where the halo is off the
+        # field's mass grid, along an accretion history.
+        return self._mbh_central(ms, p, z, field, galaxy_params, log10m,
+                                 halo_offset=halo_offset)
 
     def central_halo_offset(self, field, galaxy_params):
         r""":math:`\log M_h - \langle\log M_h|M_*^{\rm c}(M_h)\rangle`, shape ``(NM,)``:
@@ -4086,7 +4089,7 @@ class AgnSector:
     # The black holes themselves, rather than the ones that are shining
     # ==================================================================
     def mean_mbh(self, log10m, p: AgnParams, galaxy_params, *, h, z=0.0,
-                 field=None):
+                 field=None, halo_offset=None):
         r""":math:`\langle M_{\rm BH}\rangle(M_h)` of the **central** [Msun], **not**
         :math:`10^{\langle\log M_{\rm BH}\rangle}`.
 
@@ -4117,7 +4120,8 @@ class AgnSector:
         ``mean_mbh + mean_mbh_satellites``, every black hole in the halo, as
         :meth:`omega_bh` counts them.
         """
-        lg = self.mean_log10_mbh(log10m, p, galaxy_params, h=h, z=z, field=field)
+        lg = self.mean_log10_mbh(log10m, p, galaxy_params, h=h, z=z, field=field,
+                                 halo_offset=halo_offset)
         sig = self._sigma_lm(p, self.sigma_mstar(log10m, galaxy_params, h=h, z=z))
         frac = self.central_fraction(log10m, p, galaxy_params, h=h, z=z)
         return (jnp.power(10.0, lg) * jnp.exp(0.5 * (jnp.log(10.0) * sig) ** 2)
