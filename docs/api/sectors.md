@@ -155,6 +155,18 @@
 .. automodule:: ggah_mod.sectors.history
 ```
 
+## `ggah_mod.sectors.stellar_history`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.stellar_history
+```
+
+## `ggah_mod.sectors.sfh`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.sfh
+```
+
 ## `ggah_mod.sectors.ejecta`
 
 ```{eval-rst}

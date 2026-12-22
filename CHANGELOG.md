@@ -11,6 +11,18 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The star-formation history of centrals
+
+**`sectors/sfh.py` gives the mean in-situ star formation of the central of each halo along its mean accretion history, the stellar mass it forms and the energy its supernovae release over time; a new module, which changes no existing output.**
+`StarFormationHistory.track` returns the rate, the mass formed and the surviving mass, $(1 - R)$ times it with `RETURN_FRACTION`, on a grid uniform in cosmic time from $z = 8$; `e_supernova` gives the cumulative energy of `energetics.e_supernova` of that mass, `sfrd` the rate density of the centrals at the observation, and `mstar_ratio` the surviving mass over the mean stellar mass of the galaxy sector.
+By default the rate is the baryon accretion rate times the efficiency of Emerge (Moster et al. 2018, Eqs. 1–3 and 5–8): $f_{\rm b}\,\dot M_{\rm h}\,\epsilon(M_{\rm h}, z)$, with $f_{\rm b}$ the baryon fraction of the field's cosmology, the growth averaged over one dynamical time, and the seven parameters of `SfhParams` at the best fit of their Table 6.
+`form="diffstar"` takes the main-sequence kernel of Diffstar 1.0, $f_{\rm b}M_{\rm h}10^{\epsilon_{\rm D}(M_{\rm h})}$ per year, with the zu16 red fraction of the galaxy sector forming stars at $10^{\rm lg\_drop}$ times the main sequence.
+`madau_dickinson14` gives their Eq. (15), converted to a Chabrier or Kroupa IMF and to $h$.
+On the mean histories at Planck 2018, the Emerge form gives 0.008, 0.54, 0.81, 0.99 and 1.23 times the rate density of Madau & Dickinson at $z$ = 0, 0.5, 1, 1.5 and 2, and a surviving mass of 0.6–1.1 times the stellar mass of the galaxy sector at $z = 0.5$; the Diffstar form, at its defaults, 3.0 times at $z = 0$ and 0.26 at $z = 2$.
+The test of 30 per cent at $z \le 2$ therefore waits for a fit of `SfhParams`; the defaults stay those of Moster et al. (2018) until then.
+Centrals of distinct haloes and in-situ stars only.
+`tests/test_sfh.py` checks the two efficiencies against their papers' forms and Diffstar's code, the integral, the supernova energy, the scaling with $f_{\rm b}$ and the derivative of the rate density.
+
 ### The accretion history in any cosmology
 
 **`halos/accretion.py` gives the mean accretion rate of haloes in any cosmology, from the fitting function of Bera & Diemer (2026), and `AccretionHistory` can carry DiffmahPop's history to the field's cosmology with it; off by default, every output unchanged bit for bit.**
