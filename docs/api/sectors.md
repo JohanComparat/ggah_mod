@@ -173,6 +173,12 @@
 .. automodule:: ggah_mod.sectors.bh_history
 ```
 
+## `ggah_mod.sectors.energy_quenching`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.energy_quenching
+```
+
 ## `ggah_mod.sectors.ejecta`
 
 ```{eval-rst}

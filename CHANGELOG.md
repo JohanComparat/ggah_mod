@@ -11,6 +11,15 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The quenching of centrals by the AGN energy
+
+**`sectors/energy_quenching.py` gives the quenched fraction of centrals as a function of the AGN energy coupled to the gas along the mean accretion history, in units of the binding energy; a new module, which changes no existing output.**
+`EnergyQuenching.energy_ratio` returns $\mathcal{R} = \int P_c/(Mv^2)\,{\rm d}t$ from `AccretionHistory.terms`, at the observation or along the history, and `red_fraction` the form of Zu & Mandelbaum (2016) in it, $1 - \exp[-(\mathcal{R}/\mathcal{R}_q)^{\mu_{\mathcal R}}]$.
+`equivalent_zu16` gives the halo-mass threshold and index that match it to first order at the field's redshift, and `galaxy_params` the galaxy parameters of one shell with them, so that every reader of the red fraction takes the energy form.
+`EnergyQuenchingParams` is fitted to the red fraction of centrals of Zu & Mandelbaum (2016) at $z = 0.1$ from $10^{11}$ to $10^{14}\,h^{-1}M_\odot$, with the AGN, energetics and budget at their defaults (ggah_cal `scripts/140_energy_quenching_zu16.py`): $\log_{10}\mathcal{R}_q = -1.994$ and $\mu_{\mathcal R} = 0.263$, 0.04 rms in the fraction.
+Read at each shell, the equivalent threshold moves from $10^{12.09}$ at $z = 0.1$ to $10^{12.04}$ at $z = 1$ and $10^{12.01}\,h^{-1}M_\odot$ at $z = 2$.
+`tests/test_energy_quenching.py` checks the form, the growth of the ratio along the history, the equivalent form at the threshold, the parameters it returns and the derivative in the threshold.
+
 ### The black hole grown along the history
 
 **`sectors/bh_history.py` grows the central's black hole along its mean accretion history from the AGN luminosity, and compares it with the black-hole mass of the AGN sector's relation; a new module, which changes no existing output.**
@@ -24,11 +33,12 @@ At the defaults, Planck 2018 and the history carried to it, the centrals accrete
 
 **`sectors/sfh.py` gives the mean in-situ star formation of the central of each halo along its mean accretion history, the stellar mass it forms and the energy its supernovae release over time; a new module, which changes no existing output.**
 `StarFormationHistory.track` returns the rate, the mass formed and the surviving mass, $(1 - R)$ times it with `RETURN_FRACTION`, on a grid uniform in cosmic time from $z = 8$; `e_supernova` gives the cumulative energy of `energetics.e_supernova` of that mass, `sfrd` the rate density of the centrals at the observation, and `mstar_ratio` the surviving mass over the mean stellar mass of the galaxy sector.
-By default the rate is the baryon accretion rate times the efficiency of Emerge (Moster et al. 2018, Eqs. 1–3 and 5–8): $f_{\rm b}\,\dot M_{\rm h}\,\epsilon(M_{\rm h}, z)$, with $f_{\rm b}$ the baryon fraction of the field's cosmology, the growth averaged over one dynamical time, and the seven parameters of `SfhParams` at the best fit of their Table 6.
+By default the rate is the baryon accretion rate times the efficiency of Emerge (Moster et al. 2018, Eqs. 1–3 and 5–8): $f_{\rm b}\,\dot M_{\rm h}\,\epsilon(M_{\rm h}, z)$, with $f_{\rm b}$ the baryon fraction of the field's cosmology, and the growth averaged over one dynamical time.
 `form="diffstar"` takes the main-sequence kernel of Diffstar 1.0, $f_{\rm b}M_{\rm h}10^{\epsilon_{\rm D}(M_{\rm h})}$ per year, with the zu16 red fraction of the galaxy sector forming stars at $10^{\rm lg\_drop}$ times the main sequence.
 `madau_dickinson14` gives their Eq. (15), converted to a Chabrier or Kroupa IMF and to $h$.
-On the mean histories at Planck 2018, the Emerge form gives 0.008, 0.54, 0.81, 0.99 and 1.23 times the rate density of Madau & Dickinson at $z$ = 0, 0.5, 1, 1.5 and 2, and a surviving mass of 0.6–1.1 times the stellar mass of the galaxy sector at $z = 0.5$; the Diffstar form, at its defaults, 3.0 times at $z = 0$ and 0.26 at $z = 2$.
-The test of 30 per cent at $z \le 2$ therefore waits for a fit of `SfhParams`; the defaults stay those of Moster et al. (2018) until then.
+The seven parameters of the efficiency are fitted, on the mean histories at Planck 2018, to the rate density of Madau & Dickinson at $z$ = 0 to 2 (seven redshifts, 0.1 dex each) and to the stellar mass of the galaxy sector at $z = 0.1$ from $10^{11}$ to $10^{12.5}\,h^{-1}M_\odot$ (four masses, 0.15 dex each), from the best fit of Moster et al. (2018, Table 6): $\chi^2 = 5.7$ for 11 points (ggah_cal `scripts/139_sfh_md14_fit.py`, Powell).
+At these defaults the centrals form 1.07, 1.04, 0.96, 0.98 and 1.17 times the rate density of Madau & Dickinson at $z$ = 0, 0.5, 1, 1.5 and 2, within the 30 per cent of the test at $z \le 2$, and a surviving mass of 0.63–1.77 times the stellar mass of the galaxy sector at $z = 0.1$; Moster et al.'s own values give 0.008 times at $z = 0$ and 1.23 at $z = 2$, and the Diffstar form, at its defaults, 3.0 and 0.26.
+A second minimum, $\chi^2 = 0.7$, puts `beta_z` on its bound and the slope below the peak negative above $z = 4.7$; it is not the default.
 Centrals of distinct haloes and in-situ stars only.
 `tests/test_sfh.py` checks the two efficiencies against their papers' forms and Diffstar's code, the integral, the supernova energy, the scaling with $f_{\rm b}$ and the derivative of the rate density.
 
