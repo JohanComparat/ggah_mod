@@ -26,17 +26,29 @@ M(t - t_{\rm dyn})]/t_{\rm dyn}` with :math:`t_{\rm dyn} = (R_{\rm vir}^3/GM)^{1
 :math:`M_{\rm h}` the virial mass in physical :math:`M_\odot`, and
 :math:`f_{\rm b} = \Omega_{\rm b}/\Omega_{\rm m}` the baryon fraction of the
 field's cosmology.
-The defaults of :class:`SfhParams` are the best fit of Moster et al. (2018,
-Table 6), Chabrier IMF; the decline of :math:`\epsilon` at high mass carries
-the quenching of centrals, so no red fraction is applied on top.
-Emerge fits merger trees; on the mean history of each halo mass (Planck 2018,
-the history carried to that cosmology), the centrals form 0.008, 0.54, 0.81,
-0.99 and 1.23 times the rate density of Madau & Dickinson (2014) at
-:math:`z` = 0, 0.5, 1, 1.5 and 2, and at :math:`z = 0.5` a surviving mass of
-0.6, 1.1 and 1.1 times the mean stellar mass of the galaxy sector at
-:math:`10^{11.5}`, :math:`10^{12.5}` and :math:`10^{13.5}\,h^{-1}M_\odot`.
-The collapse at :math:`z = 0` is that of :math:`\epsilon_N`, 0.005 at
-:math:`z = 0` and 0.068 at :math:`z = 0.1`.
+The decline of :math:`\epsilon` at high mass carries the quenching of
+centrals, so no red fraction is applied on top.
+The defaults of :class:`SfhParams` are fitted on the mean history of each halo
+mass at Planck 2018, the history carried to that cosmology, to the rate density
+of Madau & Dickinson (2014, Chabrier IMF) at :math:`z` = 0, 0.25, 0.5, 0.75,
+1, 1.5 and 2 (0.1 dex each) and to the mean stellar mass of the galaxy sector
+at :math:`z = 0.1` for centrals of :math:`10^{11}` to
+:math:`10^{12.5}\,h^{-1}M_\odot` (0.15 dex each), starting from the best fit
+of Moster et al. (2018, Table 6): :math:`\chi^2 = 5.7` for 11 points and 7
+parameters (ggah_cal ``scripts/139_sfh_md14_fit.py``).
+The centrals then form 1.07, 1.04, 0.96, 0.98 and 1.17 times the rate density
+of Madau & Dickinson at :math:`z` = 0, 0.5, 1, 1.5 and 2, and at :math:`z =
+0.1` a surviving mass of 0.94, 1.77, 0.83 and 0.63 times the stellar mass of
+the galaxy sector at :math:`10^{11}`, :math:`10^{11.5}`, :math:`10^{12}` and
+:math:`10^{12.5}\,h^{-1}M_\odot`.
+Emerge's own best fit, made on merger trees, forms 0.008 times the rate density
+at :math:`z = 0` and 1.23 times at :math:`z = 2` on these mean histories,
+its peak efficiency falling to 0.005 at :math:`z = 0`; the fit keeps the peak
+efficiency near Emerge's at :math:`z = 2` (0.44 against 0.46) and lifts it at
+:math:`z = 0` (0.55).
+A second minimum, :math:`\chi^2 = 0.7` from another start, puts ``beta_z`` on
+its bound, so that :math:`\beta < 0` above :math:`z = 4.7`, inside the
+integral; we do not take it.
 
 ``form="diffstar"`` takes instead the main-sequence kernel of Diffstar
 (Alarcon et al. 2023, MNRAS 518, 562; ``diffstar`` 1.0, ``sfh_ms_kernel``),
@@ -91,16 +103,17 @@ KROUPA_FROM_SALPETER = 0.67
 
 @sector_params
 class SfhParams(SectorParams):
-    r"""The efficiency of star formation: Emerge's (Moster et al. 2018, Table 6)
-    and Diffstar's main sequence with its quenched drop."""
+    r"""The efficiency of star formation: Emerge's form (Moster et al. 2018),
+    fitted to the cosmic rate density, and Diffstar's main sequence with its
+    quenched drop."""
 
-    m1_0: float = 11.339
-    m1_z: float = 0.692
-    eps_0: float = 0.005
-    eps_z: float = 0.689
-    beta_0: float = 3.344
-    beta_z: float = -2.079
-    gamma_0: float = 0.966
+    m1_0: float = 11.361
+    m1_z: float = -0.464
+    eps_0: float = 0.545
+    eps_z: float = -0.165
+    beta_0: float = 4.857
+    beta_z: float = -2.236
+    gamma_0: float = 0.852
     lgmcrit: float = 12.0
     lgy_at_mcrit: float = -10.0
     indx_lo: float = 1.0
@@ -109,34 +122,41 @@ class SfhParams(SectorParams):
 
     _PARAMS = {
         "m1_0": Param(
-            11.339, (10.0, 13.0), Flat(), "log10(Msun)",
+            11.361, (10.0, 13.0), Flat(), "log10(Msun)",
             "log10 of the virial mass where the efficiency of Emerge peaks, at "
-            "z = 0; Moster et al. (2018) Table 6", "physical"),
+            "z = 0; the fit to Madau & Dickinson (2014) of ggah_cal "
+            "scripts/139 (Moster et al. 2018, Table 6: 11.339)", "physical"),
         "m1_z": Param(
-            0.692, (-2.0, 3.0), Flat(), "log10(Msun)",
-            "its change per unit z/(1+z); Moster et al. (2018) Table 6",
+            -0.464, (-2.0, 3.0), Flat(), "log10(Msun)",
+            "its change per unit z/(1+z); the fit to Madau & Dickinson "
+            "(2014) of ggah_cal scripts/139 (Moster et al. 2018, Table 6: 0.692)",
             "physical"),
         "eps_0": Param(
-            0.005, (0.0, 1.0), Flat(), "",
+            0.545, (0.0, 1.0), Flat(), "",
             "the peak efficiency at z = 0, the fraction of the infalling "
-            "baryons turned into stars; Moster et al. (2018) Table 6",
+            "baryons turned into stars; the fit to Madau & Dickinson (2014) of "
+            "ggah_cal scripts/139 (Moster et al. 2018, Table 6: 0.005)",
             "physical"),
         "eps_z": Param(
-            0.689, (-1.0, 2.0), Flat(), "",
-            "its change per unit z/(1+z); Moster et al. (2018) Table 6",
+            -0.165, (-1.0, 2.0), Flat(), "",
+            "its change per unit z/(1+z); the fit to Madau & Dickinson "
+            "(2014) of ggah_cal scripts/139 (Moster et al. 2018, Table 6: 0.689)",
             "physical"),
         "beta_0": Param(
-            3.344, (0.0, 8.0), Flat(), "",
-            "the slope of the efficiency below the peak, at z = 0; Moster et "
-            "al. (2018) Table 6", "physical"),
+            4.857, (0.0, 8.0), Flat(), "",
+            "the slope of the efficiency below the peak, at z = 0; the fit to "
+            "Madau & Dickinson (2014) of ggah_cal scripts/139 (Moster et al. "
+            "2018, Table 6: 3.344)", "physical"),
         "beta_z": Param(
-            -2.079, (-6.0, 4.0), Flat(), "",
-            "its change per unit z/(1+z); Moster et al. (2018) Table 6",
+            -2.236, (-6.0, 4.0), Flat(), "",
+            "its change per unit z/(1+z); the fit to Madau & Dickinson "
+            "(2014) of ggah_cal scripts/139 (Moster et al. 2018, Table 6: -2.079)",
             "physical"),
         "gamma_0": Param(
-            0.966, (0.0, 4.0), Flat(), "",
+            0.852, (0.0, 4.0), Flat(), "",
             "the slope of its decline above the peak, which carries the "
-            "quenching of centrals; Moster et al. (2018) Table 6", "physical"),
+            "quenching of centrals; the fit to Madau & Dickinson (2014) of "
+            "ggah_cal scripts/139 (Moster et al. 2018, Table 6: 0.966)", "physical"),
         "lgmcrit": Param(
             12.0, (9.0, 13.5), Flat(), "log10(Msun)",
             "form='diffstar': log10 of the virial mass where the "
