@@ -108,7 +108,7 @@ __all__ = [
     "F_GAS", "make_f_gas", "F_GAS_CALIBRATION",
     "C2_KMS2", "RETURN_FRACTION", "EnergeticsParams",
     "e_agn_soltan", "e_supernova", "binding_energy", "binding_bracket",
-    "BINDING_PROFILES",
+    "BINDING_PROFILES", "CLOSURE_REFIT_137N",
 ]
 
 
@@ -337,6 +337,35 @@ def e_agn_soltan(m_bh, log10_eps_agn=-2.0, eps_radiative=0.1):
 #: ``log10_eps_agn``) and ``"dpl"`` (:func:`e_agn_dpl`, the energy as a law in
 #: halo mass).
 AGN_ENERGY_MODES = ("eps_dpl", "soltan", "dpl")
+
+#: The coupling of the closure refitted at the black holes of the run-137n AGN
+#: defaults, one set per timing of the energy (:class:`~ggah_mod.sectors.budget.BudgetParams`
+#: ``timing``), each an override of :class:`EnergeticsParams` (``agn_energy="eps_dpl"``,
+#: ``eta_ej = 2``).
+#: The defaults of :class:`EnergeticsParams` were fitted in 1.7.0 on the black holes
+#: of that version; at the run-137n defaults those release 0.6--0.85 dex more energy
+#: from :math:`10^{13}` to :math:`10^{14.5}\,h^{-1}M_\odot`, and the closure keeps 0.17
+#: of the hot gas of the DPM at :math:`10^{14}` and :math:`z = 0.1`.
+#: Each set is the fit of the 1.7.0 data, the binding energy of the baryons that the
+#: DPM within :math:`R_\Delta`, the stars and the neutral gas do not hold at
+#: :math:`z = 0` from :math:`10^{11.5}` to :math:`10^{15}`, at today's black holes
+#: (ggah_cal ``scripts/142_closure_coupling_refit.py``): :math:`\chi^2` = 9.9
+#: (``"snapshot"``), 14.1 (``"history"``) and 8.2 (``"memory"``) for 15 masses.
+#: The closure then holds 0.9--1.07 of the DPM's hot gas from :math:`10^{13.5}` to
+#: :math:`10^{14.5}` at :math:`z \le 0.3`, and 1.1--1.25 at :math:`10^{13}`.
+#: At the snapshot the coupling switches on at :math:`10^{12}` (``a_eps_lo`` on its
+#: bound, a step), and along the history it falls with mass, as :math:`M^{-1}`
+#: (``"history"``) or :math:`M^{-2.6}` above :math:`10^{12}` (``"memory"``).
+#: Passed explicitly, ``EnergeticsParams().replace(**CLOSURE_REFIT_137N[timing])``;
+#: the defaults are unchanged.
+CLOSURE_REFIT_137N = {
+    "snapshot": dict(eps_sn=0.0388, log10_eps_agn_p=-2.967, log10_m_eps_p=12.0,
+                     a_eps_lo=8.0, a_eps_hi=0.643),
+    "history": dict(eps_sn=0.0267, log10_eps_agn_p=-1.656, log10_m_eps_p=10.0,
+                    a_eps_lo=19.371, a_eps_hi=-0.956),
+    "memory": dict(eps_sn=0.0251, log10_eps_agn_p=-1.986, log10_m_eps_p=11.965,
+                   a_eps_lo=0.0, a_eps_hi=-2.626),
+}
 
 
 @jax.jit

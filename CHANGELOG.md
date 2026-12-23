@@ -11,6 +11,16 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The closure's coupling at the run-137n black holes
+
+**`energetics.CLOSURE_REFIT_137N` gives the AGN coupling of the energy closure refitted at the black holes of the run-137n AGN defaults, one set per timing of the energy; passed explicitly, the defaults unchanged.**
+At the run-137n defaults the black holes release 0.6–0.85 dex more energy from $10^{13}$ to $10^{14.5}\,h^{-1}M_\odot$ than the 1.7.0 coupling was fitted on, and the closure keeps 0.17 of the DPM's hot gas at $10^{14}$ and $z = 0.1$.
+Each set fits the 1.7.0 data at today's black holes (ggah_cal `scripts/142_closure_coupling_refit.py`): $\chi^2$ = 9.9, 14.1 and 8.2 for 15 masses at the timings `"snapshot"`, `"history"` and `"memory"`.
+At the snapshot the coupling switches on at $10^{12}\,h^{-1}M_\odot$; along the history it falls with mass, as $M^{-1}$ (`"history"`) or $M^{-2.6}$ above $10^{12}$ (`"memory"`).
+A shift of every black-hole mass, a coupling in black-hole mass, and the black hole's halo term freed under the AGN fit's posterior do not fit better than the snapshot set ($\chi^2$ 9.9, 53 and 7.4).
+With each set at its timing the closure holds 0.9–1.07 of the DPM's hot gas from $10^{13.5}$ to $10^{14.5}$ at $z \le 0.3$, and implies $\gamma_n$ = 2.1–2.4 and $\gamma_P$ = 2.8–3.1 to $z = 1$ (ggah_cal `scripts/141_gas_zexponents_closure.py`), against the DPM's free 4.9 and 6.0, so that at $z = 1$ the closure holds 0.40–0.49 of the DPM's hot gas.
+`tests/test_closure_refit.py` checks each set against the DPM at $z = 0.1$ and that the defaults are those of 1.7.0.
+
 ### The quenching of centrals by the AGN energy
 
 **`sectors/energy_quenching.py` gives the quenched fraction of centrals as a function of the AGN energy coupled to the gas along the mean accretion history, in units of the binding energy; a new module, which changes no existing output.**
