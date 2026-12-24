@@ -30,6 +30,12 @@ def setup():
     return pk, field, gal, agn, A.AgnParams(), galaxy_defaults("zumandelbaum15")
 
 
+def test_the_memory_set_is_fitted_at_the_free_fall_time():
+    from ggah_mod.sectors.history import LOG10_T_FF, HistoryParams
+    assert HistoryParams().log10_t_ret == LOG10_T_FF
+    np.testing.assert_allclose(10.0 ** LOG10_T_FF, np.pi / (2.0 * np.sqrt(2.0)), rtol=1e-14)
+
+
 def test_the_defaults_are_unchanged():
     e = EnergeticsParams()
     assert (e.log10_eps_agn_p, e.log10_m_eps_p, e.a_eps_lo, e.a_eps_hi, e.eps_sn) == (

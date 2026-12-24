@@ -350,12 +350,19 @@ AGN_ENERGY_MODES = ("eps_dpl", "soltan", "dpl")
 #: DPM within :math:`R_\Delta`, the stars and the neutral gas do not hold at
 #: :math:`z = 0` from :math:`10^{11.5}` to :math:`10^{15}`, at today's black holes
 #: (ggah_cal ``scripts/142_closure_coupling_refit.py``): :math:`\chi^2` = 9.9
-#: (``"snapshot"``), 14.1 (``"history"``) and 8.2 (``"memory"``) for 15 masses.
+#: (``"snapshot"``) and 14.1 (``"history"``) for 15 masses.
+#: The ``"memory"`` set is fitted with the displaced gas returning on the free-fall
+#: time, :data:`~ggah_mod.sectors.history.LOG10_T_FF` (the default of
+#: ``HistoryParams.log10_t_ret``), and the break mass free down to :math:`10^{10}`
+#: (ggah_cal ``scripts/144_coupling_tau_refit.py``, form FF): :math:`\chi^2` = 0.42,
+#: against 0.35 with the time free (it goes to :math:`\log_{10}(t_{\rm ret}/t_{\rm dyn})
+#: = 0.035`) and 8.2 at the two dynamical times of the earlier default.
 #: The closure then holds 0.9--1.07 of the DPM's hot gas from :math:`10^{13.5}` to
 #: :math:`10^{14.5}` at :math:`z \le 0.3`, and 1.1--1.25 at :math:`10^{13}`.
 #: At the snapshot the coupling switches on at :math:`10^{12}` (``a_eps_lo`` on its
 #: bound, a step), and along the history it falls with mass, as :math:`M^{-1}`
-#: (``"history"``) or :math:`M^{-2.6}` above :math:`10^{12}` (``"memory"``).
+#: (``"history"``); with the memory it switches on below :math:`10^{11.93}`, as
+#: :math:`M^{7}`, and is flat above (``"memory"``).
 #: Passed explicitly, ``EnergeticsParams().replace(**CLOSURE_REFIT_137N[timing])``;
 #: the defaults are unchanged.
 CLOSURE_REFIT_137N = {
@@ -363,8 +370,8 @@ CLOSURE_REFIT_137N = {
                      a_eps_lo=8.0, a_eps_hi=0.643),
     "history": dict(eps_sn=0.0267, log10_eps_agn_p=-1.656, log10_m_eps_p=10.0,
                     a_eps_lo=19.371, a_eps_hi=-0.956),
-    "memory": dict(eps_sn=0.0251, log10_eps_agn_p=-1.986, log10_m_eps_p=11.965,
-                   a_eps_lo=0.0, a_eps_hi=-2.626),
+    "memory": dict(eps_sn=0.0357, log10_eps_agn_p=-1.458, log10_m_eps_p=11.928,
+                   a_eps_lo=6.995, a_eps_hi=0.034),
 }
 
 
@@ -1144,10 +1151,12 @@ class EnergeticsParams(SectorParams):
             "-0.51) marginalised over eta_ej and the black-hole masses",
             "physical"),
         "log10_m_eps_p": Param(
-            13.281, (12.0, 15.0), Flat(), "log10(Msun/h)",
+            13.281, (10.0, 15.0), Flat(), "log10(Msun/h)",
             "the break mass of eps_agn_dpl (M_200m): 13.33 (12.96-13.81) "
             "marginalised. Below it the coupling falls as M^a_eps_lo and the "
-            "supernovae carry the budget", "physical"),
+            "supernovae carry the budget. The box reaches 1e10, where the "
+            "refits at the run-137n black holes put the break "
+            "(CLOSURE_REFIT_137N: 10.0 and 11.93 along the history)", "physical"),
         "a_eps_lo": Param(
             1.405, (0.0, 8.0), Flat(), "",
             "the slope of log eps_AGN against log M below the break of "

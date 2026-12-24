@@ -11,6 +11,24 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The halo-mass tilt of the obscured fraction in redshift and luminosity
+
+**`ObscurationParams` gains `l_blend_m_zslope` and `l_blend_m_lslope`, the slopes of the halo-mass tilt `l_blend_m_amp` in $\log_{10}(1+z)$ and in $\log_{10}L_X$ about $10^{44}$ erg/s (`agn.L_BLEND_M_LX_PIVOT`); both are 0 by default, where every output is unchanged bit for bit.**
+The tilt, 1.276 at the run-137n_v51d MAP, comes from the obscured/unobscured bias split of Petter et al. (2023), WISE quasars at $z \approx 1$, and lowers the bias of the unobscured AGN at $z \approx 0.25$: against Miyaji et al. (2011) the three luminosity samples give $\chi^2$ = 8.3, 7.4 and 1.2 at the default and 1.6, 2.6 and 0.04 with the tilt at 0.
+The two samples differ in redshift and in luminosity, so a slope in either lets the tilt differ between them.
+Boxes: $\pm 13.3$ per dex of $1+z$ and $\pm 2$ per dex of $L_X$, which move the tilt across its own box by $z = 1$ or over two dex.
+`tests/test_obscuration_tilt_slopes.py` checks that the zero slopes give the constant tilt bit for bit, that the redshift slope does nothing at $z = 0$ and the luminosity slope nothing at the pivot, that neither acts without a host halo, and finite gradients.
+
+### The memory time of the displaced gas
+
+**`HistoryParams.log10_t_ret` defaults to the free-fall time, $\log_{10}(\pi/2\sqrt2) = 0.0456$ dynamical times (`history.LOG10_T_FF`), in place of 0.3; only the `"memory"` timing of the budget reads it, and the default timing is `"snapshot"`, so no default output changes.**
+The free-fall time from rest at $R_\Delta$ to the centre of $M_\Delta$, $(\pi/2)[R_\Delta^3/2GM_\Delta]^{1/2}$, is 1.111 dynamical times, 2.88 Gyr at $z = 0$ in $M_{\rm 200m}$ for every halo mass.
+Sound at the virial temperature crosses the halo in 1.095 dynamical times.
+The closure's coupling refitted with the time free gives $\log_{10}(t_{\rm ret}/t_{\rm dyn}) = 0.035$, $\chi^2 = 0.35$ for 15 masses, and 0.42 at the free-fall time (ggah_cal `scripts/144_coupling_tau_refit.py`); the profile reaches $\chi^2 = 10$ near $-0.10$ and $+0.40$, and is 8.4 at the earlier default.
+`CLOSURE_REFIT_137N["memory"]` is the fit at the free-fall time: $\epsilon_{\rm SN} = 0.0357$, $\log_{10}\epsilon_{\rm p} = -1.458$, $\log_{10}M_{\rm p} = 11.928$, $a_{\rm lo} = 6.995$, $a_{\rm hi} = 0.034$, against $\chi^2 = 8.2$ for the earlier set at two dynamical times.
+The box of `log10_m_eps_p` starts at 10 instead of 12, where the refits put the break.
+`tests/test_history.py` checks that the default time is the free-fall time at every mass, and `tests/test_closure_refit.py` that the memory set gives back the DPM's hot gas at it.
+
 ### The closure's coupling at the run-137n black holes
 
 **`energetics.CLOSURE_REFIT_137N` gives the AGN coupling of the energy closure refitted at the black holes of the run-137n AGN defaults, one set per timing of the energy; passed explicitly, the defaults unchanged.**

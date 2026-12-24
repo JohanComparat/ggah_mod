@@ -771,8 +771,10 @@ class ObscurationParams(SectorParams):
     coefficients of :func:`obscured_fraction` and ``l_blend_m_amp``, this
     package's tilt of the transition luminosity with host halo mass, and
     ``f_thick``, the Compton-thick fraction, free since the multiband budget.
+    Two slopes of the tilt, in redshift (``l_blend_m_zslope``) and luminosity
+    (``l_blend_m_lslope``), are 0 by default.
 
-    All ten are **reasoned Flat** rather than Gaussian: Comparat et al.
+    All twelve are **reasoned Flat** rather than Gaussian: Comparat et al.
     (2019) quote no covariance for their coefficients, so a Gaussian here would
     invent a precision, and the bounds are what each coefficient can mean.
     The defaults of ``f_faint_norm``, ``l_blend_0``, ``l_blend_z_amp``,
@@ -792,6 +794,8 @@ class ObscurationParams(SectorParams):
     l_blend_z_amp: float = 0.0
     l_blend_width: float = 1.858
     l_blend_m_amp: float = 1.276
+    l_blend_m_zslope: float = 0.0
+    l_blend_m_lslope: float = 0.0
     f_thick: float = 0.521
 
     _STATIC = ()
@@ -853,6 +857,26 @@ class ObscurationParams(SectorParams):
             "asks for. The default, 1.276, is the MAP of run 137n_v51d "
             "(AgnParams docstring) and has that sign. The box is "
             "+/- 2 dex per dex", "physical"),
+        "l_blend_m_zslope": Param(
+            0.0, (-13.3, 13.3), Flat(), "dex per dex per dex of 1+z",
+            "the slope of the halo-mass tilt l_blend_m_amp in log10(1+z): the "
+            "tilt is l_blend_m_amp + l_blend_m_zslope log10(1+z) + "
+            "l_blend_m_lslope (log10 L_X - L_BLEND_M_LX_PIVOT). Zero, the "
+            "default, is a tilt constant in redshift. It exists because the "
+            "split of Petter et al. (2023), WISE quasars at z ~ 1, asks for a "
+            "positive tilt and the bias of the type-1 AGN of Miyaji et al. "
+            "(2011) at z ~ 0.25 for none (chi2 8.3, 7.4, 1.2 at 1.276, 1.6, "
+            "2.6, 0.04 at 0). The box moves the tilt across its own box by "
+            "z = 1", "physical"),
+        "l_blend_m_lslope": Param(
+            0.0, (-2.0, 2.0), Flat(), "dex per dex per dex of L_X",
+            "the slope of the halo-mass tilt in log10 L_X (2-10 keV, "
+            "intrinsic) about L_BLEND_M_LX_PIVOT = 1e44 erg/s. Zero, the "
+            "default, is a tilt the same at every luminosity. The same two "
+            "samples separate in luminosity as in redshift: the quasars of "
+            "Petter et al. (2023) are brighter than the 1e43.3-1e43.9 erg/s "
+            "of Miyaji et al. (2011). The box moves the tilt across its own "
+            "box over two dex", "physical"),
         "f_thick": Param(
             0.521, (0.0, 0.8), Flat(), "",
             "the Compton-thick fraction of all AGN (log N_H > 24), the same "
@@ -870,6 +894,11 @@ class ObscurationParams(SectorParams):
             "range and neither describes anything on its own",
             "definitional"),
     }
+
+
+#: The luminosity about which ``ObscurationParams.l_blend_m_lslope`` tilts the
+#: halo-mass term [log10 erg/s, 2-10 keV intrinsic].
+L_BLEND_M_LX_PIVOT = 44.0
 
 
 @jax.jit
@@ -891,7 +920,9 @@ def obscured_fraction(log10lx, z, p: "ObscurationParams" = None,
     the MAP of run 137n_v51d (:class:`AgnParams`): faint-branch normalisation 1.000,
     its upper bound; changeover at 44.382, with no rise with redshift
     (``l_blend_z_amp`` = 0, its lower bound) and 1.858 dex wide; tilted by
-    +1.276 dex per dex of host halo mass; and ``f_thick``, the
+    +1.276 dex per dex of host halo mass (a tilt that can move with redshift,
+    ``l_blend_m_zslope``, and luminosity, ``l_blend_m_lslope``, both 0 by
+    default); and ``f_thick``, the
     Compton-thick fraction, to 0.521.
     Every piece is an ``erf``, so the whole thing is smooth.
 
@@ -918,7 +949,9 @@ def obscured_fraction(log10lx, z, p: "ObscurationParams" = None,
         # (NM, N_lx): the fraction is now a property of the pair, not of L_X
         # alone, which is the whole point of the term.
         lm = (jnp.asarray(log10m) - 13.0)[..., None]
-        ll = ll[None, :] + p.l_blend_m_amp * lm
+        tilt = (p.l_blend_m_amp + p.l_blend_m_zslope * jnp.log10(1.0 + z)
+                + p.l_blend_m_lslope * (log10lx - L_BLEND_M_LX_PIVOT))
+        ll = ll[None, :] + tilt[None, :] * lm
         log10lx = log10lx[None, :]
         f_faint = f_faint[None, :]
         f_bright = f_bright[None, :]

@@ -69,6 +69,13 @@ mostly separate haloes at early times):
 
 with :math:`t_{\rm ret}` in units of the dynamical time
 :math:`R_\Delta/v_\Delta` at :math:`t_0` and :math:`t_{\rm cool}` in Gyr.
+At a fixed overdensity :math:`t_{\rm dyn}` is the same for every halo mass,
+2.59 Gyr at :math:`z = 0` in :math:`M_{\rm 200m}`.
+By default :math:`t_{\rm ret}` is the free-fall time from rest at
+:math:`R_\Delta` to the centre of the mass :math:`M_\Delta`,
+:math:`t_{\rm ff} = (\pi/2)[R_\Delta^3/2GM_\Delta]^{1/2} =
+(\pi/2\sqrt2)\,t_{\rm dyn}` (:data:`LOG10_T_FF`), which is also the collapse
+time of a uniform sphere of the halo's mean density.
 The integral runs over :math:`z_0 \le z \le z_{\max}` by Gauss--Legendre in
 :math:`\ln(1+z)`.
 :meth:`AccretionHistory.soltan_ratio` compares
@@ -97,7 +104,13 @@ from .energetics import ERG_PER_MSUN_KMS2, eps_agn_dpl, v_delta_squared
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
 
 __all__ = ["HistoryParams", "HistoryTerms", "AccretionHistory",
-           "mean_log10_history"]
+           "mean_log10_history", "LOG10_T_FF"]
+
+#: :math:`\log_{10}(t_{\rm ff}/t_{\rm dyn}) = \log_{10}(\pi/2\sqrt2) = 0.0456`:
+#: the free-fall time from rest at :math:`R_\Delta` to the centre of
+#: :math:`M_\Delta`, :math:`(\pi/2)[R_\Delta^3/2GM_\Delta]^{1/2}`, over
+#: :math:`R_\Delta/v_\Delta`; the default of ``HistoryParams.log10_t_ret``.
+LOG10_T_FF = float(np.log10(np.pi / (2.0 * np.sqrt(2.0))))
 
 #: Mass range of the DiffmahPop calibration [log10 Msun, virial]; a halo
 #: outside it is given the history of the nearest edge.
@@ -160,7 +173,7 @@ class HistoryParams(SectorParams):
     r"""The accretion history and the memory times of the gas."""
 
     growth_stretch: float = 0.0
-    log10_t_ret: float = 0.3
+    log10_t_ret: float = LOG10_T_FF
     log10_t_cool: float = 0.0
 
     _PARAMS = {
@@ -175,11 +188,17 @@ class HistoryParams(SectorParams):
             "computed, and s is a residual on top of it",
             "prior"),
         "log10_t_ret": Param(
-            0.3, (-1.0, 2.0), Flat(), "log10(t_dyn)",
+            LOG10_T_FF, (-1.0, 2.0), Flat(), "log10(t_dyn)",
             "log10 of the time over which displaced gas stays displaced, in "
-            "units of the dynamical time R/v at the observation. Two "
-            "dynamical times by default; the box runs from a tenth of one to "
-            "a Hubble time and beyond, where nothing falls back", "physical"),
+            "units of the dynamical time R/v at the observation. The default "
+            "is the free-fall time from rest at R to the centre of M, "
+            "(pi/2) sqrt(R^3/2GM) = 1.111 t_dyn, 2.88 Gyr at z = 0 for every "
+            "mass in M_200m; sound at the virial temperature crosses the halo "
+            "in 1.095 t_dyn, and the gas at R cools on more than a Hubble "
+            "time. The closure's coupling refitted with this time free gives "
+            "0.035 (chi2 0.35 for 15 masses; 0.42 at the free-fall time; "
+            "ggah_cal scripts/144). The box runs from a tenth of t_dyn to "
+            "beyond a Hubble time, where nothing falls back", "physical"),
         "log10_t_cool": Param(
             0.0, (-1.0, 1.5), Flat(), "log10(Gyr)",
             "log10 of the time over which heat kept by the gas is radiated: "

@@ -15,6 +15,8 @@ import pytest
 from ggah_mod import DIFFERENTIABLE
 from ggah_mod.cosmology import PLANCK18, cosmic_time, dt_dz, hubble_e
 from ggah_mod.cosmology.background import HUBBLE_TIME_GYR
+from ggah_mod.cosmology.background import SEC_PER_GYR
+from ggah_mod.halos.mass_definitions import parse_mass_def
 
 diffmah = pytest.importorskip("diffmah", reason="the history extra is absent")
 
@@ -106,6 +108,19 @@ class TestTheHistory:
                           budget=B.BudgetParams(timing="memory"),
                           p=HistoryParams(log10_t_ret=2.0, log10_t_cool=1.5))
         assert np.all(np.asarray(long.e_qso) > np.asarray(b.e_qso))
+
+    def test_the_memory_time_is_the_free_fall_time(self, chain):
+        """t_ret = (pi/2) sqrt(R^3 / 2GM) at the observation, the same for every mass."""
+        field, *_, hist, ap, gp = chain
+        G = 4.30091727e-9            # Mpc (km/s)^2 / Msun
+        r = parse_mass_def(field.mdef).radius(field.m, field.z, field.cosmo)
+        r_phys = np.asarray(r) / (1.0 + field.z) / field.cosmo.h
+        m = np.asarray(field.m) / field.cosmo.h
+        t_ff = 0.5 * np.pi * np.sqrt(r_phys ** 3 / (2.0 * G * m))  # Mpc / (km/s)
+        t_ff = t_ff * 3.0856775814913673e19 / SEC_PER_GYR
+        t_ret = 10.0 ** HistoryParams().log10_t_ret * np.asarray(hist.t_dyn(field))
+        np.testing.assert_allclose(t_ret, t_ff, rtol=2e-3)
+        assert np.ptp(t_ret) / np.mean(t_ret) < 1e-6
 
     def test_the_soltan_ratio_is_a_fraction(self, chain):
         """The X-ray chain grows less black hole along the history than the
