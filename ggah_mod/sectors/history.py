@@ -306,7 +306,7 @@ class AccretionHistory:
         """
         cosmo, z0 = field.cosmo, field.z
         z_first = min(self.z_max, Z_MAX_SCALING)
-        a = jnp.exp(jnp.linspace(-np.log1p(z_first), -jnp.log1p(z0),
+        a = jnp.exp(jnp.linspace(-jnp.log1p(z_first), -jnp.log1p(z0),
                                  N_SCALING_GRID))
         z_g = 1.0 / a - 1.0
         t_g = cosmic_time(z_g, cosmo)

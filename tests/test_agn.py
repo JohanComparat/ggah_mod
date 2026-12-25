@@ -2013,8 +2013,9 @@ class TestTheCatalogueSelection:
     def test_the_gradient_reaches_every_obscuration_coefficient(self, field,
                                                                 cat):
         r"""Centrals and satellites, by autodiff and by a central difference.
-        ``l_blend_m_amp`` is a host-mass tilt, which the satellites do not
-        carry (``satellite_occupation``), so its satellite gradient is zero."""
+        ``l_blend_m_amp`` and its redshift and luminosity slopes are a host-mass
+        tilt, which the satellites do not carry (``satellite_occupation``), so
+        their satellite gradients are zero."""
         p0, o0 = agn_params_pre137n(), obscuration_params_pre137n()
 
         def counts(p, o):
@@ -2028,7 +2029,8 @@ class TestTheCatalogueSelection:
             for name in A.ObscurationParams._PARAMS:
                 v = float(getattr(g, name))
                 assert np.isfinite(v), (which, name)
-                if which == 1 and name == "l_blend_m_amp":
+                if which == 1 and name in ("l_blend_m_amp", "l_blend_m_zslope",
+                                           "l_blend_m_lslope"):
                     assert v == 0.0
                 else:
                     assert v != 0.0, (which, name)

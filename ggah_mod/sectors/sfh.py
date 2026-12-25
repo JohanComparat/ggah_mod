@@ -270,7 +270,7 @@ class StarFormationHistory:
         t0 = cosmic_time(field.z, cosmo)[0]
         t = t_s + (t0 - t_s) * jnp.linspace(0.0, 1.0, self.n_t)
         # The redshift of each time, by interpolation on a fine grid.
-        z_g = jnp.expm1(jnp.linspace(np.log1p(self.z_start), jnp.log1p(field.z), 512))
+        z_g = jnp.expm1(jnp.linspace(jnp.log1p(self.z_start), jnp.log1p(field.z), 512))
         z = jnp.interp(t, cosmic_time(z_g, cosmo), z_g)
         return t, z.at[-1].set(field.z)
 

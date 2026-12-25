@@ -96,8 +96,8 @@ def accretion_rate_bera26(m, z, cosmo, pk, k=None, delta_c=DELTA_C,
         from :math:`10^{-4}` to :math:`10^{2}` by default.
     delta_c : float
         Critical overdensity of the peak height;
-        :data:`~ggah_mod.halos.variance.DELTA_C` by default (Colossus uses
-        1.68647).
+        :data:`~ggah_mod.halos.variance.DELTA_C` by default (Colossus uses the
+        Einstein-de Sitter value, :math:`(3/20)(12\pi)^{2/3}`).
     coeffs : tuple of six floats
         :data:`BERA26_COEFFS` by default.
 

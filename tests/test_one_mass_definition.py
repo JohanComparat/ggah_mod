@@ -77,6 +77,9 @@ class TestTheDefinitionIsDeclaredInOnePlace:
                          "(their Sec. 1), the definition of their "
                          "calibration, and GalaxySector.red_fraction "
                          "translates every halo to it",
+        "sfh.py": "Diffstar's and Emerge's halo masses are virial, the "
+                  "definition of their calibration, and every halo is "
+                  "translated to it",
         "energetics.py": "AGN_LAW_MDEF records the definition eps_agn_dpl and "
                          "e_agn_dpl were fitted in; f_retained_energy "
                          "translates the caller's mass to it",
