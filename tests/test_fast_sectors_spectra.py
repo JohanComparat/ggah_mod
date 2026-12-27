@@ -285,8 +285,10 @@ class TestTracerRegistry:
                         options=SP.PkOptions(bnl=False))
 
     def test_the_suppression_is_one_with_every_component_on_the_dark_matter(self, field, split):
+        on_dm = split.replace(f_star_sat=split.f_star_sat + split.f_star_cen,
+                              f_star_cen=0.0 * split.f_star_cen)
         k, s = SP.matter_suppression(field, {"matter": S.MatterField()},
-                                     {"matter": {"split": split}},
+                                     {"matter": {"split": on_dm}},
                                      options=SP.PkOptions(bnl=False))
         np.testing.assert_allclose(np.asarray(s), 1.0, rtol=1e-12)
         with pytest.raises(ValueError, match="matter sector"):

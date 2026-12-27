@@ -565,8 +565,10 @@ def matter_suppression(field, sectors: dict, params: dict, *,
 
     The dark-matter-only reference is built by **dropping the profiles, not the
     fractions**.  Every component keeps its mass and is put back on
-    :math:`\tilde u_{\rm DM}`, as :func:`~ggah_mod.sectors.matter.matter_weights`
-    does when no profile is passed.  So the two spectra differ in *where* the
+    :math:`\tilde u_{\rm DM}`, the central's stars included
+    (:meth:`~ggah_mod.sectors.matter.BaryonSplit.dark_matter_only`), which
+    :func:`~ggah_mod.sectors.matter.matter_weights` keeps a point at every
+    :math:`k` when no profile is passed.  So the two spectra differ in *where* the
     baryons are and in nothing else: not in how many there are, not in the
     halo mass function, not in the counterterm.  A reference built by zeroing
     the baryons instead would fold the change in :math:`\bar\rho` into the
@@ -591,7 +593,7 @@ def matter_suppression(field, sectors: dict, params: dict, *,
                       options=options, bnl_table=bnl_table,
                       transition_params=transition_params)
     dmo_params = dict(params)
-    dmo_params["matter"] = {"split": params["matter"]["split"]}
+    dmo_params["matter"] = {"split": params["matter"]["split"].dark_matter_only()}
     # The neutral gas's profile arrives as a peer rather than in the matter
     # block, so dropping the block's transforms is not enough to strip it: the
     # reference is every component on u_DM, and the cold gas is a component.

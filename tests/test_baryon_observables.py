@@ -158,12 +158,14 @@ class TestTheBaryonicSuppression:
         assert 0.70 < float(np.interp(10.0, k, S)) < 0.90
 
     def test_it_is_monotonic_in_k(self, field, wired):
-        """Down to k = 10 h/Mpc.  Where S(k) turns up beyond that is set by
-        the gas profile's shape: at the calibrated defaults its minimum is
-        near k = 20 h/Mpc (0.754), and on an earlier calibration it was at
-        k = 16; hydrodynamic simulations turn up on those scales too."""
+        """Down to k = 5 h/Mpc.  Where S(k) turns up beyond that is set by
+        the gas profile's shape and by the central's stars, a point against a
+        reference that puts them on u_DM: at the calibrated defaults its
+        minimum is near k = 7 h/Mpc (0.782), and S passes one by k = 50.
+        With the stars a point in the reference too the minimum was near
+        k = 20 (0.754).  Hydrodynamic simulations turn up on those scales."""
         k, S = SP.matter_suppression(field, *wired, options=OPTS)
-        inside = np.asarray(k) < 10.0
+        inside = np.asarray(k) < 5.0
         assert np.all(np.diff(np.asarray(S)[inside]) <= 1e-12)
 
     def test_without_profiles_there_is_no_suppression_at_all(self, field,
@@ -175,11 +177,35 @@ class TestTheBaryonicSuppression:
         identity, and the model cannot produce a suppression however strong the
         feedback.  A lensing analysis would then have marginalised over a
         parameter that does nothing.
+
+        The central's stars are moved to the satellites' share, which sits on
+        u_DM: kept a point, they are the one component whose profile no
+        parameter drops (the next test).
         """
         sectors = {"matter": MatterField()}
-        params = {"matter": {"split": split}}
+        on_dm = split.replace(f_star_sat=split.f_star_sat + split.f_star_cen,
+                              f_star_cen=jnp.zeros_like(split.f_star_cen))
+        params = {"matter": {"split": on_dm}}
         _, S = SP.matter_suppression(field, sectors, params, options=OPTS)
         np.testing.assert_allclose(np.asarray(S), 1.0, rtol=1e-12)
+
+    def test_the_central_stars_raise_the_power_against_the_reference(
+            self, field, split):
+        """The reference puts the central's stars on u_DM
+        (`BaryonSplit.dark_matter_only`); the matter keeps them a point, so
+        without any other profile S rises above one on small scales.  Before
+        the reference moved them it kept them a point too, and the
+        concentration of the stars cancelled in S."""
+        assert float(jnp.min(split.f_star_cen)) > 0.0
+        ref = split.dark_matter_only()
+        assert float(jnp.max(jnp.abs(ref.f_star_cen))) == 0.0
+        assert float(jnp.max(jnp.abs(ref.residual() - split.residual()))) < 1e-15
+        k, S = SP.matter_suppression(field, {"matter": MatterField()},
+                                     {"matter": {"split": split}}, options=OPTS)
+        k, S = np.asarray(k), np.asarray(S)
+        assert abs(S[0] - 1.0) < 1e-5
+        assert float(np.interp(10.0, k, S)) > 1.0
+        assert np.all(np.diff(S[k < 10.0]) >= -1e-12)
 
     def test_a_larger_ejection_radius_suppresses_more(self, field, split):
         sectors = {"matter": MatterField()}

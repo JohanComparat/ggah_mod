@@ -236,6 +236,20 @@ class BaryonSplit:
         """A copy with some fractions changed."""
         return replace(self, **kw)
 
+    def dark_matter_only(self) -> "BaryonSplit":
+        r"""The dark-matter-only reference of this split: every mass on :math:`\tilde u_{\rm DM}`, the central's stars included.
+
+        :func:`matter_weights` keeps the central's stars a point at every
+        :math:`k` whatever profiles it is given, so a reference built by
+        dropping the profiles alone would keep them a point as well, and the
+        concentration of the stars would cancel in
+        :func:`~ggah_mod.spectra.tracers.matter_suppression`.
+        Here they join :attr:`f_collisionless`, which then holds every mass that
+        follows the dark matter, and the fractions still sum to one.
+        """
+        return replace(self, f_collisionless=self.f_collisionless + self.f_star_cen,
+                       f_star_cen=jnp.zeros_like(self.f_star_cen))
+
     # ----------------------------------------------------------- constructors
     @classmethod
     def from_retained(cls, f_b_cosmic, f_retained, f_star_cen=0.0,

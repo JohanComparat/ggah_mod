@@ -226,8 +226,8 @@ S(k) = \frac{P_{\rm mm}}{P_{\rm mm}^{\rm DMO}},
 $$ (eq-suppression)
 
 is built on the same weights.
-The dark-matter-only reference keeps every component's mass and puts it back on $\tilde u_{\rm DM}$, so the two spectra differ only in where the baryons are.
-The matter parameters carry the profiles: without them every component sits on $\tilde u_{\rm DM}$ and $S = 1$.
+The dark-matter-only reference keeps every component's mass and puts it back on $\tilde u_{\rm DM}$, the central's stars included ({py:meth}`~ggah_mod.sectors.matter.BaryonSplit.dark_matter_only`), so the two spectra differ only in where the baryons are.
+The matter parameters carry the profiles: without them every component sits on $\tilde u_{\rm DM}$ but the central's stars, which stay a point at every $k$, and $S$ rises above one on small scales by their concentration alone.
 The hot gas cut at $R_\Delta$ (`bound_uk`) and the ejected shell count the displaced gas once ({doc}`closure_options`):
 
 ```python

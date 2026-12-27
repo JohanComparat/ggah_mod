@@ -11,6 +11,14 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The dark-matter-only reference of the suppression puts the central's stars on the dark matter
+
+**`matter_suppression` divides by a reference in which every mass sits on $\tilde u_{\rm DM}$, the central's stars included (`BaryonSplit.dark_matter_only`); until now the reference kept those stars a point at every $k$, as `matter_weights` does without profiles, so their concentration cancelled in $S(k)$.**
+The docstring promised every component on $\tilde u_{\rm DM}$; the code dropped the profiles but not the point.
+$S$ rises on small scales: at the closure fitted to FLAMINGO L1_m9 (ggah_cal, FLAMINGO cosmology) by 0.2 per cent at $k = 3\,h\,{\rm Mpc}^{-1}$ and by 1.9, 2.7 and 2.4 per cent at $k = 10\,h\,{\rm Mpc}^{-1}$ at $z = 0$, 1 and 2.
+Every suppression computed before, and every fit to one, carries the old reference.
+Without profiles $S$ is no longer one: it rises above one by the concentration of the central's stars alone, and is one when they are moved to the satellites' share (`tests/test_baryon_observables.py`, `tests/test_fast_sectors_spectra.py`).
+
 ### The ejection radius as a function of halo mass
 
 **`EnergeticsParams` gains `eta_ej_mslope`, the slope in halo mass of the ejection radius, $\eta_{\rm ej}(M) = 1 + (\eta_{\rm ej} - 1)(M_{\rm 200m}/10^{13}\,h^{-1}M_\odot)^{s}$ (`energetics.eta_ej_of_mass`, pivot `LOG10_M_ETA_EJ`); it is 0 by default, where every output is unchanged bit for bit.**
