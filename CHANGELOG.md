@@ -11,6 +11,15 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The ejection radius as a function of halo mass
+
+**`EnergeticsParams` gains `eta_ej_mslope`, the slope in halo mass of the ejection radius, $\eta_{\rm ej}(M) = 1 + (\eta_{\rm ej} - 1)(M_{\rm 200m}/10^{13}\,h^{-1}M_\odot)^{s}$ (`energetics.eta_ej_of_mass`, pivot `LOG10_M_ETA_EJ`); it is 0 by default, where every output is unchanged bit for bit.**
+The closure reads the radius in the binding energy, and `energetics.eta_ej_field` gives it on the masses of a field for the profile of the ejected gas, so the gas is drawn where the closure paid to move it.
+The radius stays above $R_\Delta$ at every mass and equals `eta_ej` at the pivot.
+Box: $\pm 2$ per dex of $M_{\rm 200m}$.
+`EjectaSector.split_from_gas` draws one radius, so it refuses a closure whose radius depends on mass.
+`tests/test_eta_ej_mslope.py` checks that the zero slope returns the radius itself and the closure bit for bit, the form and its pivot, that a negative slope keeps more gas below the pivot only, a finite gradient, and the refusal.
+
 ### The halo-mass tilt of the obscured fraction in redshift and luminosity
 
 **`ObscurationParams` gains `l_blend_m_zslope` and `l_blend_m_lslope`, the slopes of the halo-mass tilt `l_blend_m_amp` in $\log_{10}(1+z)$ and in $\log_{10}L_X$ about $10^{44}$ erg/s (`agn.L_BLEND_M_LX_PIVOT`); both are 0 by default, where every output is unchanged bit for bit.**

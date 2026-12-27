@@ -212,6 +212,16 @@ class EjectaSector:
         from .matter import BaryonSplit, cosmic_baryon_fraction
         f_b = cosmic_baryon_fraction(field.cosmo)
         if gas.feedback == "closure":
+            slope = gas.energetics.eta_ej_mslope
+            import jax
+            if isinstance(slope, jax.core.Tracer) or float(slope) != 0.0:
+                raise NotImplementedError(
+                    "split_from_gas: the closure's ejection radius depends on the "
+                    "halo mass (EnergeticsParams.eta_ej_mslope != 0), and this "
+                    "sector draws the ejected gas at one radius.  Build the split "
+                    "with BaryonSplit.from_retained and the profile with "
+                    "ejected_uk(k, r_delta, eta_ej=energetics.eta_ej_field(field, "
+                    "params)), as ggah_cal's validation harness does.")
             given = [n for n, v in (("f_star_cen", f_star_cen),
                                     ("f_star_sat", f_star_sat),
                                     ("f_cold", f_cold)) if v is not None]

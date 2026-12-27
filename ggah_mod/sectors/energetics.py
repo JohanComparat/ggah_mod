@@ -108,7 +108,8 @@ __all__ = [
     "F_GAS", "make_f_gas", "F_GAS_CALIBRATION",
     "C2_KMS2", "RETURN_FRACTION", "EnergeticsParams",
     "e_agn_soltan", "e_supernova", "binding_energy", "binding_bracket",
-    "BINDING_PROFILES", "CLOSURE_REFIT_137N",
+    "BINDING_PROFILES", "CLOSURE_REFIT_137N", "LOG10_M_ETA_EJ", "eta_ej_of_mass",
+    "eta_ej_field",
 ]
 
 
@@ -558,6 +559,61 @@ def binding_energy(m, z, cosmo, delta_f_b=1.0, eta_ej=None, mdef=None, *,
     return jnp.asarray(delta_f_b) * jnp.asarray(m) * v2 * reach
 
 
+#: The pivot of the mass dependence of the ejection radius
+#: (:func:`eta_ej_of_mass`), :math:`\log_{10}M_{\rm 200m}` [:math:`h^{-1}M_\odot`].
+LOG10_M_ETA_EJ = 13.0
+
+
+def eta_ej_of_mass(m_200m, eta_ej, mslope=0.0):
+    r"""The ejection radius :math:`r_{\rm ej}/R_\Delta` at each halo mass.
+
+    .. math::
+
+        \eta_{\rm ej}(M) = 1 + (\eta_{\rm ej} - 1)
+            \left(\frac{M_{\rm 200m}}{10^{13}\,h^{-1}M_\odot}\right)^{s}
+
+    The radius stays above :math:`R_\Delta` at every mass, and equals
+    ``eta_ej`` at the pivot :data:`LOG10_M_ETA_EJ`.
+    A slope :math:`s = 0` returns ``eta_ej`` itself, unchanged, so every output
+    at the default is that of the single radius.
+
+    Parameters
+    ----------
+    m_200m : array (NM,)
+        Halo mass :math:`M_{\rm 200m}` [:math:`h^{-1}M_\odot`].
+    eta_ej : float
+        The radius at the pivot, in :math:`R_\Delta`.
+    mslope : float
+        :math:`s`, per dex of :math:`M_{\rm 200m}`; 0 is one radius for every
+        mass.
+    """
+    if not isinstance(mslope, jax.core.Tracer) and float(mslope) == 0.0:
+        return eta_ej
+    x = jnp.asarray(m_200m) / 10.0 ** LOG10_M_ETA_EJ
+    return 1.0 + (jnp.asarray(eta_ej) - 1.0) * x ** mslope
+
+
+def _eta_ej_masses(eta_ej, mslope, m, z, cosmo, mdef, conc):
+    """:func:`eta_ej_of_mass` on masses in ``mdef``, translated to 200m only when
+    the slope is not zero; ``eta_ej=None`` (ejection to infinity) passes through."""
+    if eta_ej is None or (not isinstance(mslope, jax.core.Tracer)
+                          and float(mslope) == 0.0):
+        return eta_ej
+    return eta_ej_of_mass(_m_200m(m, z, cosmo, mdef, conc), eta_ej, mslope)
+
+
+def eta_ej_field(field, params: "EnergeticsParams" = None):
+    r"""The ejection radius on the masses of ``field``: a float when
+    ``params.eta_ej_mslope`` is 0, an array (NM,) otherwise.
+
+    The radius the profile of the ejected gas
+    (:func:`~ggah_mod.halos.profiles.ejected_uk`) must use for the gas the closure
+    paid to move (:func:`binding_energy`)."""
+    p = EnergeticsParams() if params is None else params
+    return _eta_ej_masses(p.eta_ej, p.eta_ej_mslope, field.m, field.z, field.cosmo,
+                          field.mdef, field.conc)
+
+
 #: The binding-energy forms of :func:`binding_bracket`
 #: (``EnergeticsParams.binding``).
 BINDING_PROFILES = ("point", "nfw_shell", "nfw")
@@ -705,6 +761,9 @@ def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
     # `binding_energy` at unit `delta_f_b`: the ratio below is the fraction it
     # can displace, so the quantity wanted is the energy *per unit* expelled
     # fraction rather than the energy for a given one.
+    # The radius may depend on the halo mass (eta_ej_of_mass; one radius at
+    # eta_ej_mslope = 0, the default).
+    eta_ej = _eta_ej_masses(eta_ej, p.eta_ej_mslope, m, z, cosmo, mdef, conc)
     e_per_fraction = binding_energy(m, z, cosmo, 1.0, eta_ej, mdef,
                                     profile=p.binding, conc=conc)
     # Stars cannot be expelled: the budget displaces gas, so what it can remove
@@ -992,6 +1051,7 @@ class EnergeticsParams(SectorParams):
     return_fraction: float = RETURN_FRACTION
     # -- where the expelled gas goes, and the floor on what is kept ----------
     eta_ej: float = 2.0
+    eta_ej_mslope: float = 0.0
     f_retained_min: float = 0.01
     # -- what happens to the gas that stays ----------------------------------
     eta_min: float = 0.6
@@ -1070,6 +1130,17 @@ class EnergeticsParams(SectorParams):
             "at 10 Gyr (Leitner & Kravtsov 2011; Moster et al. 2013). The box "
             "also spans Salpeter (0.27-0.31) and top-heavy IMFs", "physical"),
         "eta_ej": ETA_EJ,
+        "eta_ej_mslope": Param(
+            0.0, (-2.0, 2.0), Flat(), "per dex of M_200m",
+            "the slope in halo mass of the ejection radius, eta_ej(M) = 1 + "
+            "(eta_ej - 1)(M_200m/1e13 h^-1 Msun)^s (eta_ej_of_mass), read by the "
+            "binding energy and by the profile of the ejected gas. Zero is one "
+            "radius for every mass. A negative slope puts the gas of small haloes "
+            "further out, in units of their radius, and charges more for it. The "
+            "closure fitted to FLAMINGO keeps all the baryons of 1e12 h^-1 Msun "
+            "haloes with one radius and misses the gas power spectra (ggah_cal "
+            "scripts/147, family i7t4); this slope is the first freedom tested "
+            "against them", "physical"),
         "f_retained_min": Param(
             0.01, (0.0, 0.5), Flat(), "",
             "the floor on the retained baryon fraction, in the same units as "
