@@ -32,6 +32,7 @@ The closure reads them at the redshift of the field, and the history of `sectors
 The box of both is $(-3, 3)$.
 In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted from $z = 0$ to 2 to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9 lowers its $\chi^2$ from 2157 to 375 for 283 points with these two slopes and that of $\eta_{\rm ej}$, and FLAMINGO Jet and fgas$-8\sigma$ from 2060 to 521 and from 4032 to 905.
 The slope of $\epsilon_{\rm SN}$ is negative in all seven simulations fitted ($-0.09$ to $-3$); that of $\log\epsilon_{\rm p}$ is $-0.57$ and $-0.63$ in L1_m9 and BAHAMAS $10^{7.8}$ K and $+0.60$ to $+0.85$ in Jet, fgas$-8\sigma$ and cosmo-OWLS $10^{8.5}$ and $10^{8.7}$ K.
+Fitted one at a time, the slope of $\epsilon_{\rm SN}$ gives 96 to 99 per cent of the fall in $\chi^2$ of the three FLAMINGO runs and that of $\log\epsilon_{\rm p}$ 47 to 75 per cent; alone, the slope of $\log\epsilon_{\rm p}$ is negative in all seven ($-0.20$ to $-1.77$).
 The slopes are nuisances to marginalise, with no default other than zero.
 `tests/test_coupling_zslope.py` checks the defaults, the closure bit for bit at zero slope, no change at $z = 0$, the equivalence with the coupling moved by $s\log_{10}2$ at $z = 1$, the clip at the edge of the box and the gradients.
 

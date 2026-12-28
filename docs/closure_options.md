@@ -123,7 +123,9 @@ Both slopes are 0 by default, and every output is then unchanged bit for bit.
 In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted from $z = 0$ to 2 to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9 gives $\chi^2 = 375$ for 283 points with these slopes and that of $\eta_{\rm ej}$, against 2157 without.
 The slope of $\epsilon_{\rm SN}$ is negative in all seven simulations fitted, from $-0.09$ to $-3$.
 That of $\log\epsilon_{\rm p}$ is $-0.57$ in L1_m9 and $-0.63$ in BAHAMAS $10^{7.8}$ K, and $+0.60$ to $+0.85$ in FLAMINGO Jet and fgas$-8\sigma$ and in cosmo-OWLS $10^{8.5}$ and $10^{8.7}$ K.
-The slopes are therefore nuisances to marginalise, with no default other than zero.
+Fitted one at a time, with the other slopes zero, the slope of $\epsilon_{\rm SN}$ gives 96 to 99 per cent of the fall in $\chi^2$ of the three FLAMINGO runs and that of $\log\epsilon_{\rm p}$ 47 to 75 per cent.
+Alone, the slope of $\log\epsilon_{\rm p}$ is negative in all seven simulations, from $-0.20$ to $-1.77$, so its positive values with the three slopes free trade against the other two.
+The slopes are nuisances to marginalise, with no default other than zero.
 
 ## Related pages
 

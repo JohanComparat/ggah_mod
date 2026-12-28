@@ -1175,7 +1175,10 @@ class EnergeticsParams(SectorParams):
             "the edge of the box, -3 (ggah_cal scripts/147, local families i7x1 X9 "
             "and X11). It is negative in all seven, so the supernova term weakens "
             "with redshift at fixed halo mass in every simulation tested; its size "
-            "differs between them. The box is that of the fits", "physical"),
+            "differs between them. Fitted alone, with the other slopes zero, it "
+            "gives 96 to 99 per cent of the fall in chi2 of the three slopes in "
+            "the three FLAMINGO runs (i7x12 X12). The box is that of the fits",
+            "physical"),
         "eps_radiative": Param(
             0.1, (0.01, 0.4), Flat(), "",
             "the radiative efficiency of accretion, L = eps_r * Mdot c^2. "
@@ -1312,9 +1315,12 @@ class EnergeticsParams(SectorParams):
             "with redshift-resolved suppression gives -0.63 (BAHAMAS 10^7.8 K), "
             "-0.04 (10^8.0 K) and +0.60 to +0.85 (FLAMINGO Jet and fgas-8sigma, "
             "cosmo-OWLS 10^8.5 and 10^8.7 K) (ggah_cal scripts/147, local families "
-            "i7x1 X9 and X11). Its sign differs between simulations, so it is a "
-            "nuisance to marginalise, with no preferred value. The box is that of "
-            "the fits", "physical"),
+            "i7x1 X9 and X11). Fitted alone, with the other slopes zero, it is "
+            "negative in all seven (-0.20 to -1.77) and gives 47 to 75 per cent of "
+            "the fall in chi2 of the three slopes in FLAMINGO (i7x12 X12), so its "
+            "positive values trade against the slopes of eps_sn and eta_ej. It is "
+            "a nuisance to marginalise, with no preferred value. The box is that "
+            "of the fits", "physical"),
         "log10_q_shape": Param(
             -2.5, (-5.0, 1.0), Flat(), "",
             "log10 of q_0 of HotGasDPM.closure_shape: where the energy released, "
