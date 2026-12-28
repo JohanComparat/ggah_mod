@@ -170,12 +170,12 @@ def _check_modes(p):
 def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
                    history=None, budget: BudgetParams = None,
                    energetics: EnergeticsParams = None, mdef=None,
-                   m_cold=None, conc=None) -> BudgetTerms:
+                   m_cold=None, conc=None, m_icl=None) -> BudgetTerms:
     r"""The closure with the AGN energy split by channel and heat split off.
 
     Parameters
     ----------
-    m, z, cosmo, m_star, f_b_cosmic, mdef, m_cold, conc
+    m, z, cosmo, m_star, f_b_cosmic, mdef, m_cold, conc, m_icl
         As :func:`~ggah_mod.sectors.energetics.f_retained_energy`.
     m_bh : array (NM,) [Msun], physical
         Every black hole of a halo, central plus satellites.
@@ -209,7 +209,7 @@ def channel_budget(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None, p_kin=None,
     # setting is f_retained_energy to the last bit.
     e_qso, e_sn, e_per_fraction, cap = _closure_terms(
         m, z, cosmo, m_star, f_b_cosmic, m_bh=m_bh, params=e, mdef=mdef,
-        m_cold=m_cold, conc=conc)
+        m_cold=m_cold, conc=conc, m_icl=m_icl)
     if b.qso_coupling == "constant":
         e_qso = jnp.power(10.0, b.log10_eps_qso) * e_rad
 
@@ -295,7 +295,7 @@ class ChannelBudget:
         self.history_params = history_params
 
     def terms(self, field, *, m_star, m_bh, energetics, agn_params,
-              galaxies_params, m_cold=None) -> BudgetTerms:
+              galaxies_params, m_cold=None, m_icl=None) -> BudgetTerms:
         """:func:`channel_budget` on a halo field."""
         from .matter import cosmic_baryon_fraction
         p_kin = hist = None
@@ -311,5 +311,5 @@ class ChannelBudget:
             field.m, field.z, field.cosmo, m_star,
             cosmic_baryon_fraction(field.cosmo), m_bh=m_bh, p_kin=p_kin,
             history=hist, budget=self.params, energetics=energetics, mdef=field.mdef,
-            m_cold=m_cold,
+            m_cold=m_cold, m_icl=m_icl,
             conc=None if energetics.binding == "point" else field.conc)

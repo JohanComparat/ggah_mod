@@ -340,6 +340,7 @@ class IntrinsicAlignmentSector:
         w = matter_weights(field, params["split"],
                            u_gas=params.get("u_gas"), u_dm=params.get("u_dm"),
                            u_sat=params.get("u_sat"), u_ej=params.get("u_ej"),
+                           u_icl=params.get("u_icl"),
                            u_cold=MatterField(self.coldgas)._u_cold(
                                field, params, coldgas_params,
                                galaxies_params))

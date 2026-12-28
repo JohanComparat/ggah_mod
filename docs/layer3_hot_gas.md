@@ -259,6 +259,7 @@ The central galaxy's stars are a point mass, the satellites' stars sit on the sa
 The massive neutrinos free-stream and are in no halo: they enter only through $\bar\rho_{\rm m}$, and layer 4 adds them back on large scales.
 Each $\tilde u \to 1$ as $k \to 0$ and the six fractions sum to one, so $W_{\rm m}(k\to0|M) = M/\bar\rho_{\rm m}$.
 {py:class}`~ggah_mod.sectors.matter.BaryonSplit` holds the six fractions, built from a retained baryon fraction (`from_retained`) or from a hot-gas fraction (`from_hot`), and {py:class}`~ggah_mod.sectors.matter.MatterField` reads it from its parameters.
+A seventh fraction, the intracluster light `f_icl` ({py:mod}`ggah_mod.sectors.icl`), is added to Eq. {eq}`eq-wm` on its own profile `u_icl` when the split carries one; the closure books it when the gas sector is built with `icl=` ({doc}`closure_options`).
 
 ```python
 f_cen, f_sat = gal.stellar_fraction(field, gp, satellites=True)

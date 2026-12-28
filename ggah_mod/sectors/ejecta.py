@@ -204,6 +204,9 @@ class EjectaSector:
         (:meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_stars`) and neutral gas,
         so the stars that released the energy are the stars booked, and the
         ejected gas is what the energy expelled.
+        The intracluster light of a sector built with ``icl=``
+        (:meth:`~ggah_mod.sectors.gas.HotGasDPM.closure_icl`) is booked as
+        :attr:`~ggah_mod.sectors.matter.BaryonSplit.f_icl`, out of the hot gas.
         The DPM's mass and density views carry the closure's hot gas at every
         mass in this mode, so the composite still closes.
         Stellar or cold-gas fractions passed in this mode are refused, since
@@ -241,7 +244,8 @@ class EjectaSector:
             f_cen, f_sat = gas.closure_stars(field, agn_params, galaxies_params)
             return BaryonSplit.from_retained(
                 f_b, f_ret, f_star_cen=f_cen, f_star_sat=f_sat,
-                f_cold=0.0 if m_cold is None else m_cold / field.m).replace(
+                f_cold=0.0 if m_cold is None else m_cold / field.m,
+                f_icl=gas.closure_icl(field)).replace(
                     eta_ej=float(gas.energetics.eta_ej))
         f_star_cen = 0.0 if f_star_cen is None else f_star_cen
         f_star_sat = 0.0 if f_star_sat is None else f_star_sat

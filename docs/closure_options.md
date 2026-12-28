@@ -1,7 +1,7 @@
 # The energy closure: its AGN coupling and its options
 
 The energy closure of `HotGasDPM.feedback_budget` turns the energy the supernovae and the active nuclei released in a halo into the fraction of its baryons it retains.
-This page gives the default AGN coupling (since version 1.7.0) and the options of the closure: a single coupling, an AGN energy fitted to simulations, a gas shape tied to the energy released, and the bound gas cut at $R_\Delta$.
+This page gives the default AGN coupling (since version 1.7.0) and the options of the closure: a single coupling, an AGN energy fitted to simulations, a gas shape tied to the energy released, the bound gas cut at $R_\Delta$, and the intracluster light.
 
 | Option | Switch | Parameters | Default |
 |---|---|---|---|
@@ -9,6 +9,7 @@ This page gives the default AGN coupling (since version 1.7.0) and the options o
 | Supernova coupling | `EnergeticsParams.eps_sn` | | 0.0286 |
 | Gas shape | `HotGasDPM.closure_shape` | `log10_q_shape` | not applied |
 | Bound gas | `HotGasDPM.bound_uk` | none | not applied |
+| Intracluster light | `HotGasDPM(icl=IclParams(...))` | `f_icl`, `f_icl_mslope`, `log10_c_icl_ratio` | none |
 
 ## The AGN coupling as a double power law
 
@@ -82,6 +83,28 @@ On the census's baryon split at $z = 0$ and the 1.7.0 defaults, with the shell a
 | bound (`bound_uk`) | 0.911 | 0.872 | 0.780 |
 
 A matter field takes the bound gas by passing `bound_uk` as its `u_gas`; the gas tracers (X-ray, SZ) keep `mass_uk`.
+
+## The intracluster light
+
+The closure's stars are those of the central galaxy and of the satellites (`closure_stars`).
+The stars bound to a group or cluster but to none of its galaxies are added by building the sector with `icl=IclParams(...)` ({py:mod}`ggah_mod.sectors.icl`), as a fraction of the halo mass:
+
+$$
+f_{\rm ICL}(M) = f_{\rm icl}\left(\frac{M_{\rm 200m}}{10^{13}\,h^{-1}{\rm M}_\odot}\right)^{s}
+\sigma\!\left(\frac{\log_{10}M_{\rm 200m} - 12}{0.25}\right),
+$$ (eq-f-icl)
+
+with $s$ = `f_icl_mslope` and $\sigma$ the logistic function, which turns the light off below $10^{12}\,h^{-1}{\rm M}_\odot$, where the diffuse light is the stellar halo of the one galaxy.
+The light releases no energy in the closure, because most of it was stripped from galaxies that had formed their stars before they fell in.
+It cannot be expelled, so it lowers the cap on the expelled fraction as the stars and the neutral gas do (`f_retained_energy(..., m_icl=)`), and it is taken out of the hot gas, in `feedback_budget` and in the split of `EjectaSector.split_from_gas` (`BaryonSplit.f_icl`).
+In the matter field it sits on an NFW profile of concentration $10^{x}c(M)$, with $x$ = `log10_c_icl_ratio` (`icl_uk`, passed as `u_icl`).
+
+```{include} _generated/params_icl.md
+```
+
+The light is off by default, and every output is then unchanged bit for bit.
+In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted at $z = 0$ to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9, Jet and fgas$-8\sigma$ asks for $f_{\rm icl} = 0.012$–$0.015$ with a slope of $-0.06$ to $-0.02$, and leaves the concentration unconstrained.
+A default awaits a fit to published stellar fractions of groups and clusters that include the intracluster light.
 
 ## Related pages
 

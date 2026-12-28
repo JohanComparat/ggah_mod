@@ -11,6 +11,18 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The intracluster light
+
+**The new module `sectors.icl` adds the stars bound to a group or cluster but to none of its galaxies: `IclParams` (`f_icl`, `f_icl_mslope`, `log10_c_icl_ratio`), the fraction $f_{\rm ICL}(M) = f_{\rm icl}(M_{\rm 200m}/10^{13}\,h^{-1}M_\odot)^{s}$ turned off below $10^{12}\,h^{-1}M_\odot$ (`icl_fraction`), and its NFW profile of concentration $10^{x}c(M)$ (`icl_uk`); it is off by default, where every output is unchanged bit for bit.**
+`HotGasDPM(feedback="closure", icl=IclParams(...))` books the light: it releases no energy, it lowers the cap on the expelled fraction as the stars and the neutral gas do (`f_retained_energy(..., m_icl=)`, `channel_budget(..., m_icl=)`), and it comes out of the hot gas in `feedback_budget` and in `EjectaSector.split_from_gas`.
+`BaryonSplit` gains a seventh fraction, `f_icl` (`None` by default), which `from_retained` takes out of the hot gas and `from_hot` adds to the retained baryons, and `matter_weights` (and `MatterField`, `IntrinsicAlignmentSector`) put it on `u_icl`, the satellites' profile unless given.
+`icl=` without the closure is refused.
+FLAMINGO's haloes of $10^{12.5}$ to $10^{14.5}\,h^{-1}M_\odot$ hold 0.032 to 0.017 of their mass in stars within $R_{\rm 200m}$ at $z = 0$ (L1_m9), against 0.020 to 0.007 for the closure fitted to it, which counts the central galaxy and the satellites only.
+In ggah_cal's hydrodynamical validation (scripts/147) the closure fitted at $z = 0$ to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9, Jet and fgas$-8\sigma$ asks for $f_{\rm icl} = 0.012$–$0.015$ with a slope of $-0.06$ to $-0.02$, and leaves the concentration unconstrained; the $\chi^2$ falls from 217, 270 and 113 without the light to 46, 33 and 84 with it and the stellar fractions (L1_m9, Jet, fgas$-8\sigma$), and $S(k)$ is fitted to 0.9, 0.9 and 0.4 per cent rms.
+A default awaits a fit to published stellar fractions of groups and clusters that include the intracluster light.
+At ggah_mod's default coupling the closure is near its cap at $10^{13}$–$10^{14}\,h^{-1}M_\odot$, so there the light lowers the expelled gas instead: with $f_{\rm icl} = 0.013$ the hot gas stays at 0.011–0.012 of the halo mass, above the floor `f_retained_min`.
+`tests/test_icl.py` checks the form and its gradient, the profile, the arithmetic of the seventh fraction, the weights bit for bit without light and their mass conservation with it, and, on the closure, a zero amplitude bit for bit, the energy ratio unchanged, the retained fraction raised by at most the light, and the hot gas of the split equal to that of the budget and of the mass view.
+
 ### The dark-matter-only reference of the suppression puts the central's stars on the dark matter
 
 **`matter_suppression` divides by a reference in which every mass sits on $\tilde u_{\rm DM}$, the central's stars included (`BaryonSplit.dark_matter_only`); until now the reference kept those stars a point at every $k$, as `matter_weights` does without profiles, so their concentration cancelled in $S(k)$.**

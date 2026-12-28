@@ -185,6 +185,12 @@
 .. automodule:: ggah_mod.sectors.ejecta
 ```
 
+## `ggah_mod.sectors.icl`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.icl
+```
+
 ## `ggah_mod.sectors.coldgas`
 
 ```{eval-rst}

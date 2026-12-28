@@ -672,7 +672,7 @@ class HotGasDPM:
                  *, feedback: str = "none", feedback_pivot: float = 1e14,
                  agn=None, galaxies=None, energetics=None, coldgas=None,
                  scatter: str = "constant", n_scatter: int = 12,
-                 budget=None, hse=None):
+                 budget=None, hse=None, icl=None):
         """``n_gl`` comes from the backend unless it is given explicitly.
 
         :attr:`~ggah_mod.backend.Backend.n_gl` is 200 under ``ACCURATE`` and 64
@@ -685,6 +685,10 @@ class HotGasDPM:
         An observer-frame one (``observer_frame = True``,
         :class:`~ggah_mod.sectors.cooling.BandCooling`) is evaluated at the
         redshift of each halo field.
+
+        ``icl`` is an :class:`~ggah_mod.sectors.icl.IclParams`, the
+        intracluster light the closure takes out of its hot gas
+        (:meth:`closure_icl`); ``None`` is none.
         """
         from ..backend import resolve_backend
         self._cooling = cooling
@@ -719,6 +723,14 @@ class HotGasDPM:
         #: the budget reaches the density and pressure profiles.  ``None``
         #: leaves it in :meth:`feedback_terms` only.
         self.hse = hse
+        if icl is not None and self.feedback == "none":
+            raise ValueError("icl= takes the intracluster light out of the "
+                             "closure's hot gas: build the sector with "
+                             "feedback='closure' as well")
+        #: Optional :class:`~ggah_mod.sectors.icl.IclParams`: stars the closure
+        #: does not count, taken out of its hot gas.  ``None``, or an amplitude
+        #: of zero, leaves every output bit for bit.
+        self.icl = icl
         if str(scatter) not in SCATTER_MODES:
             raise ValueError(f"unknown scatter mode {scatter!r}; expected "
                              f"one of {sorted(SCATTER_MODES)}")
@@ -1311,7 +1323,25 @@ class HotGasDPM:
         f_ret, m_star, m_cold, _ = self._closure(field, agn_params,
                                                  galaxies_params, coldgas_params)
         hot = f_ret - m_star / field.m
-        return hot if m_cold is None else hot - m_cold / field.m
+        hot = hot if m_cold is None else hot - m_cold / field.m
+        f_icl = self.closure_icl(field)
+        return hot if f_icl is None else hot - f_icl
+
+    def closure_icl(self, field):
+        r"""The intracluster light the closure books, as a fraction of each halo's mass, or ``None``.
+
+        :func:`~ggah_mod.sectors.icl.icl_fraction` of the sector's ``icl``
+        parameters; ``None`` when the sector has none or their amplitude is a
+        plain zero.
+        The light releases no energy, lowers the cap on what the closure can
+        expel, and comes out of the hot gas (:mod:`~ggah_mod.sectors.icl`), in
+        :meth:`feedback_budget` and in the split of
+        :meth:`~ggah_mod.sectors.ejecta.EjectaSector.split_from_gas` alike.
+        """
+        from .icl import icl_fraction, icl_is_off
+        if icl_is_off(self.icl):
+            return None
+        return icl_fraction(field, self.icl)
 
     def closure_stars(self, field, agn_params, galaxies_params):
         r"""``(f_star_cen, f_star_sat)``, the stellar fractions of the baryon
@@ -1354,17 +1384,20 @@ class HotGasDPM:
                              h=field.cosmo.h, z=field.z, field=field)
                 + agn.mean_mbh_satellites(field, agn_params, everyone))
         m_cold = self._neutral_gas(field, coldgas_params, everyone)
+        f_icl = self.closure_icl(field)
+        m_icl = None if f_icl is None else f_icl * field.m
         if self.budget is not None:
             t = self.budget.terms(field, m_star=m_star, m_bh=m_bh,
                                   energetics=self.energetics,
                                   agn_params=agn_params,
-                                  galaxies_params=everyone, m_cold=m_cold)
+                                  galaxies_params=everyone, m_cold=m_cold,
+                                  m_icl=m_icl)
             return t.f_retained, m_star, m_cold, t.q
         f_ret, q = E.f_retained_energy(field.m, field.z, field.cosmo, m_star, f_b,
                                        m_bh=m_bh, params=self.energetics,
                                        mdef=field.mdef, m_cold=m_cold,
                                        return_ratio=True,
-                                       conc=field.conc)
+                                       conc=field.conc, m_icl=m_icl)
         return f_ret, m_star, m_cold, q
 
     def feedback_terms(self, field, agn_params, galaxies_params,

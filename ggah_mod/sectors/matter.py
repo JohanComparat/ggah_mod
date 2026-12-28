@@ -132,6 +132,17 @@ Without that sector the fraction carries no shape, so ``u_cold`` falls back to
 The effect on :math:`P_{mm}` is small, as the phase is: :math:`2\times10^{-7}`
 at :math:`k = 0.1`, :math:`3.6\times10^{-5}` at 1 and :math:`3.2\times10^{-3}`
 at 10.
+
+The intracluster light
+----------------------
+
+A seventh fraction, :attr:`BaryonSplit.f_icl`, holds the stars bound to the
+halo but to none of its galaxies (:mod:`~ggah_mod.sectors.icl`), and adds
+:math:`f_{\rm ICL}\,\tilde u_{\rm ICL}` to the bracket, with
+:math:`\tilde u_{\rm ICL}` the ``u_icl`` of :func:`matter_weights`
+(:func:`~ggah_mod.sectors.icl.icl_uk`).
+Without it, the default, the split and the weights are the six-part ones, bit
+for bit.
 """
 
 from __future__ import annotations
@@ -182,7 +193,7 @@ def f_collisionless(f_b_cosmic):
 @jax.tree_util.register_pytree_node_class
 @dataclass(frozen=True)
 class BaryonSplit:
-    r"""How one halo's mass divides, in six named parts that sum to one.
+    r"""How one halo's mass divides, in six named parts that sum to one, or seven with the intracluster light.
 
     Built through :meth:`from_retained` or :meth:`from_hot`, never by hand:
     the two differ in which baryon fraction the caller has measured.
@@ -207,6 +218,11 @@ class BaryonSplit:
         Not clipped: a negative value means the halo has been given more
         baryons than exist, which calls for different parameters, and a
         ``maximum`` would also kill the gradient.
+    f_icl : array (NM,) or None
+        Stars bound to the halo but to none of its galaxies
+        (:mod:`~ggah_mod.sectors.icl`), on their own profile.
+        ``None``, the default, is no such component, and every sum and weight
+        is then the six-part one, bit for bit.
     eta_ej : float or None
         The ejection radius :math:`r_{\rm ej}/R_\Delta` the energy closure
         charged for, when the split is the closure's
@@ -221,12 +237,14 @@ class BaryonSplit:
     f_star_sat: jnp.ndarray
     f_cold: jnp.ndarray
     f_ejected: jnp.ndarray
+    f_icl: jnp.ndarray | None = None
     eta_ej: float | None = None
 
     # ----------------------------------------------------------------- pytree
     def tree_flatten(self):
         return ((self.f_collisionless, self.f_hot, self.f_star_cen,
-                 self.f_star_sat, self.f_cold, self.f_ejected), (self.eta_ej,))
+                 self.f_star_sat, self.f_cold, self.f_ejected, self.f_icl),
+                (self.eta_ej,))
 
     @classmethod
     def tree_unflatten(cls, aux, children):
@@ -253,7 +271,7 @@ class BaryonSplit:
     # ----------------------------------------------------------- constructors
     @classmethod
     def from_retained(cls, f_b_cosmic, f_retained, f_star_cen=0.0,
-                      f_star_sat=0.0, f_cold=0.0) -> "BaryonSplit":
+                      f_star_sat=0.0, f_cold=0.0, f_icl=None) -> "BaryonSplit":
         r"""Build the split from the baryon fraction a halo kept.
 
         :func:`~ggah_mod.sectors.energetics.f_retained_energy` predicts this
@@ -263,30 +281,38 @@ class BaryonSplit:
         The hot gas is the remainder,
         :math:`f_{\rm hot} = f_{\rm ret} - f_\star - f_{\rm cold}`, and it goes
         negative, unclipped, if the stars and cold gas exceed what was retained.
+        The intracluster light ``f_icl``, when given, is subtracted with the
+        stars.
         """
         f_b = jnp.asarray(f_b_cosmic)
         f_ret = jnp.atleast_1d(jnp.asarray(f_retained))
         f_cen = jnp.atleast_1d(jnp.asarray(f_star_cen))
         f_sat = jnp.atleast_1d(jnp.asarray(f_star_sat))
         f_c = jnp.atleast_1d(jnp.asarray(f_cold))
+        f_hot = f_ret - f_cen - f_sat - f_c
+        if f_icl is not None:
+            f_icl = jnp.broadcast_to(jnp.atleast_1d(jnp.asarray(f_icl)),
+                                     f_ret.shape)
+            f_hot = f_hot - f_icl
         return cls(f_collisionless=jnp.broadcast_to(f_collisionless(f_b),
                                                     f_ret.shape),
-                   f_hot=f_ret - f_cen - f_sat - f_c,
+                   f_hot=f_hot,
                    f_star_cen=jnp.broadcast_to(f_cen, f_ret.shape),
                    f_star_sat=jnp.broadcast_to(f_sat, f_ret.shape),
                    f_cold=jnp.broadcast_to(f_c, f_ret.shape),
-                   f_ejected=f_b - f_ret)
+                   f_ejected=f_b - f_ret, f_icl=f_icl)
 
     @classmethod
     def from_hot(cls, f_b_cosmic, f_hot, f_star_cen=0.0, f_star_sat=0.0,
-                 f_cold=0.0) -> "BaryonSplit":
+                 f_cold=0.0, f_icl=None) -> "BaryonSplit":
         r"""Build the split from the hot-gas fraction.
 
         The parametrised forms in :mod:`~ggah_mod.sectors.energetics` were
         calibrated against this fraction (FLAMINGO measures a gas fraction, not
         a baryon fraction), and the DPM's own
         :meth:`~ggah_mod.sectors.gas.HotGasDPM.gas_mass` integral returns it.
-        The retained baryons are then :math:`f_{\rm hot} + f_\star + f_{\rm cold}`.
+        The retained baryons are then :math:`f_{\rm hot} + f_\star + f_{\rm cold}`,
+        plus the intracluster light ``f_icl`` when it is given.
 
         The parametrised forms saturate at :math:`f_b^{\rm cosmic}`, which under
         this reading counts the stars once too many: their ceiling should be
@@ -301,25 +327,30 @@ class BaryonSplit:
         f_sat = jnp.atleast_1d(jnp.asarray(f_star_sat))
         f_c = jnp.atleast_1d(jnp.asarray(f_cold))
         f_ret = f_h + f_cen + f_sat + f_c
+        if f_icl is not None:
+            f_icl = jnp.broadcast_to(jnp.atleast_1d(jnp.asarray(f_icl)), f_h.shape)
+            f_ret = f_ret + f_icl
         return cls(f_collisionless=jnp.broadcast_to(f_collisionless(f_b),
                                                     f_h.shape),
                    f_hot=f_h,
                    f_star_cen=jnp.broadcast_to(f_cen, f_h.shape),
                    f_star_sat=jnp.broadcast_to(f_sat, f_h.shape),
                    f_cold=jnp.broadcast_to(f_c, f_h.shape),
-                   f_ejected=f_b - f_ret)
+                   f_ejected=f_b - f_ret, f_icl=f_icl)
 
     # ------------------------------------------------------------- diagnostics
     @property
     def f_baryon(self):
         r""":math:`f_b^{\rm cosmic}`, recovered from the parts that make it."""
-        return (self.f_hot + self.f_star_cen + self.f_star_sat + self.f_cold
-                + self.f_ejected)
+        out = (self.f_hot + self.f_star_cen + self.f_star_sat + self.f_cold
+               + self.f_ejected)
+        return out if self.f_icl is None else out + self.f_icl
 
     @property
     def f_retained(self):
         r"""The baryons still in the halo: everything but :attr:`f_ejected`."""
-        return self.f_hot + self.f_star_cen + self.f_star_sat + self.f_cold
+        out = self.f_hot + self.f_star_cen + self.f_star_sat + self.f_cold
+        return out if self.f_icl is None else out + self.f_icl
 
     def residual(self):
         r""":math:`\sum_i f_i - 1`, which must vanish.
@@ -328,8 +359,9 @@ class BaryonSplit:
         :meth:`MatterField.mass_conservation_residual`, so that the parity
         budget records it as a measured number.
         """
-        return (self.f_collisionless + self.f_hot + self.f_star_cen
-                + self.f_star_sat + self.f_cold + self.f_ejected) - 1.0
+        out = (self.f_collisionless + self.f_hot + self.f_star_cen
+               + self.f_star_sat + self.f_cold + self.f_ejected)
+        return (out if self.f_icl is None else out + self.f_icl) - 1.0
 
     def worst_overdraft(self):
         r""":math:`\max(-f_{\rm ej})`, positive when a halo is overdrawn.
@@ -344,7 +376,7 @@ class BaryonSplit:
 
 def matter_weights(field, split: BaryonSplit, u_gas=None, u_dm=None,
                    u_sat=None, u_ej=None, name="matter", *,
-                   u_cold=None) -> TracerWeights:
+                   u_cold=None, u_icl=None) -> TracerWeights:
     r"""Assemble :math:`W_m(k|M)` from a :class:`BaryonSplit`.
 
     Parameters
@@ -381,6 +413,10 @@ def matter_weights(field, split: BaryonSplit, u_gas=None, u_dm=None,
         are no longer counted inside the gas fraction), and the profile change
         is a separate, opt-in step.
         Pass :func:`~ggah_mod.halos.profiles.ejected_uk` for the physics.
+    u_icl : array (Nk, NM), optional
+        The intracluster light of ``split.f_icl``, read only when the split has
+        one: :func:`~ggah_mod.sectors.icl.icl_uk`.
+        Defaults to ``u_sat``, the stars it was stripped from.
 
     Returns
     -------
@@ -413,6 +449,9 @@ def matter_weights(field, split: BaryonSplit, u_gas=None, u_dm=None,
                                + split.f_hot * u_gas
                                + sat_and_cold
                                + split.f_ejected * u_ej)          # (Nk, NM)
+    if split.f_icl is not None:
+        u_icl = u_sat if u_icl is None else jnp.asarray(u_icl)
+        w_extended = w_extended + m_over_rho * split.f_icl * u_icl
 
     return TracerWeights(w_point=w_point, w_extended=w_extended,
                          norm=jnp.asarray(1.0), discrete=False,
@@ -472,6 +511,7 @@ class MatterField:
                               u_dm=params.get("u_dm"),
                               u_sat=params.get("u_sat"),
                               u_ej=params.get("u_ej"),
+                              u_icl=params.get("u_icl"),
                               u_cold=self._u_cold(field, params, coldgas_params,
                                                   galaxies_params))
 

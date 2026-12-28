@@ -702,7 +702,8 @@ def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
                    params: "EnergeticsParams" = None,
                    log10_eps_agn=_UNSET, eps_radiative=_UNSET, eps_sn=_UNSET,
                    return_fraction=_UNSET, eta_ej=_UNSET,
-                   f_retained_min=_UNSET, mdef=None, m_cold=None, conc=None):
+                   f_retained_min=_UNSET, mdef=None, m_cold=None, conc=None,
+                   m_icl=None):
     r"""``(e_agn, e_sn, e_per_fraction, cap)``: the four inputs of the closure's
     soft saturation, :func:`f_retained_energy` up to the saturation itself.
 
@@ -775,6 +776,9 @@ def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
     f_star = jnp.asarray(m_star) / m
     # Nor can the neutral gas (0.9.5): it is in the discs, not the atmosphere.
     f_cold = 0.0 if m_cold is None else jnp.asarray(m_cold) / m
+    # Nor can the intracluster light (sectors.icl), which is stars.
+    if m_icl is not None:
+        f_cold = f_cold + jnp.asarray(m_icl) / m
     cap = jnp.maximum(f_b_cosmic - f_star - f_cold - f_retained_min, 1e-12)
     return e_agn, e_sn, e_per_fraction, cap
 
@@ -787,7 +791,7 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
                       return_fraction=_UNSET, eta_ej=_UNSET,
                       f_retained_min=_UNSET, mdef=None,
                       return_expelled=False, m_cold=None, return_ratio=False,
-                      conc=None):
+                      conc=None, m_icl=None):
     r"""The baryon fraction a halo kept, predicted from the feedback budget.
 
     This balances the energy to displace baryons against the binding energy,
@@ -865,6 +869,12 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
         discs, so the expelled fraction is capped at the baryons that are
         neither stars nor neutral gas.
         ``None`` caps it at the non-stellar baryons.
+    m_icl : array (NM,) [Msun/h], optional
+        Intracluster light per halo (:func:`~ggah_mod.sectors.icl.icl_fraction`
+        times the halo mass).
+        Stars, so it cannot be expelled and lowers the cap with the neutral
+        gas; it releases no energy here.
+        ``None`` is none.
     return_ratio : bool
         When true, return ``(f_retained, q)`` (or ``(f_retained, f_expelled,
         q)`` with ``return_expelled``), with
@@ -887,9 +897,9 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
     Notes
     -----
     Returns a value in
-    :math:`(f_\star + f_{\rm cold} + f_{\rm retained,min},\
+    :math:`(f_\star + f_{\rm cold} + f_{\rm ICL} + f_{\rm retained,min},\
     f_b^{\rm cosmic}]`, strictly (:math:`f_{\rm cold} = 0` without
-    ``m_cold``): the saturation is exponential, so neither end is ever exactly
+    ``m_cold``, :math:`f_{\rm ICL} = 0` without ``m_icl``): the saturation is exponential, so neither end is ever exactly
     attained and the gradient survives at both.
     Stars cannot be expelled, so the floor sits above the stellar fraction: the
     retained gas is at least :math:`f_{\rm retained,min}`.
@@ -898,7 +908,8 @@ def f_retained_energy(m, z, cosmo, m_star, f_b_cosmic, *,
         m, z, cosmo, m_star, f_b_cosmic, m_bh=m_bh, params=params,
         log10_eps_agn=log10_eps_agn, eps_radiative=eps_radiative,
         eps_sn=eps_sn, return_fraction=return_fraction, eta_ej=eta_ej,
-        f_retained_min=f_retained_min, mdef=mdef, m_cold=m_cold, conc=conc)
+        f_retained_min=f_retained_min, mdef=mdef, m_cold=m_cold, conc=conc,
+        m_icl=m_icl)
     expelled = soft_saturate((e_agn + e_sn) / e_per_fraction, cap)
     retained = f_b_cosmic - expelled
     out = (retained, expelled) if return_expelled else (retained,)
