@@ -1,7 +1,7 @@
 # The energy closure: its AGN coupling and its options
 
 The energy closure of `HotGasDPM.feedback_budget` turns the energy the supernovae and the active nuclei released in a halo into the fraction of its baryons it retains.
-This page gives the default AGN coupling (since version 1.7.0) and the options of the closure: a single coupling, an AGN energy fitted to simulations, a gas shape tied to the energy released, the bound gas cut at $R_\Delta$, and the intracluster light.
+This page gives the default AGN coupling (since version 1.7.0) and the options of the closure: a single coupling, an AGN energy fitted to simulations, a gas shape tied to the energy released, the bound gas cut at $R_\Delta$, the intracluster light, and couplings that change with redshift.
 
 | Option | Switch | Parameters | Default |
 |---|---|---|---|
@@ -10,6 +10,7 @@ This page gives the default AGN coupling (since version 1.7.0) and the options o
 | Gas shape | `HotGasDPM.closure_shape` | `log10_q_shape` | not applied |
 | Bound gas | `HotGasDPM.bound_uk` | none | not applied |
 | Intracluster light | `HotGasDPM(icl=IclParams(...))` | `f_icl`, `f_icl_mslope`, `log10_c_icl_ratio` | none |
+| Couplings in redshift | `EnergeticsParams` | `eps_sn_zslope`, `log10_eps_agn_p_zslope` | 0 |
 
 ## The AGN coupling as a double power law
 
@@ -19,7 +20,7 @@ $$
 \epsilon_{\rm AGN}(M) = \frac{2\epsilon_{\rm p}}{(M/M_{\rm p})^{-a_{\rm lo}} + (M/M_{\rm p})^{-a_{\rm hi}}},
 $$ (eq-eps-dpl)
 
-with $M = M_{200{\rm m}}$ in $h^{-1}{\rm M}_\odot$, held fixed in redshift.
+with $M = M_{200{\rm m}}$ in $h^{-1}{\rm M}_\odot$, fixed in redshift by default (see [](#the-couplings-in-redshift)).
 
 The parameters of `EnergeticsParams`, with their bounds:
 
@@ -104,7 +105,25 @@ In the matter field it sits on an NFW profile of concentration $10^{x}c(M)$, wit
 
 The light is off by default, and every output is then unchanged bit for bit.
 In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted at $z = 0$ to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9, Jet and fgas$-8\sigma$ asks for $f_{\rm icl} = 0.012$–$0.015$ with a slope of $-0.06$ to $-0.02$, and leaves the concentration unconstrained.
-A default awaits a fit to published stellar fractions of groups and clusters that include the intracluster light.
+Fitted to the twelve groups and clusters of {cite:t}`GonzalezSivanandamZabludoff_2013ApJ...778...14G`, with 60 per cent of their BCG+ICL light taken as the light the closure's central does not count, the light asks for $f_{\rm icl} = 0.027$–$0.042$ and a slope of $-0.63$ to $-0.66$ (ggah_cal scripts/150), two to four times below what FLAMINGO asks for at $10^{14.5}\,h^{-1}{\rm M}_\odot$.
+Those data start at $M_{500{\rm c}} = 0.95\times10^{14}\,{\rm M}_\odot$, and measurements of groups define the light by a surface-brightness cut, not as the light the photometry of the central misses, so they do not constrain it below $10^{14}$; the default stays zero.
+
+## The couplings in redshift
+
+The supernova coupling and the AGN coupling at its break may change with redshift at fixed halo mass (`coupling_at_redshift`):
+
+$$
+p(z) = p + s_p\log_{10}(1+z),
+$$ (eq-coupling-z)
+
+held inside the box of $p$, with $p$ = `eps_sn` or `log10_eps_agn_p` and $s_p$ = `eps_sn_zslope` or `log10_eps_agn_p_zslope`.
+The closure reads them at the redshift of the field, and the history ({py:mod}`ggah_mod.sectors.history`) reads the AGN slope at each node's redshift.
+Both slopes are 0 by default, and every output is then unchanged bit for bit.
+
+In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted from $z = 0$ to 2 to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9 gives $\chi^2 = 375$ for 283 points with these slopes and that of $\eta_{\rm ej}$, against 2157 without.
+The slope of $\epsilon_{\rm SN}$ is negative in all seven simulations fitted, from $-0.09$ to $-3$.
+That of $\log\epsilon_{\rm p}$ is $-0.57$ in L1_m9 and $-0.63$ in BAHAMAS $10^{7.8}$ K, and $+0.60$ to $+0.85$ in FLAMINGO Jet and fgas$-8\sigma$ and in cosmo-OWLS $10^{8.5}$ and $10^{8.7}$ K.
+The slopes are therefore nuisances to marginalise, with no default other than zero.
 
 ## Related pages
 

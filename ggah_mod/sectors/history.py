@@ -100,7 +100,8 @@ from ..cosmology.background import SEC_PER_GYR, cosmic_time, dt_dz
 from ..cosmology.parameters import Cosmology
 from ..halos.accretion import accretion_rate_on_track
 from ..halos.mass_definitions import parse_mass_def, translate_mass
-from .energetics import ERG_PER_MSUN_KMS2, eps_agn_dpl, v_delta_squared
+from .energetics import (ERG_PER_MSUN_KMS2, coupling_at_redshift, eps_agn_dpl,
+                         v_delta_squared)
 from .params import Flat, Gaussian, Param, SectorParams, sector_params
 
 __all__ = ["HistoryParams", "HistoryTerms", "AccretionHistory",
@@ -412,7 +413,11 @@ class AccretionHistory:
             if budget.qso_coupling == "constant":
                 p_qso = jnp.power(10.0, budget.log10_eps_qso) * lbol
             else:
-                p_qso = eps_agn_dpl(mi, energetics.log10_eps_agn_p,
+                # the coupling at the node's redshift (its slope, 0 by default)
+                p_qso = eps_agn_dpl(mi, coupling_at_redshift(
+                                        energetics.log10_eps_agn_p,
+                                        energetics.log10_eps_agn_p_zslope, zi,
+                                        "log10_eps_agn_p"),
                                     energetics.log10_m_eps_p,
                                     energetics.a_eps_lo,
                                     energetics.a_eps_hi) * lbol

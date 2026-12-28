@@ -19,9 +19,21 @@ The docstring of `obscured_fraction` names `f_thick` among the coefficients the 
 `icl=` without the closure is refused.
 FLAMINGO's haloes of $10^{12.5}$ to $10^{14.5}\,h^{-1}M_\odot$ hold 0.032 to 0.017 of their mass in stars within $R_{\rm 200m}$ at $z = 0$ (L1_m9), against 0.020 to 0.007 for the closure fitted to it, which counts the central galaxy and the satellites only.
 In ggah_cal's hydrodynamical validation (scripts/147) the closure fitted at $z = 0$ to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9, Jet and fgas$-8\sigma$ asks for $f_{\rm icl} = 0.012$–$0.015$ with a slope of $-0.06$ to $-0.02$, and leaves the concentration unconstrained; the $\chi^2$ falls from 217, 270 and 113 without the light to 46, 33 and 84 with it and the stellar fractions (L1_m9, Jet, fgas$-8\sigma$), and $S(k)$ is fitted to 0.9, 0.9 and 0.4 per cent rms.
-A default awaits a fit to published stellar fractions of groups and clusters that include the intracluster light.
+Fitted to the twelve groups and clusters of Gonzalez et al. (2013), with 60 per cent of their BCG+ICL light taken as the light the closure's central does not count, the light asks for $f_{\rm icl} = 0.027$–$0.042$ and a slope of $-0.63$ to $-0.66$ (ggah_cal scripts/150, $\chi^2 = 42$ for 10 degrees of freedom), so at $10^{14.5}\,h^{-1}M_\odot$ it is two to four times below what FLAMINGO asks for.
+The data start at $M_{500c} = 0.95\times10^{14}\,M_\odot$, and measurements of groups define the light by a surface-brightness cut (0.05–0.13 of the light within 300 kpc in HSC groups, Canepa et al. 2025), not as the light the photometry of the central misses, so they constrain neither the amplitude nor the slope below $10^{14}$.
+The default stays $f_{\rm icl} = 0$.
 At ggah_mod's default coupling the closure is near its cap at $10^{13}$–$10^{14}\,h^{-1}M_\odot$, so there the light lowers the expelled gas instead: with $f_{\rm icl} = 0.013$ the hot gas stays at 0.011–0.012 of the halo mass, above the floor `f_retained_min`.
 `tests/test_icl.py` checks the form and its gradient, the profile, the arithmetic of the seventh fraction, the weights bit for bit without light and their mass conservation with it, and, on the closure, a zero amplitude bit for bit, the energy ratio unchanged, the retained fraction raised by at most the light, and the hot gas of the split equal to that of the budget and of the mass view.
+
+### The couplings of the closure in redshift
+
+**`EnergeticsParams` gains `eps_sn_zslope` and `log10_eps_agn_p_zslope`, the slopes in $\log_{10}(1+z)$ of the supernova coupling and of the AGN coupling at its break, $p(z) = p + s\log_{10}(1+z)$ held in the box of $p$ (`energetics.coupling_at_redshift`, through `sectors.evolution.evolve_in_redshift`); 0 by default, and every output is then unchanged, bit for bit.**
+The closure reads them at the redshift of the field, and the history of `sectors.history` reads the AGN slope at each node's redshift.
+The box of both is $(-3, 3)$.
+In ggah_cal's hydrodynamical validation (scripts/147), the closure fitted from $z = 0$ to 2 to the matter suppression, the gas power spectra and the gas and stellar fractions of FLAMINGO L1_m9 lowers its $\chi^2$ from 2157 to 375 for 283 points with these two slopes and that of $\eta_{\rm ej}$, and FLAMINGO Jet and fgas$-8\sigma$ from 2060 to 521 and from 4032 to 905.
+The slope of $\epsilon_{\rm SN}$ is negative in all seven simulations fitted ($-0.09$ to $-3$); that of $\log\epsilon_{\rm p}$ is $-0.57$ and $-0.63$ in L1_m9 and BAHAMAS $10^{7.8}$ K and $+0.60$ to $+0.85$ in Jet, fgas$-8\sigma$ and cosmo-OWLS $10^{8.5}$ and $10^{8.7}$ K.
+The slopes are nuisances to marginalise, with no default other than zero.
+`tests/test_coupling_zslope.py` checks the defaults, the closure bit for bit at zero slope, no change at $z = 0$, the equivalence with the coupling moved by $s\log_{10}2$ at $z = 1$, the clip at the edge of the box and the gradients.
 
 ### The dark-matter-only reference of the suppression puts the central's stars on the dark matter
 

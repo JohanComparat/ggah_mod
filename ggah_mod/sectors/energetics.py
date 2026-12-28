@@ -109,7 +109,7 @@ __all__ = [
     "C2_KMS2", "RETURN_FRACTION", "EnergeticsParams",
     "e_agn_soltan", "e_supernova", "binding_energy", "binding_bracket",
     "BINDING_PROFILES", "CLOSURE_REFIT_137N", "LOG10_M_ETA_EJ", "eta_ej_of_mass",
-    "eta_ej_field",
+    "eta_ej_field", "coupling_at_redshift",
 ]
 
 
@@ -614,6 +614,36 @@ def eta_ej_field(field, params: "EnergeticsParams" = None):
                           field.mdef, field.conc)
 
 
+def coupling_at_redshift(value, zslope, z, name):
+    r"""A coupling of :class:`EnergeticsParams` at redshift ``z``, from its value at
+    :math:`z = 0` and its slope ``<name>_zslope``.
+
+    .. math::
+
+        p(z) = p + s\,\log_{10}(1+z),
+
+    held inside the box of ``name``
+    (:func:`~ggah_mod.sectors.evolution.evolve_in_redshift`).
+    A slope that is the float 0 returns ``value`` itself, untouched, so every output
+    at the defaults is that of the coupling alone.
+
+    Parameters
+    ----------
+    value : float or array
+        The coupling at :math:`z = 0`: ``eps_sn`` or ``log10_eps_agn_p``.
+    zslope : float
+        :math:`s`, per unit :math:`\log_{10}(1+z)`; 0 is no change with redshift.
+    z : float or array
+        Redshift.
+    name : str
+        The parameter's name in :class:`EnergeticsParams`, whose box holds the result.
+    """
+    if not isinstance(zslope, jax.core.Tracer) and float(zslope) == 0.0:
+        return value
+    from .evolution import evolve_in_redshift
+    return evolve_in_redshift(value, zslope, z, EnergeticsParams._PARAMS[name].bounds)
+
+
 #: The binding-energy forms of :func:`binding_bracket`
 #: (``EnergeticsParams.binding``).
 BINDING_PROFILES = ("point", "nfw_shell", "nfw")
@@ -715,6 +745,8 @@ def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
     log10_eps_agn = p.log10_eps_agn if log10_eps_agn is _UNSET else log10_eps_agn
     eps_radiative = p.eps_radiative if eps_radiative is _UNSET else eps_radiative
     eps_sn = p.eps_sn if eps_sn is _UNSET else eps_sn
+    # The slopes in redshift of the couplings (0 by default: the value itself).
+    eps_sn = coupling_at_redshift(eps_sn, p.eps_sn_zslope, z, "eps_sn")
     return_fraction = (p.return_fraction if return_fraction is _UNSET
                        else return_fraction)
     eta_ej = p.eta_ej if eta_ej is _UNSET else eta_ej
@@ -749,7 +781,10 @@ def _closure_terms(m, z, cosmo, m_star, f_b_cosmic, *, m_bh=None,
                 "an integrated history.")
         # m_bh is physical Msun; m, m_star and so E_bind and E_SN are Msun/h.
         if p.agn_energy == "eps_dpl":
-            e_agn = (eps_agn_dpl(m_fit, p.log10_eps_agn_p, p.log10_m_eps_p,
+            log10_eps_p = coupling_at_redshift(p.log10_eps_agn_p,
+                                               p.log10_eps_agn_p_zslope, z,
+                                               "log10_eps_agn_p")
+            e_agn = (eps_agn_dpl(m_fit, log10_eps_p, p.log10_m_eps_p,
                                  p.a_eps_lo, p.a_eps_hi)
                      * e_agn_soltan(jnp.asarray(m_bh) * cosmo.h, 0.0,
                                     eps_radiative))
@@ -1056,6 +1091,7 @@ class EnergeticsParams(SectorParams):
     # -- the two couplings the section exists to make measurable -------------
     log10_eps_agn: float = -2.0
     eps_sn: float = 0.0286
+    eps_sn_zslope: float = 0.0
     # -- the AGN channel's conversion factor ---------------------------------
     eps_radiative: float = 0.1
     # -- the supernova channel ------------------------------------------------
@@ -1080,6 +1116,7 @@ class EnergeticsParams(SectorParams):
     log10_m_eps_p: float = 13.281
     a_eps_lo: float = 1.405
     a_eps_hi: float = 0.404
+    log10_eps_agn_p_zslope: float = 0.0
     # -- the shape of the hot gas against the energy released -----------------
     log10_q_shape: float = -2.5
     agn_energy: str = "eps_dpl"
@@ -1125,6 +1162,20 @@ class EnergeticsParams(SectorParams):
             "2021; Li & Bryan 2020), which a constant cannot follow. The range "
             "is deliberately not imposed, for the same reason as "
             "log10_eps_agn", "definitional"),
+        "eps_sn_zslope": Param(
+            0.0, (-3.0, 3.0), Flat(), "per unit log10(1+z)",
+            "the slope in log10(1+z) of the supernova coupling, eps_sn(z) = eps_sn "
+            "+ s log10(1+z), held in the box of eps_sn "
+            "(sectors.evolution.evolve_in_redshift), read at the redshift of the "
+            "field by the closure. Zero is a coupling that does not change with "
+            "redshift, and every output is then that of eps_sn alone. The closure fitted to the matter and gas power "
+            "spectra of FLAMINGO L1_m9 from z = 0 to 2 asks for -0.36 (eps_sn falls "
+            "from 0.16 at z = 0 to 0.05 at z = 1), and the same slope fitted to six "
+            "other simulations with redshift-resolved suppression gives -0.09 to "
+            "the edge of the box, -3 (ggah_cal scripts/147, local families i7x1 X9 "
+            "and X11). It is negative in all seven, so the supernova term weakens "
+            "with redshift at fixed halo mass in every simulation tested; its size "
+            "differs between them. The box is that of the fits", "physical"),
         "eps_radiative": Param(
             0.1, (0.01, 0.4), Flat(), "",
             "the radiative efficiency of accretion, L = eps_r * Mdot c^2. "
@@ -1248,6 +1299,22 @@ class EnergeticsParams(SectorParams):
             "the slope of log eps_AGN against log M above the break of "
             "eps_agn_dpl: 0.39 (0.23-0.51) marginalised; a single power law "
             "over every mass is rejected (chi2 54.7 for 15 masses)", "physical"),
+        "log10_eps_agn_p_zslope": Param(
+            0.0, (-3.0, 3.0), Flat(), "per unit log10(1+z)",
+            "the slope in log10(1+z) of the AGN coupling at its break, "
+            "log10_eps_agn_p(z) = log10_eps_agn_p + s log10(1+z), held in the box "
+            "of log10_eps_agn_p (sectors.evolution.evolve_in_redshift), read at the "
+            "redshift of the field by the closure and at each node by the history. "
+            "Zero is a coupling that does not change with redshift, and every "
+            "output is then that of log10_eps_agn_p alone. The closure fitted to "
+            "the matter and gas power spectra of FLAMINGO L1_m9 from z = 0 to 2 "
+            "asks for -0.57, and the same slope fitted to six other simulations "
+            "with redshift-resolved suppression gives -0.63 (BAHAMAS 10^7.8 K), "
+            "-0.04 (10^8.0 K) and +0.60 to +0.85 (FLAMINGO Jet and fgas-8sigma, "
+            "cosmo-OWLS 10^8.5 and 10^8.7 K) (ggah_cal scripts/147, local families "
+            "i7x1 X9 and X11). Its sign differs between simulations, so it is a "
+            "nuisance to marginalise, with no preferred value. The box is that of "
+            "the fits", "physical"),
         "log10_q_shape": Param(
             -2.5, (-5.0, 1.0), Flat(), "",
             "log10 of q_0 of HotGasDPM.closure_shape: where the energy released, "
