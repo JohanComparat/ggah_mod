@@ -287,30 +287,39 @@ def mean_electron_density(cosmo, f_e=1.0):
     return rho_b_cgs / (MU_E * M_PROTON_G)
 
 
-def dispersion_measure(z, chi, cosmo, f_e=1.0, name="dm") -> RadialKernel:
-    r"""The DM window, for :math:`C_\ell^{\rm DM\,\times\,anything}`.
+def dispersion_measure(z, chi, cosmo, *, name="dm") -> RadialKernel:
+    r"""The DM window, for :math:`C_\ell^{\rm DM\,\times\,anything}` against the ``electrons`` tracer.
 
-    .. math::  W_{\rm DM}(\chi) = \bar n_{e,0}\,(1+z)\,\frac{1}{a_{\rm pc}}
+    .. math::  W_{\rm DM}(\chi) = A\,(1+z)\,\frac{1}{a_{\rm pc}}
 
-    i.e. the integrand of :func:`mean_dispersion_measure` written against
-    :math:`d\chi` rather than :math:`dz`, so that
-    :math:`\int W\,d\chi = \langle{\rm DM}\rangle`.  Crossed with the
-    ``electrons`` tracer of :mod:`~ggah_mod.spectra.tracers` it gives the
-    fluctuating part, the DM--galaxy cross-correlation that FLIMFLAM and its
-    successors measure, which localises the missing baryons rather than
-    counting them.
+    with :math:`A` of :func:`electrons_per_mass_density`.
+    The ``electrons`` tracer of :mod:`~ggah_mod.spectra.tracers` weights each halo by the
+    mass of its free electrons' gas, the hot gas it holds and the gas it expelled, so
+    :math:`P_{eX}` carries the electron *mass* density; :math:`A` turns it into the
+    electron number density of the dispersion measure, and
+    :math:`\int W\,\bar\rho_e\,d\chi = \langle{\rm DM}\rangle` for a mean electron mass
+    density :math:`\bar\rho_e = f_e\Omega_b\rho_{c,0}` (:func:`mean_dispersion_measure`).
+    The :math:`(1+z)` is that of the Macquart relation: :math:`(1+z)^3` in density,
+    :math:`(1+z)^{-1}` in path and :math:`(1+z)^{-1}` for the observed frequency.
 
-    **Not normalised.**  :func:`number_counts` divides by its own integral
-    because a redshift distribution is a probability density; this kernel's
-    amplitude is the physical electron density, the quantity the census
-    predicts.
+    The electrons outside the resolved haloes, the diffuse intergalactic medium and the
+    WHIM, enter the tracer through the two-halo counterterm of
+    :mod:`~ggah_mod.spectra.counterterm` (``two_halo_consistency="linear_deficit"``): a
+    component of bias one with no one-halo term, the diffuse gas following the linear
+    density field of the halo model of Fedeli (2014, JCAP 04, 028).
+    The nonlinear structure of the WHIM in filaments is not in the halo model.
+
+    Crossed with a galaxy sample this is the DM--galaxy cross-correlation that FLIMFLAM
+    and its successors measure, which localises the missing baryons rather than counting
+    them.
+    Before this version the window was :math:`\bar n_{e,0}(1+z)/a_{\rm pc}`, which against
+    the mass-weighted tracer made the spectra :math:`\bar\rho_e\sim10^{10}` too large.
     """
     z = jnp.asarray(z)
-    n_e0 = mean_electron_density(cosmo, f_e)
     # dchi is comoving Mpc/h; the electron density is comoving cm^-3, so the
     # length conversion carries h as well as Mpc -> pc.
     per_mpc_h = C.MPC_CM / cosmo.h / PC_CM
-    w = n_e0 * (1.0 + z) * per_mpc_h
+    w = electrons_per_mass_density(cosmo) * (1.0 + z) * per_mpc_h
     return RadialKernel(z, jnp.asarray(chi), w, name)
 
 

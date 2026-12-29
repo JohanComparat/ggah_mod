@@ -96,24 +96,24 @@ class TestTheDispersionMeasure:
         got = float(mean_dispersion_measure(1.0, PLANCK18, 0.9434)[0])
         assert got == pytest.approx(want, rel=1e-4)
 
-    def test_the_kernel_integrates_to_the_mean(self):
-        """`int W dchi = <DM>`: the kernel is the same integral against dchi
-        rather than dz, so the two cannot disagree without one of the unit
-        chains being wrong."""
+    def test_the_kernel_times_the_mean_electron_mass_is_the_mean(self):
+        """`int W rho_e dchi = <DM>`: the window turns the electron mass density of the
+        tracer into the number density of the Macquart relation, so with the mean electron
+        mass density the two integrals cannot disagree without one unit chain being wrong."""
+        from ggah_mod.cosmology import constants as CC
         z, chi = limber_grid(PLANCK18, z_max=1.0, n=2048)
-        w = dispersion_measure(z, chi, PLANCK18, 0.9434).w
-        got = float(jnp.trapezoid(w, chi))
+        w = dispersion_measure(z, chi, PLANCK18).w
+        rho_e = 0.9434 * PLANCK18.Omega_b * CC.RHO_CRIT0
+        got = float(jnp.trapezoid(w * rho_e, chi))
         want = float(mean_dispersion_measure(1.0, PLANCK18, 0.9434)[0])
         assert got == pytest.approx(want, rel=2e-3)
 
-    def test_the_kernel_is_not_normalised(self, ):
-        """Unlike `number_counts`.  Its amplitude *is* the physical electron
-        density, which is the quantity the census predicts; normalising would
-        discard it."""
-        z, chi = limber_grid(PLANCK18, z_max=1.0, n=256)
-        a = dispersion_measure(z, chi, PLANCK18, 0.5).w
-        b = dispersion_measure(z, chi, PLANCK18, 1.0).w
-        assert float(jnp.max(b / a)) == pytest.approx(2.0, rel=1e-12)
+    def test_the_kernel_does_not_count_the_electrons(self):
+        """The tracer carries the electrons; the window only converts their mass to a
+        number, so it takes no electron fraction and refuses one passed by position."""
+        z, chi = limber_grid(PLANCK18, z_max=1.0, n=64)
+        with pytest.raises(TypeError):
+            dispersion_measure(z, chi, PLANCK18, 0.5)
 
 
 class TestTheBaryonicSuppression:

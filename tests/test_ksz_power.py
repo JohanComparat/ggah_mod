@@ -64,3 +64,29 @@ def test_differentiable_in_the_cosmology(pk):
         return K.velocity_rms(0.5, dataclasses.replace(PLANCK18, Omega_m=om), pk)[0]
     g = float(jax.grad(v)(float(PLANCK18.Omega_m)))
     assert np.isfinite(g) and g != 0.0
+
+
+def test_the_window_turns_the_tracer_into_electron_numbers(pk):
+    """At k = 0.1 h/Mpc, W_DM^2 P_ee is the square of the mean electron number density times
+    P_mm, up to the electrons the stars and cold gas took (f_e^2 between 0.8 and 1)."""
+    import ggah_mod.spectra as SP
+    from ggah_mod import DIFFERENTIABLE
+    from ggah_mod.halos.field import make_field
+    from ggah_mod.sectors import DpmParams, EjectaSector, HotGasDPM, MatterField
+    from ggah_mod.sectors import sham as SH
+
+    field = make_field(PLANCK18, DIFFERENTIABLE, pk, z=0.0)
+    lm = jnp.log10(field.m)
+    fstar = jnp.power(10.0, SH.mstar_from_mh_zu15(lm, 12.10, 10.31, 0.33, 0.42, 1.21)) / field.m
+    gas = HotGasDPM(backend=DIFFERENTIABLE)
+    split = EjectaSector.split_from_gas(field, gas, DpmParams(), f_star_cen=fstar)
+    sectors = {"gas": gas, "ejecta": EjectaSector(), "matter": MatterField()}
+    params = {"gas": DpmParams(), "ejecta": {"split": split}, "matter": {"split": split}}
+    opts = SP.PkOptions(two_halo_spectrum="cb", two_halo_consistency="linear_deficit")
+    ee = np.asarray(SP.spectrum(field, "electrons", "electrons", sectors, params, options=opts).total)
+    mm = np.asarray(SP.spectrum(field, "matter", "matter", sectors, params, options=opts).total)
+    i = int(np.argmin(np.abs(np.asarray(field.k) - 0.1)))
+    w = float(K.dispersion_measure(jnp.array([0.0]), jnp.array([1.0]), PLANCK18).w[0])
+    want = float(K.mean_electron_density(PLANCK18, 1.0)) * C.MPC_CM / PLANCK18.h / K.PC_CM
+    f_e2 = w ** 2 * ee[i] / (want ** 2 * mm[i])
+    assert 0.8 < f_e2 < 1.0

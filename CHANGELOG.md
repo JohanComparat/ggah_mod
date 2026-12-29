@@ -11,6 +11,14 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The dispersion-measure window converts the electron mass of the tracer
+
+**`observables.kernels.dispersion_measure` is $A(1+z)/a_{\rm pc}$, with $A$ of `electrons_per_mass_density`, in place of $\bar n_{e,0}(1+z)/a_{\rm pc}$, and no longer takes `f_e`; every spectrum with the DM window changes.**
+The `electrons` tracer weights each halo by the mass of its hot and expelled gas, so the old window made every DM cross-spectrum $\bar\rho_e \sim 10^{10}$ times too large; its tests checked that the plan resolves and that $\int W\,d\chi = \langle{\rm DM}\rangle$, which held for the window alone.
+Now $\int W\bar\rho_e\,d\chi = \langle{\rm DM}\rangle$, and at $k = 0.1\,h\,{\rm Mpc}^{-1}$, $W^2P_{ee} = f_e^2[\bar n_{e,0}/a_{\rm pc}]^2P_{mm}$ with $f_e^2$ between 0.8 and 1 (`tests/test_ksz_power.py`).
+The electrons outside the resolved haloes enter through the two-halo counterterm, a component of bias one, the diffuse gas of Fedeli (2014); the filaments of the WHIM are not modelled.
+`mean_dispersion_measure` is unchanged.
+
 ### Magnitudes of centrals from their star-formation history
 
 **The new module `sectors.photometry` gives the rest-frame AB magnitudes and mass-to-light ratios of the mean central of each halo from its star-formation history (`CentralPhotometry` on an `SfhTrack`), through DSPS with the FSPS SSPs, the DSPS mass–metallicity relation and no dust, in any `speclite` filter, shifted to a redshift as $^{0.1}r$ (`band`); the SSP file is read from `$GGAH_DSPS_SSP` or `~/.cache/ggah_mod/dsps/` (`ssp_path`, `load_ssp`); DSPS and `speclite` are optional; no existing output changes.**

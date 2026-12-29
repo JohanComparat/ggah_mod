@@ -399,7 +399,9 @@ class TestDispersionMeasure:
         assert dm == pytest.approx(n_e0 * hubble_pc * 1e-3, rel=2e-3)
         z, chi = OB.limber_grid(PLANCK18, z_max=1.0, n=400, backend=B)
         w = OB.dispersion_measure(z, chi, PLANCK18)
-        integral = float(np.trapezoid(np.asarray(w.w), np.asarray(chi)))
+        from ggah_mod.cosmology import constants as CC
+        rho_e = PLANCK18.Omega_b * CC.RHO_CRIT0
+        integral = float(np.trapezoid(np.asarray(w.w) * rho_e, np.asarray(chi)))
         assert integral == pytest.approx(
             float(OB.mean_dispersion_measure(1.0, PLANCK18)[0]), rel=2e-3)
 
