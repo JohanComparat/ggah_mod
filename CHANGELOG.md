@@ -80,15 +80,25 @@ The closure's coupling refitted with the time free gives $\log_{10}(t_{\rm ret}/
 The box of `log10_m_eps_p` starts at 10 instead of 12, where the refits put the break.
 `tests/test_history.py` checks that the default time is the free-fall time at every mass, and `tests/test_closure_refit.py` that the memory set gives back the DPM's hot gas at it.
 
+### The closure's coupling defaults are its refit at the run-137n black holes
+
+**The defaults of `EnergeticsParams` (and of `eps_agn_dpl`) are `CLOSURE_REFIT_137N["snapshot"]`: `eps_sn` 0.0388, `log10_eps_agn_p` −2.967, `log10_m_eps_p` 12.0, `a_eps_lo` 8.0 and `a_eps_hi` 0.643, in place of the 1.7.0 set (0.0286, −1.104, 13.281, 1.405, 0.404); every output of a gas sector built with `feedback="closure"` changes, and nothing else.**
+At the black holes of the run-137n AGN defaults the 1.7.0 set released 0.6–0.86 dex too much energy above $10^{13}\,h^{-1}M_\odot$: it fits the binding energy of the baryons the census does not hold with $\chi^2 = 1627$ for 15 masses, against 9.9 for the refit, and the closure kept 0.17 of the DPM's hot gas at $10^{14}$.
+With the refit, `closure_profile_ratio` is 1.05, 0.97 and 2.15 at $z$ = 0, 0.2 and 1.
+Against the gas fractions within $R_{500c}$ of Lovisari et al. (2015, 2020) and Mantz et al. (2016), with the hydrostatic masses corrected by $1-b = 0.8$, the closure gives $\chi^2 = 32.0$ for 10 points, and the 1.7.0 set at these black holes 1190.
+Without refitting, the refit predicts the suppression of 18 of 23 hydrodynamical simulations better than the 1.7.0 set and the sets of the other timings (total $\chi^2$ 34318 against 126070 for the 1.7.0 set; ggah_cal `validation`, family i7_r3).
+The coupling is a step at $10^{12}\,h^{-1}M_\odot$ (`a_eps_lo` on the upper edge of its range).
+The tests of the soft saturation at $10^{11}$ and the 1.7.7 goldens of `tests/test_budget.py` pass the 1.7.0 set explicitly; the docstring of `closure_profile_ratio` and the closure-options page give the new numbers.
+
 ### The closure's coupling at the run-137n black holes
 
-**`energetics.CLOSURE_REFIT_137N` gives the AGN coupling of the energy closure refitted at the black holes of the run-137n AGN defaults, one set per timing of the energy; passed explicitly, the defaults unchanged.**
+**`energetics.CLOSURE_REFIT_137N` gives the AGN coupling of the energy closure refitted at the black holes of the run-137n AGN defaults, one set per timing of the energy; the `"snapshot"` set is now the default (see the next section).**
 At the run-137n defaults the black holes release 0.6–0.85 dex more energy from $10^{13}$ to $10^{14.5}\,h^{-1}M_\odot$ than the 1.7.0 coupling was fitted on, and the closure keeps 0.17 of the DPM's hot gas at $10^{14}$ and $z = 0.1$.
 Each set fits the 1.7.0 data at today's black holes (ggah_cal `scripts/142_closure_coupling_refit.py`): $\chi^2$ = 9.9, 14.1 and 8.2 for 15 masses at the timings `"snapshot"`, `"history"` and `"memory"`.
 At the snapshot the coupling switches on at $10^{12}\,h^{-1}M_\odot$; along the history it falls with mass, as $M^{-1}$ (`"history"`) or $M^{-2.6}$ above $10^{12}$ (`"memory"`).
 A shift of every black-hole mass, a coupling in black-hole mass, and the black hole's halo term freed under the AGN fit's posterior do not fit better than the snapshot set ($\chi^2$ 9.9, 53 and 7.4).
 With each set at its timing the closure holds 0.9–1.07 of the DPM's hot gas from $10^{13.5}$ to $10^{14.5}$ at $z \le 0.3$, and implies $\gamma_n$ = 2.1–2.4 and $\gamma_P$ = 2.8–3.1 to $z = 1$ (ggah_cal `scripts/141_gas_zexponents_closure.py`), against the DPM's free 4.9 and 6.0, so that at $z = 1$ the closure holds 0.40–0.49 of the DPM's hot gas.
-`tests/test_closure_refit.py` checks each set against the DPM at $z = 0.1$ and that the defaults are those of 1.7.0.
+`tests/test_closure_refit.py` checks each set against the DPM at $z = 0.1$ and that the `"snapshot"` set is the default.
 
 ### The quenching of centrals by the AGN energy
 

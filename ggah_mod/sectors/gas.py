@@ -1537,7 +1537,8 @@ class HotGasDPM:
         The two differ by this one number, the same at every mass by
         construction.
         It compares the X-ray level with the energy budget: at the default
-        parameters it is 0.99 at z = 0, 0.90 at z = 0.2 and 1.93 at z = 1.
+        parameters it is 1.05 at z = 0, 0.97 at z = 0.2 and 2.15 at z = 1
+        (Planck 2018, a field from 1e12 to 1e15.5 h^-1 Msun).
         """
         a = self._feedback_amplitude(field, params, agn_params,
                                      galaxies_params, coldgas_params,

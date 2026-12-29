@@ -36,10 +36,9 @@ def test_the_memory_set_is_fitted_at_the_free_fall_time():
     np.testing.assert_allclose(10.0 ** LOG10_T_FF, np.pi / (2.0 * np.sqrt(2.0)), rtol=1e-14)
 
 
-def test_the_defaults_are_unchanged():
+def test_the_snapshot_set_is_the_default():
     e = EnergeticsParams()
-    assert (e.log10_eps_agn_p, e.log10_m_eps_p, e.a_eps_lo, e.a_eps_hi, e.eps_sn) == (
-        -1.104, 13.281, 1.405, 0.404, 0.0286)
+    assert {k: getattr(e, k) for k in CLOSURE_REFIT_137N["snapshot"]} == CLOSURE_REFIT_137N["snapshot"]
 
 
 @pytest.mark.parametrize("timing", ["snapshot", "history", "memory"])

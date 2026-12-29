@@ -82,13 +82,16 @@ class TestTheNullSettingIs177:
                                       np.asarray(ref.w_extended))
 
     def test_the_closure_matches_the_released_1_7_7_numbers(self, sectors):
-        """Goldens computed with the 1.7.7 tag (8a3585e) on this field."""
+        """Goldens computed with the 1.7.7 tag (8a3585e) on this field, at its coupling (1.7.0)."""
         from ggah_mod.cosmology.power import make_pk
         from ggah_mod.halos.field import make_field
+        from ggah_mod.sectors.energetics import EnergeticsParams
         field = make_field(PLANCK18, DIFFERENTIABLE, make_pk("emu_pk"), z=0.2)
         agn, gal, ap, gp = sectors
+        coupling_170 = EnergeticsParams(eps_sn=0.0286, log10_eps_agn_p=-1.104,
+                                        log10_m_eps_p=13.281, a_eps_lo=1.405, a_eps_hi=0.404)
         g = G.HotGasDPM(backend=DIFFERENTIABLE, feedback="closure", agn=agn,
-                        galaxies=gal, budget=B.ChannelBudget())
+                        galaxies=gal, budget=B.ChannelBudget(), energetics=coupling_170)
         idx = [0, 32, 64, 96, 128, 160, 192, 224, 255]
         hot = np.asarray(g.feedback_budget(field, G.DpmParams(), ap, gp))[idx]
         golden = [0.15331204034386975, 0.07547724935076999,

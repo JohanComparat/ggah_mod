@@ -6,7 +6,7 @@ This page gives the default AGN coupling (since version 1.7.0) and the options o
 | Option | Switch | Parameters | Default |
 |---|---|---|---|
 | AGN energy | `EnergeticsParams.agn_energy` | `"eps_dpl"`: `log10_eps_agn_p`, `log10_m_eps_p`, `a_eps_lo`, `a_eps_hi`; `"soltan"`: `log10_eps_agn`; `"dpl"`: `log10_e_agn_p`, `log10_m_agn_p`, `a_agn_lo`, `a_agn_hi` | `"eps_dpl"` |
-| Supernova coupling | `EnergeticsParams.eps_sn` | | 0.0286 |
+| Supernova coupling | `EnergeticsParams.eps_sn` | | 0.0388 |
 | Gas shape | `HotGasDPM.closure_shape` | `log10_q_shape` | not applied |
 | Bound gas | `HotGasDPM.bound_uk` | none | not applied |
 | Intracluster light | `HotGasDPM(icl=IclParams(...))` | `f_icl`, `f_icl_mslope`, `log10_c_icl_ratio` | none |
@@ -27,10 +27,11 @@ The parameters of `EnergeticsParams`, with their bounds:
 ```{include} _generated/params_energetics.md
 ```
 
-The coupling is 0.0024, 0.042, 0.26 and 0.76 at $10^{12}$, $10^{13}$, $10^{14}$ and $10^{15}\,h^{-1}{\rm M}_\odot$.
-The defaults are the joint fit of $\epsilon_{\rm SN}$ and $\epsilon_{\rm AGN}(M)$ to the energy that expels, through the closure's soft saturation and at $\eta_{\rm ej} = 2$, the baryons that the hot-gas profile within $R_\Delta$, the stars and the neutral gas do not hold, from $10^{11.5}$ to $10^{15}\,h^{-1}{\rm M}_\odot$ at $z = 0$.
-The fit is `energy_budget.py` of the technical paper; a power law in mass gives $\chi^2 = 54.7$ for 15 masses, this form 2.5.
-Against the gas fractions within $R_{500{\rm c}}$ of Lovisari et al. (2015, 2020) and Mantz et al. (2016), the closure at the defaults gives $\chi^2 = 32.2$ for 10 points, against 94.3 for version 1.6.0.
+The coupling is $1.1\times10^{-3}$, 0.0095, 0.042 and 0.18 at $10^{12}$, $10^{13}$, $10^{14}$ and $10^{15}\,h^{-1}{\rm M}_\odot$, and a step at $10^{12}$: $a_{\rm lo}$ sits on the upper edge of its range, and below the break the black holes couple nothing.
+The defaults are the joint fit of $\epsilon_{\rm SN}$ and $\epsilon_{\rm AGN}(M)$ to the energy that expels, through the closure's soft saturation and at $\eta_{\rm ej} = 2$, the baryons that the hot-gas profile within $R_\Delta$, the stars and the neutral gas do not hold, from $10^{11.5}$ to $10^{15}\,h^{-1}{\rm M}_\odot$ at $z = 0$, at the black holes of the AGN sector's defaults and with the energy released at the observation (`CLOSURE_REFIT_137N["snapshot"]`, `ggah_cal` scripts/142).
+The fit gives $\chi^2 = 9.9$ for 15 masses; the coupling of version 1.7.0, fitted to the same data at the earlier black holes ($\chi^2 = 2.5$, `energy_budget.py` of the technical paper), gives 1627 at these.
+Against the gas fractions within $R_{500{\rm c}}$ of Lovisari et al. (2015, 2020) and Mantz et al. (2016), with the hydrostatic masses of Lovisari et al. corrected by $1 - b = 0.8$, the closure at the defaults gives $\chi^2 = 32.0$ for 10 points, and the coupling of version 1.7.0 at these black holes 1190.
+Without refitting, the defaults predict the suppression of the matter power spectrum of 18 of 23 hydrodynamical simulations better than the coupling of version 1.7.0 and the sets fitted at the other timings (`ggah_cal` validation, family i7_r3).
 
 The closure of version 1.6.0, one coupling $\epsilon_{\rm AGN} = 0.010$ with $\epsilon_{\rm SN} = 0.1$, is `EnergeticsParams(agn_energy="soltan", eps_sn=0.1)`.
 In the default mode `f_retained_energy` refuses a `log10_eps_agn` that is passed, set or traced.

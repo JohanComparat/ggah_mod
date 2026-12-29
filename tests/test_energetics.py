@@ -34,6 +34,11 @@ F_B = PLANCK18.Omega_b / PLANCK18.Omega_m
 ZM15 = (12.10, 10.31, 0.33, 0.42, 1.21)
 
 
+#: The 1.7.0 coupling, on at every mass: the tests of the saturation at 1e11 need a coupling
+#: there, and the default (the run-137n refit) is a step at 1e12.
+COUPLING_170 = dict(eps_sn=0.0286, log10_eps_agn_p=-1.104, log10_m_eps_p=13.281,
+                    a_eps_lo=1.405, a_eps_hi=0.404)
+
 @pytest.fixture(scope="module")
 def field():
     return make_field(PLANCK18, DIFFERENTIABLE, AnalyticPk(), z=0.0,
@@ -635,7 +640,8 @@ def test_the_retained_floor_is_in_halo_mass_units_not_a_fraction_of_f_b():
     for floor in (0.01, 0.02, 0.05):
         ret = float(E.f_retained_energy(
             jnp.asarray([1e11]), 0.0, PLANCK18, jnp.asarray([f_star * 1e11]),
-            f_b, m_bh=jnp.asarray([1e12]), f_retained_min=floor)[0])
+            f_b, m_bh=jnp.asarray([1e12]), f_retained_min=floor,
+            params=E.EnergeticsParams().replace(**COUPLING_170))[0])
         # Stars cannot be expelled, so the floor sits on top of them.
         assert ret == pytest.approx(floor + f_star, rel=1e-9), \
             "the floor is in halo-mass units"
@@ -656,7 +662,8 @@ def test_stars_cannot_be_expelled():
     f_star = jnp.asarray([0.0, 0.01, 0.05, 0.12])
     ret = np.asarray(E.f_retained_energy(m, 0.0, PLANCK18, f_star * m, f_b,
                                          m_bh=jnp.full(4, 1e12),
-                                         f_retained_min=0.01))
+                                         f_retained_min=0.01,
+                                         params=E.EnergeticsParams().replace(**COUPLING_170)))
     assert np.allclose(ret, np.asarray(f_star) + 0.01, rtol=1e-9)
     assert np.all(ret - np.asarray(f_star) > 0.0)
 
@@ -754,8 +761,9 @@ class TestAgnCouplingDpl:
     def test_the_slopes_far_from_the_break(self):
         lm = jnp.array([8.0, 8.1, 18.0, 18.1])
         e = np.log10(np.asarray(E.eps_agn_dpl(10.0 ** lm)))
-        assert (e[1] - e[0]) / 0.1 == pytest.approx(1.405, rel=1e-4)
-        assert (e[3] - e[2]) / 0.1 == pytest.approx(0.404, rel=1e-4)
+        p = E.EnergeticsParams()
+        assert (e[1] - e[0]) / 0.1 == pytest.approx(p.a_eps_lo, rel=1e-4)
+        assert (e[3] - e[2]) / 0.1 == pytest.approx(p.a_eps_hi, rel=1e-4)
 
     def test_the_default_is_the_coupling_times_the_black_hole_energy(self, field):
         m_star = 1e-2 * field.m
