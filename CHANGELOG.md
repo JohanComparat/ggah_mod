@@ -11,6 +11,14 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The kinetic SZ power
+
+**`observables.kernels.kinetic_sz` is the window of the late-time kSZ power against the `electrons` tracer, $W = \sigma_T A(1+z)^2e^{-\tau_{\rm reion}}v_{\rm rms}/(\sqrt3c)$, with `velocity_rms` the linear three-dimensional rms velocity, `electrons_per_mass_density` the factor $A$ from the electron mass density of the tracer to the electron number density, and `TAU_REION` = 0.0544; new functions, no existing output changes.**
+Each line-of-sight component of the momentum carries a third of $v_{\rm rms}^2$ (Hu 2000); the kSZ of reionisation is not included.
+$v_{\rm rms}$ is 534 km/s at $z = 0$ and 482 km/s at $z = 1$.
+At the defaults (the DPM gas and the ejecta of `split_from_gas`, Planck 2018, redshift nodes to $z = 4.9$), $D_{3000} = 3.5\,\mu{\rm K}^2$, 42 per cent of it from $z > 3$, against $3.0 \pm 1.0$ for the total kSZ of SPT (Reichardt et al. 2021); with the DPM's redshift exponents self-similar ($\gamma_n = 2$, $\gamma_P = 8/3$) it is $2.7\,\mu{\rm K}^2$, and $D_{8000}$ falls from 8.2 to 2.7 (ggah_cal scripts/153).
+`tests/test_ksz_power.py` checks the velocity integral, its value today, the conversion against `mean_electron_density`, the window and a gradient in $\Omega_m$.
+
 ### Count rates in an instrument's bands
 
 **`sectors.cooling.ResponseCooling` (`make_cooling("apec_response", area=...)`) gives the APEC photon emissivity folded with an effective area in any observer-frame band, $\Lambda_c$ in photons cm$^5$ s$^{-1}$, with a differentiable cross-calibration factor `xcal`; `BAND_SETS` and `band_set` name the band sets of the surveys (`erass_soft_15`, fifteen bands of 100 eV over 0.5–2 keV, and `archive_hard_4`, four bands over 2–10 keV); no existing output changes.**

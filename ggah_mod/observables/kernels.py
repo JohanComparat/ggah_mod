@@ -42,7 +42,8 @@ from ..cosmology.background import transverse_distance
 __all__ = ["RadialKernel", "limber_grid", "number_counts",
            "lensing_efficiency", "cmb_lensing", "thermal_sz", "Z_STAR",
            "dispersion_measure", "mean_dispersion_measure",
-           "mean_electron_density", "PC_CM"]
+           "mean_electron_density", "PC_CM", "velocity_rms", "kinetic_sz",
+           "TAU_REION", "electrons_per_mass_density"]
 
 #: Redshift of last scattering, for the CMB lensing kernel.  Planck 2018.
 Z_STAR = 1089.92
@@ -310,4 +311,87 @@ def dispersion_measure(z, chi, cosmo, f_e=1.0, name="dm") -> RadialKernel:
     # length conversion carries h as well as Mpc -> pc.
     per_mpc_h = C.MPC_CM / cosmo.h / PC_CM
     w = n_e0 * (1.0 + z) * per_mpc_h
+    return RadialKernel(z, jnp.asarray(chi), w, name)
+
+
+# =========================================================================
+# The free electrons in motion: kinetic SZ
+# =========================================================================
+
+#: Optical depth to reionisation (Planck 2018, TT,TE,EE+lowE+lensing).  The kSZ of
+#: the electrons after reionisation is damped by :math:`e^{-\tau}` on its way to us.
+TAU_REION = 0.0544
+
+
+def velocity_rms(z, cosmo, pk, k_min: float = 1e-4, k_max: float = 10.0, n: int = 512):
+    r"""The linear rms peculiar velocity :math:`v_{\rm rms}(z)` [km/s], three-dimensional.
+
+    .. math::
+
+        v_{\rm rms}^2(z) = \bigl(a H f\bigr)^2 \int \frac{dk}{2\pi^2}\,P_{\rm lin}(k, z)
+
+    with :math:`f` the growth rate of :func:`~ggah_mod.cosmology.growth.growth_rate` and
+    :math:`P_{\rm lin}` the matter spectrum of the backend ``pk`` (:math:`k` in
+    :math:`h\,{\rm Mpc}^{-1}` from ``k_min`` to ``k_max``, ``n`` nodes in :math:`\ln k`).
+    At :math:`z = 0` and Planck 2018 it is 534 km/s (308 km/s per component), and 482 km/s
+    at :math:`z = 1`.
+    """
+    from ..cosmology.growth import growth_rate
+
+    z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+    k = jnp.geomspace(k_min, k_max, int(n))
+    p = jnp.stack([jnp.asarray(pk.pk(k, zi, cosmo)).reshape(-1) for zi in z])
+    integral = jnp.trapezoid(p * k[None, :], jnp.log(k), axis=-1) / (2.0 * jnp.pi ** 2)
+    f = jnp.atleast_1d(growth_rate(z, cosmo, pk))
+    a_h = 100.0 * background.hubble_e(z, cosmo) / (1.0 + z)     # km/s per Mpc/h
+    return a_h * f * jnp.sqrt(integral)
+
+
+def electrons_per_mass_density(cosmo):
+    r"""The free-electron density per unit electron mass density, [cm^-3] per [:math:`h^2 M_\odot\,{\rm Mpc}^{-3}`].
+
+    .. math::  A = \frac{M_\odot\,h^2}{{\rm Mpc}^3\,\mu_e m_p}
+
+    The ``electrons`` tracer of :mod:`~ggah_mod.spectra.tracers` weights each halo by
+    the mass of its free electrons' gas, so :math:`P_{ee}` is the power of the comoving
+    electron mass density, in :math:`(h^{-1}M_\odot)^2(h^{-1}{\rm Mpc})^{-3}` (0.93 times
+    :math:`\bar\rho_b^2 P_{mm}` at :math:`k = 0.1\,h\,{\rm Mpc}^{-1}`, with stars and
+    cold gas removed); :math:`A` turns it into the comoving electron number density.
+    :math:`A\,\Omega_b\rho_{c,0}` is :func:`mean_electron_density` at :math:`f_e = 1`.
+    """
+    from ..sectors.gas import M_PROTON_G, M_SUN_G, MU_E
+
+    return cosmo.h ** 2 * M_SUN_G / C.MPC_CM ** 3 / (MU_E * M_PROTON_G)
+
+
+def kinetic_sz(z, chi, cosmo, pk, tau_reion: float = TAU_REION,
+               name: str = "ksz") -> RadialKernel:
+    r"""The window of the late-time kinetic SZ power, for :math:`C_\ell^{\rm kSZ}`.
+
+    .. math::
+
+        W_{\rm kSZ}(\chi) = \sigma_T\,A\,(1+z)^2\,e^{-\tau_{\rm reion}}\,
+            \frac{v_{\rm rms}(z)}{\sqrt3\,c}
+
+    with :math:`A` of :func:`electrons_per_mass_density`, against the ``electrons``
+    tracer, so that :math:`C_\ell^{\rm kSZ} = \int d\chi\,W_{\rm kSZ}^2\,
+    P_{ee}(\ell/\chi)/\chi^2` is :math:`\langle(\Delta T/T)^2\rangle`, dimensionless.
+    The temperature is :math:`\Delta T/T = -\sigma_T\int dl\,n_e\,v_r/c`; the proper
+    density goes as :math:`(1+z)^3` and the proper path as :math:`(1+z)^{-1}`, hence
+    :math:`(1+z)^2`.
+    The momentum field is taken as the electron field moving with the linear velocity,
+    each line-of-sight component carrying a third of :math:`v_{\rm rms}^2`
+    (:func:`velocity_rms`): the approximation of Hu (2000, ApJ 529, 12) for the
+    nonlinear regime, which Shaw et al. (2012, ApJ 756, 15) compare with the full
+    momentum power of simulations.
+    It drops the kSZ of reionisation (patchy) and the large-scale Ostriker--Vishniac
+    term, and it is not normalised: the electron content is that of the tracer.
+    """
+    from ..sectors.gas import SIGMA_T_CM2
+
+    z = jnp.asarray(z)
+    cm_per_mpc_h = C.MPC_CM / cosmo.h
+    v_over_c = velocity_rms(z, cosmo, pk) / C.C_KM_S
+    w = (SIGMA_T_CM2 * electrons_per_mass_density(cosmo) * (1.0 + z) ** 2
+         * jnp.exp(-tau_reion) * cm_per_mpc_h * v_over_c / jnp.sqrt(3.0))
     return RadialKernel(z, jnp.asarray(chi), w, name)

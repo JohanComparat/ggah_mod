@@ -31,9 +31,9 @@ warn_work_in_progress(__name__)
 
 from .beams import gaussian, king
 from .kernels import (
-    RadialKernel, cmb_lensing, dispersion_measure, lensing_efficiency,
-    limber_grid, mean_dispersion_measure, mean_electron_density,
-    number_counts, thermal_sz,
+    RadialKernel, cmb_lensing, dispersion_measure, electrons_per_mass_density,
+    kinetic_sz, lensing_efficiency, limber_grid, mean_dispersion_measure,
+    mean_electron_density, number_counts, thermal_sz, velocity_rms,
 )
 from .limber import c_ell, limber_k
 from .spec import (
@@ -65,7 +65,8 @@ __all__ = [
     "cmb_lensing", "thermal_sz", "c_ell", "limber_k",
     "sigma_electrons", "tau_ksz",
     "dispersion_measure", "mean_dispersion_measure",
-    "mean_electron_density",
+    "mean_electron_density", "kinetic_sz", "velocity_rms",
+    "electrons_per_mass_density",
     "gaussian", "king",
     # the declarative spec
     "Statistic", "Wp", "DeltaSigma", "Xi", "TauKsz", "Cl", "WTheta",

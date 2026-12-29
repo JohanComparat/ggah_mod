@@ -119,8 +119,14 @@ Lensing is the matter field under a kernel, not a tracer of its own:
 | {py:func}`~ggah_mod.observables.kernels.cmb_lensing` | $\tfrac32\Omega_{\rm m}(H_0/c)^2\chi(1+z)(\chi_\star - \chi)/\chi_\star$ |
 | {py:func}`~ggah_mod.observables.kernels.thermal_sz` | $1$, the $\sigma_{\rm T}/m_{\rm e}c^2$ being in the pressure tracer |
 | {py:func}`~ggah_mod.observables.kernels.dispersion_measure` | $\bar n_{\rm e,0}(1+z)$, after {cite:t}`MacquartProchaskaMcQuinn_2020Natur.581..391M` |
+| {py:func}`~ggah_mod.observables.kernels.kinetic_sz` | $\sigma_{\rm T}A(1+z)^2e^{-\tau_{\rm reion}}v_{\rm rms}(z)/(\sqrt3\,c)$, against the `electrons` tracer |
 
 $\Omega_{\rm m}$ includes the neutrinos.
+
+The kinetic SZ power of the electrons after reionisation takes the electron field as moving with the linear velocity, each line-of-sight component carrying a third of $v_{\rm rms}^2 = (aHf)^2\int P_{\rm lin}\,{\rm d}k/2\pi^2$ ({py:func}`~ggah_mod.observables.kernels.velocity_rms`), the approximation of Hu (2000) in the nonlinear regime.
+The `electrons` tracer weights each halo by the mass of its free electrons, so $P_{ee}$ is the power of the electron mass density, and $A = M_\odot h^2/({\rm Mpc}^3\mu_{\rm e}m_{\rm p})$ ({py:func}`~ggah_mod.observables.kernels.electrons_per_mass_density`) turns it into the electron number density.
+At the defaults, with the DPM gas and the ejecta of `EjectaSector.split_from_gas`, Planck 2018 and the redshift nodes to $z = 4.9$ (the range of `emu_pk`), $D_{3000} = 3.5\,\mu{\rm K}^2$, 42 per cent of it from $z > 3$; with the DPM's redshift exponents held at the self-similar $\gamma_n = 2$, $\gamma_P = 8/3$, it is $2.7\,\mu{\rm K}^2$.
+The kSZ of reionisation itself is not included.
 {py:func}`~ggah_mod.observables.kernels.limber_grid` gives the redshift and distance nodes, linear in $z$.
 
 ### Beams
