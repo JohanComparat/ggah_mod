@@ -74,7 +74,8 @@ from ..numerics import hermite as _hermite, lin_weights
 __all__ = ["lambda_powerlaw", "ApecCooling", "ApecCoolingWide", "BandCooling",
            "load", "load_band", "build", "build_wide", "build_band",
            "make_cooling", "COOLING", "NH_OVER_NE", "DATA", "WIDE_TABLE",
-           "N_E", "E_RANGE", "band_table_path"]
+           "N_E", "E_RANGE", "band_table_path", "ResponseCooling", "BAND_SETS",
+           "band_set", "KEV_ERG"]
 
 DATA = pathlib.Path(__file__).resolve().parents[1] / "data" / "apec"
 
@@ -531,6 +532,10 @@ class BandCooling:
         return jnp.log10(jnp.maximum(
             jnp.power(10.0, self._logtot) * share, 1e-300))
 
+    def _nodes(self, le_lo, le_hi, one_z, z_obs):
+        """``log10 Lambda`` at every node for the rest-frame band; a subclass weights it."""
+        return self._band_nodes(le_lo, le_hi)
+
     @staticmethod
     def _slopes_along_t(lt_grid, y):
         r"""Monotone Hermite slopes along axis 0, in JAX.
@@ -582,7 +587,7 @@ class BandCooling:
         le_lo = jnp.log10(jnp.asarray(e_lo) * one_z)
         le_hi = jnp.log10(jnp.asarray(e_hi) * one_z)
 
-        lgb = self._band_nodes(le_lo, le_hi)
+        lgb = self._nodes(le_lo, le_hi, one_z, self.z_obs if z_obs is None else z_obs)
         slopes = self._slopes_along_t(self._lt, lgb)
 
         # Monotone cubic in log T, linear in log Z, on the nodes `ApecCooling`
@@ -609,6 +614,122 @@ class BandCooling:
         one_z = 1.0 + float(self.z_obs if z_obs is None else z_obs)
         return (self.e_range[0] <= float(e_lo) * one_z
                 and float(e_hi) * one_z <= self.e_range[1])
+
+
+#: One keV in erg.
+KEV_ERG = 1.602176634e-9
+
+#: Band sets of the surveys, (E_min, E_max) in keV as observed: fifteen bands of 100 eV over
+#: 0.5--2 keV (eRASS:5), and four bands over 2--10 keV for the archives (XMM-Newton, Chandra).
+BAND_SETS = {
+    "erass_soft_15": tuple((round(0.5 + 0.1 * i, 1), round(0.6 + 0.1 * i, 1)) for i in range(15)),
+    "archive_hard_4": ((2.0, 3.0), (3.0, 4.5), (4.5, 7.0), (7.0, 10.0)),
+}
+
+
+def band_set(name: str):
+    """The bands of the set ``name`` of :data:`BAND_SETS`, as observed, in keV."""
+    if name not in BAND_SETS:
+        raise ValueError(f"unknown band set {name!r}; expected one of {sorted(BAND_SETS)}")
+    return BAND_SETS[name]
+
+
+class ResponseCooling(BandCooling):
+    r"""The photon emissivity folded with an effective area, in any observer-frame band.
+
+    .. math::
+
+        \Lambda_c(T, Z) = x_{\rm cal}\,\frac{n_H}{n_e}
+            \int_{E_1(1+z)}^{E_2(1+z)} A\!\left(\frac{E}{1+z}\right)
+            \frac{1}{E}\,\frac{d\Lambda_{\rm APEC}}{dE}\,dE
+            \quad [{\rm photons\ cm^5\ s^{-1}}],
+
+    with :math:`E` the rest-frame energy, :math:`A` the effective area at the observed
+    energy and :math:`x_{\rm cal}` a cross-calibration factor (1 by default).
+    With this cooling, :meth:`~ggah_mod.sectors.gas.HotGasDPM.x_ray_luminosity` returns
+    :math:`L_c = \int n_e^2\Lambda_c\,dV` [photons cm^2 s^-1], and the count rate of the
+    halo is :math:`(1+z)\,L_c/(4\pi D_L^2)` [counts s^-1].
+
+    ``area`` is ``(energies, areas)``: the observed energies in keV, increasing, and the
+    effective area in cm^2 there (an ARF's bin centres and ``SPECRESP``); it is zero
+    outside them.
+    The spectrum is the band table of :class:`BandCooling`: the energy flux of each of its
+    :data:`N_E` bins becomes photons at the bin's mean energy (in log), and a bin cut by
+    a band edge counts in proportion to its overlap in :math:`\log E`, so
+    :math:`\Lambda_c` is continuous in the band edges and in :math:`z`.
+    The nodes are then interpolated as in :class:`BandCooling`.
+    ``xcal`` may be traced, as may ``z_obs`` and the band edges.
+    """
+
+    name = "apec_response"
+
+    def __init__(self, area, table=None, nh_over_ne: float = NH_OVER_NE,
+                 band=(0.5, 2.0), z_obs=0.0, xcal=1.0):
+        super().__init__(table=table, nh_over_ne=nh_over_ne, band=band, z_obs=z_obs)
+        e_a, a = (np.asarray(v, dtype=np.float64) for v in area)
+        if e_a.ndim != 1 or e_a.shape != a.shape or np.any(np.diff(e_a) <= 0.0):
+            raise ValueError("area must be (energies, areas): two 1-d arrays of the same "
+                             "length, the energies increasing")
+        self._le_area = jnp.asarray(np.log10(e_a))
+        self._area = jnp.asarray(a)
+        le = np.asarray(self._le)
+        upper = np.asarray(self._upper)
+        total = np.power(10.0, np.asarray(self._logtot))
+        flux = total[:, :, None] * (upper[:, :, :-1] - upper[:, :, 1:])
+        lec = 0.5 * (le[:-1] + le[1:])
+        #: Photons per bin, cm^3 s^-1, on the (T, Z, E) grid.
+        self._photons_np = flux / (np.power(10.0, lec) * KEV_ERG)
+        self._photons = jnp.asarray(self._photons_np)
+        self._lec_np, self._lec = lec, jnp.asarray(lec)
+        self._le_area_np, self._area_np = np.log10(e_a), a
+        self._cum_cache = {}
+        self.xcal = xcal
+
+    def _cum_np(self, z_obs: float):
+        """The area-weighted photons summed over energy at a concrete redshift, cached."""
+        key = float(z_obs)
+        cum = self._cum_cache.get(key)
+        if cum is None:
+            area = np.interp(self._lec_np - np.log10(1.0 + key), self._le_area_np, self._area_np,
+                             left=0.0, right=0.0)
+            c = np.cumsum(self._photons_np * area, axis=-1)
+            cum = jnp.asarray(np.concatenate([np.zeros_like(c[..., :1]), c], axis=-1))
+            self._cum_cache[key] = cum
+        return cum
+
+    def _nodes(self, le_lo, le_hi, one_z, z_obs):
+        r"""``log10 Lambda_c`` at every node, the area read at each bin's observed energy.
+
+        The area-weighted photons are summed cumulatively over energy and the sum is read at
+        the band edges, linearly in :math:`\log E` inside a bin.
+        The sum depends on the redshift alone: at a concrete ``z_obs`` it is built once with
+        numpy and kept, so every band and every call at that redshift reads it; at a traced
+        ``z_obs`` it is formed in JAX.
+        """
+        if isinstance(z_obs, jax.core.Tracer):
+            area = jnp.interp(self._lec - jnp.log10(one_z), self._le_area, self._area,
+                              left=0.0, right=0.0)
+            cum = jnp.cumsum(self._photons * area, axis=-1)
+            cum = jnp.concatenate([jnp.zeros_like(cum[..., :1]), cum], axis=-1)
+        else:
+            cum = self._cum_np(z_obs)
+
+        def at(le):
+            m, c = lin_weights(le, self._le)
+            return (1.0 - c) * cum[..., m] + c * cum[..., m + 1]
+
+        lam = at(le_hi) - at(le_lo)
+        return jnp.log10(jnp.maximum(lam, 1e-300))
+
+    def __call__(self, kt_kev, z_metal, nh_over_ne=None, z_obs=None, band=None, xcal=None):
+        r""":math:`\Lambda_c(T, Z)` [photons cm^5 s^-1] over the band, so :math:`n_e^2\Lambda_c` is the count emissivity.
+
+        ``xcal`` defaults to the value given at construction; see :class:`BandCooling`
+        for the other arguments.
+        """
+        x = self.xcal if xcal is None else xcal
+        return x * super().__call__(kt_kev, z_metal, nh_over_ne=nh_over_ne, z_obs=z_obs,
+                                    band=band)
 
 
 @functools.lru_cache(maxsize=1)
@@ -674,7 +795,8 @@ def build_band(out=None, n_t=64, kt_min=0.08, kt_max=30.0,
 #: Cooling functions.  ``apec`` is a class because it owns a table; the
 #: power law is a free function.  Selected by name and never substituted.
 COOLING = {"apec": ApecCooling, "apec_wide": ApecCoolingWide,
-           "apec_band": BandCooling, "powerlaw": lambda_powerlaw}
+           "apec_band": BandCooling, "apec_response": ResponseCooling,
+           "powerlaw": lambda_powerlaw}
 
 
 def make_cooling(name: str = "apec", **kw):
@@ -688,7 +810,7 @@ def make_cooling(name: str = "apec", **kw):
     if key not in COOLING:
         raise ValueError(f"unknown cooling function {name!r}; expected one of "
                          f"{sorted(COOLING)}")
-    if key in ("apec", "apec_wide", "apec_band"):
+    if key in ("apec", "apec_wide", "apec_band", "apec_response"):
         return COOLING[key](**kw)
     return lambda_powerlaw
 

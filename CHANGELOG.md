@@ -11,6 +11,15 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Count rates in an instrument's bands
+
+**`sectors.cooling.ResponseCooling` (`make_cooling("apec_response", area=...)`) gives the APEC photon emissivity folded with an effective area in any observer-frame band, $\Lambda_c$ in photons cm$^5$ s$^{-1}$, with a differentiable cross-calibration factor `xcal`; `BAND_SETS` and `band_set` name the band sets of the surveys (`erass_soft_15`, fifteen bands of 100 eV over 0.5–2 keV, and `archive_hard_4`, four bands over 2–10 keV); no existing output changes.**
+It reads the band table of `BandCooling`, which now forms its nodes through a `_nodes` hook, bit for bit as before.
+At a concrete redshift the area-weighted cumulative spectrum is built once with numpy and kept, so fifteen bands for $10^4$ haloes take 2 ms on a CPU; at a traced redshift it is formed in JAX, and the two routes agree to $10^{-11}$.
+With `HotGasDPM`, `x_ray_luminosity` then returns the photon luminosity $L_c$, and the count rate of a halo is $(1+z)L_c/(4\pi D_L^2)$.
+Folded with the eROSITA survey ARF, its count rates follow `soxs` to $8.5\times10^{-4}$ (median) and $1.4\times10^{-2}$ at most over the fifteen bands, $z = 0.05$–1 and $kT = 0.5$–8 keV (ggah_cal scripts/152).
+`tests/test_response_cooling.py` checks the band sets, the photon count of `soxs` with a flat area, the scaling with the area and `xcal`, the sum of the fifteen bands, the gradients, the two routes and `BandCooling` through the hook.
+
 ### The intracluster light
 
 **The new module `sectors.icl` adds the stars bound to a group or cluster but to none of its galaxies: `IclParams` (`f_icl`, `f_icl_mslope`, `log10_c_icl_ratio`), the fraction $f_{\rm ICL}(M) = f_{\rm icl}(M_{\rm 200m}/10^{13}\,h^{-1}M_\odot)^{s}$ turned off below $10^{12}\,h^{-1}M_\odot$ (`icl_fraction`), and its NFW profile of concentration $10^{x}c(M)$ (`icl_uk`); it is off by default, where every output is unchanged bit for bit.**

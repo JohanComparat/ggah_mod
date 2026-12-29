@@ -116,6 +116,17 @@ APEC is tabulated once on a $(\log T, \log Z)$ grid, built with `soxs`, and inte
 
 `apec` and `apec_wide` are the rest-frame $0.5$–$2$ keV band, the second clamped at a lower temperature; their tables ship with the package.
 `apec_band` takes any band in the observer's frame and its table is built once, with `python -m ggah_mod.sectors.cooling --band` (it needs `soxs`), and raises until then.
+`apec_response` ({py:class}`~ggah_mod.sectors.cooling.ResponseCooling`) reads the same table and folds the photon spectrum with an instrument's effective area, given as `area=(energies, areas)` in keV and ${\rm cm^2}$ as observed:
+
+$$
+\Lambda_c(kT, Z) = x_{\rm cal}\,\frac{n_{\rm H}}{n_{\rm e}}\int_{E_1(1+z)}^{E_2(1+z)} A\!\left(\frac{E}{1+z}\right)\frac{1}{E}\,\frac{{\rm d}\Lambda_{\rm APEC}}{{\rm d}E}\,{\rm d}E,
+$$ (eq-count-emissivity)
+
+in ${\rm photons\,cm^5\,s^{-1}}$, with $x_{\rm cal}$ a cross-calibration factor, one by default and differentiable.
+With it, $L_X^{\rm gas}$ of Eq. {eq}`eq-gas-integrals` is a photon luminosity $L_c$ in ${\rm photons\,cm^2\,s^{-1}}$, and the count rate of a halo is $(1+z)\,L_c/(4\pi D_L^2)$.
+`BAND_SETS` names the bands of the surveys: `erass_soft_15`, fifteen bands of 100 eV over 0.5–2 keV, and `archive_hard_4`, four bands over 2–10 keV.
+Folded with the eROSITA survey response, its count rates follow those of `soxs` to 0.09 per cent (median) in these fifteen bands, from $z = 0.05$ to 1 and $kT = 0.5$ to 8 keV, and to 1.4 per cent at most, for a plasma of 0.5 keV dominated by its lines (`ggah_cal` scripts/152).
+At a fixed redshift, fifteen bands for $10^4$ haloes take 2 ms on a CPU.
 The power law is a bolometric, bremsstrahlung-like null test; the sector never falls back to it.
 
 ## Integrated quantities

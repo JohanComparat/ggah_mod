@@ -123,5 +123,6 @@ COOLING = {
     "apec": ("SmithBrickhouseLiedahl_2001ApJ...556L..91S",),
     "apec_wide": ("SmithBrickhouseLiedahl_2001ApJ...556L..91S",),
     "apec_band": ("SmithBrickhouseLiedahl_2001ApJ...556L..91S",),
+    "apec_response": ("SmithBrickhouseLiedahl_2001ApJ...556L..91S",),
     "powerlaw": (),
 }
