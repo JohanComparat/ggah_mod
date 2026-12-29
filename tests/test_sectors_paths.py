@@ -93,6 +93,9 @@ SECTORS_NUMPY_ALLOWED: dict[str, str] = {
         "construction: the area-weighted cumulative spectrum at a concrete "
         "redshift, built once per redshift and kept numpy; a traced redshift "
         "takes the jnp branch of `_nodes`",
+    "photometry.band":
+        "construction: the speclite filter curve, read once per band and "
+        "redshift shift and cached; the magnitudes are formed in jnp",
     "cooling._wide_grid":
         "table I/O: the temperature nodes `cooling.build_wide` regenerates "
         "the wide table on; nothing on the traced path calls it",

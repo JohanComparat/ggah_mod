@@ -11,6 +11,14 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Magnitudes of centrals from their star-formation history
+
+**The new module `sectors.photometry` gives the rest-frame AB magnitudes and mass-to-light ratios of the mean central of each halo from its star-formation history (`CentralPhotometry` on an `SfhTrack`), through DSPS with the FSPS SSPs, the DSPS mass–metallicity relation and no dust, in any `speclite` filter, shifted to a redshift as $^{0.1}r$ (`band`); the SSP file is read from `$GGAH_DSPS_SSP` or `~/.cache/ggah_mod/dsps/` (`ssp_path`, `load_ssp`); DSPS and `speclite` are optional; no existing output changes.**
+At $z = 0.1$ the mean central of a $10^{12}\,h^{-1}M_\odot$ halo has $M_{^{0.1}r} = -21.1$ and $\log_{10}(M_*/L_{^{0.1}r}) = 0.2$.
+The mean histories keep forming stars, so their $g - r$ is 0.49; cut 3 Gyr before the observation it is 0.96.
+With the stellar-mass function of the galaxy sector, its quenched fraction at fixed stellar mass and the two histories, the $^{0.1}r$ luminosity function follows Blanton et al. (2003) to 0.68–1.11 from $M - 5\log h = -17$ to $-21$, for a cut 2 to 5 Gyr before the observation, and exceeds it by 1.8–2.2 at $-22$ and about 50 at $-23$, the exponential cut-off of the Schechter fit against the most massive end of the stellar-mass function (ggah_cal scripts/154).
+`tests/test_photometry.py` checks the shifted band, the luminosity, the linearity of the light in the rate, the colour and mass-to-light ratio of a quenched galaxy, and the message for a missing SSP file.
+
 ### The kinetic SZ power
 
 **`observables.kernels.kinetic_sz` is the window of the late-time kSZ power against the `electrons` tracer, $W = \sigma_T A(1+z)^2e^{-\tau_{\rm reion}}v_{\rm rms}/(\sqrt3c)$, with `velocity_rms` the linear three-dimensional rms velocity, `electrons_per_mass_density` the factor $A$ from the electron mass density of the tracer to the electron number density, and `TAU_REION` = 0.0544; new functions, no existing output changes.**
