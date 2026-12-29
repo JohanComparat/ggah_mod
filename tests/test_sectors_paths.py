@@ -86,6 +86,13 @@ SECTORS_NUMPY_ALLOWED: dict[str, str] = {
     "cooling.build_band":
         "table I/O: regenerates the band table from APEC, the accurate path "
         "by definition",
+    "cooling.ResponseCooling.__init__":
+        "construction: the photons per energy bin of the band table and the "
+        "effective area, once per instance and before anything is traced",
+    "cooling.ResponseCooling._cum_np":
+        "construction: the area-weighted cumulative spectrum at a concrete "
+        "redshift, built once per redshift and kept numpy; a traced redshift "
+        "takes the jnp branch of `_nodes`",
     "cooling._wide_grid":
         "table I/O: the temperature nodes `cooling.build_wide` regenerates "
         "the wide table on; nothing on the traced path calls it",

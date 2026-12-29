@@ -693,9 +693,11 @@ class ResponseCooling(BandCooling):
             area = np.interp(self._lec_np - np.log10(1.0 + key), self._le_area_np, self._area_np,
                              left=0.0, right=0.0)
             c = np.cumsum(self._photons_np * area, axis=-1)
-            cum = jnp.asarray(np.concatenate([np.zeros_like(c[..., :1]), c], axis=-1))
+            # Kept numpy, for the reason `load` gives: a jnp array cached during a trace
+            # would carry that trace into the next one.
+            cum = np.concatenate([np.zeros_like(c[..., :1]), c], axis=-1)
             self._cum_cache[key] = cum
-        return cum
+        return jnp.asarray(cum)
 
     def _nodes(self, le_lo, le_hi, one_z, z_obs):
         r"""``log10 Lambda_c`` at every node, the area read at each bin's observed energy.
