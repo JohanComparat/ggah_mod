@@ -153,6 +153,7 @@ import jax
 import jax.numpy as jnp
 
 from .protocol import TracerWeights
+from .response import apply_response
 
 __all__ = ["MatterField", "matter_weights", "BaryonSplit", "f_collisionless",
            "cosmic_baryon_fraction"]
@@ -497,6 +498,11 @@ class MatterField:
         ``params`` must carry ``split``, a :class:`BaryonSplit`.
         Profiles, ``u_dm`` included, are optional and default as
         :func:`matter_weights` documents.
+        An optional ``response``, a
+        :class:`~ggah_mod.sectors.response.MatterResponseParams`, multiplies the
+        weights by :math:`e^{\delta\ln S/2}`
+        (:func:`~ggah_mod.sectors.response.apply_response`); absent or zero, the
+        weights are unchanged.
         """
         if "split" not in params:
             raise ValueError(
@@ -506,14 +512,17 @@ class MatterField:
                 "differ by f_star, which is up to 2.8% of the halo mass.  Build "
                 "one with BaryonSplit.from_retained (the energy closure) or "
                 "BaryonSplit.from_hot (the parameterised forms).")
-        return matter_weights(field, params["split"],
-                              u_gas=params.get("u_gas"),
-                              u_dm=params.get("u_dm"),
-                              u_sat=params.get("u_sat"),
-                              u_ej=params.get("u_ej"),
-                              u_icl=params.get("u_icl"),
-                              u_cold=self._u_cold(field, params, coldgas_params,
-                                                  galaxies_params))
+        w = matter_weights(field, params["split"],
+                           u_gas=params.get("u_gas"),
+                           u_dm=params.get("u_dm"),
+                           u_sat=params.get("u_sat"),
+                           u_ej=params.get("u_ej"),
+                           u_icl=params.get("u_icl"),
+                           u_cold=self._u_cold(field, params, coldgas_params,
+                                               galaxies_params))
+        # The fallback R2: a free response of the matter field, off unless the
+        # parameters carry one (sectors.response).
+        return apply_response(w, field.k, field.z, params.get("response"))
 
     def _u_cold(self, field, params, coldgas_params, galaxies_params=None):
         """The neutral gas's transform: the caller's, the sector's, or None.

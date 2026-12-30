@@ -197,6 +197,18 @@
 .. automodule:: ggah_mod.sectors.icl
 ```
 
+## `ggah_mod.sectors.response`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.response
+```
+
+## `ggah_mod.sectors.halo_error`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.halo_error
+```
+
 ## `ggah_mod.sectors.coldgas`
 
 ```{eval-rst}

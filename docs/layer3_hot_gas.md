@@ -160,6 +160,19 @@ print(gas.x_ray_luminosity(m3, field.z, field.cosmo, dp, **on))          # erg/s
 print(gas.x_ray_temperature(m3, field.z, field.cosmo, dp, **on))         # keV
 ```
 
+### The pressure the SZ effect sees
+
+$Y$ may take its own pressure (the fallback R3 of the ERC proposal):
+
+$$
+Y \to Y\,10^{a}\left(\frac{M_\Delta}{10^{14}\,h^{-1}{\rm M}_\odot}\right)^{s},
+$$ (eq-y-ratio)
+
+with $a$ = `log10_y_ratio` and $s$ = `y_ratio_mslope` of `DpmParams` ({py:meth}`~ggah_mod.sectors.gas.HotGasDPM.sz_pressure_ratio`).
+The factor enters {py:meth}`~ggah_mod.sectors.gas.HotGasDPM.y_amplitude`, and so the pressure view, and nothing else: the density, the temperature $P_{\rm e}/n_{\rm e}$ and the X-ray emission keep the model's pressure.
+With the two free, the X-ray and the SZ data each constrain their own pressure, and a ratio away from one measures their disagreement.
+Both are 0 by default, and every output is unchanged bit for bit.
+
 ## Fourier profiles and tracer views
 
 The hot gas is a continuous tracer, with no self-pair to exclude, and its weight is an amplitude times the normalised Fourier transform of the profile,

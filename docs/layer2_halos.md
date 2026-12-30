@@ -357,6 +357,29 @@ No bias or concentration fit was, and nothing here was calibrated on curved
 simulations; until such simulations exist we recommend using this layer at
 $\Omega_k = 0$.
 
+## The error of the emulators
+
+An emulator of the mass function, the bias or the concentration misses by an error that can be measured, and the fit can carry it (the fallback R1 of the ERC proposal).
+{py:func}`~ggah_mod.sectors.halo_error.perturb_field` multiplies each of the three quantities of a field by
+
+$$
+e^{A_q + T_q\log_{10}(M/10^{13.5}\,h^{-1}{\rm M}_\odot)},
+$$ (eq-halo-error)
+
+with an amplitude $A_q$ and a tilt $T_q$ per quantity, in the field's mass definition, and sets $r_s = r_\Delta/c$.
+The mass, its radius and $\sigma(M)$ do not change.
+The two-halo counterterm books the bias-weighted mass the factors move across the edge of the grid, so the two-halo matter term still tends to the linear spectrum.
+Until the WP1 emulators measure their errors, the priors are the stated accuracies of the default fits: 5 per cent for `tinker08`, 6 per cent for `tinker10`, and 10 per cent for the concentration.
+All six are 0 by default, and the field is returned as it is.
+
+```python
+from ggah_mod.sectors import HaloErrorParams, perturb_field
+f_err = perturb_field(field, HaloErrorParams(ln_dndm_amp=0.03, ln_bias_tilt=-0.02))
+```
+
+```{include} _generated/params_halo_error.md
+```
+
 ## Redshifts and derivatives
 
 Every leaf of a field is differentiable whenever its power spectrum is, which

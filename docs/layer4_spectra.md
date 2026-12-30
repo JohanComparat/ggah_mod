@@ -238,6 +238,32 @@ k_s, s_k = SP.matter_suppression(field, sectors, params, options=options)
 print(np.interp([0.1, 1.0, 10.0], k_s, s_k))
 ```
 
+### A free response of the matter field
+
+When the feedback model has the wrong form, the matter field can take a free response instead ({py:mod}`ggah_mod.sectors.response`, the fallback R2 of the ERC proposal):
+
+$$
+\delta\ln S(k, z) = \sum_{j=0}^{5}\left[a_j + b_j\,(z - 0.35)\right]B_j(\ln k),
+$$ (eq-response)
+
+with $B_j$ the piecewise-linear hats in $\ln k$ on the knots 0.3, 0.6, 1.2, 2.5, 5 and 10 $h\,{\rm Mpc}^{-1}$.
+The first hat rises from zero at $k = 0.15\,h\,{\rm Mpc}^{-1}$, so the response vanishes on the scales of the linear analyses; the last stays at one beyond $10\,h\,{\rm Mpc}^{-1}$.
+The matter sector multiplies its weights by $e^{\delta\ln S/2}$, the linear leg of the neutrinos included, when its parameters carry `response`, a {py:class}`~ggah_mod.sectors.response.MatterResponseParams`.
+$P_{\rm mm}$ then takes $e^{\delta\ln S}$, every cross-spectrum with the matter $e^{\delta\ln S/2}$, and the shear and convergence follow; $S$ of Eq. {eq}`eq-suppression` becomes $S\,e^{\delta\ln S}$, because the reference carries no response.
+The other tracers keep their weights.
+The knots, the zero point and the pivot are those of the feasibility study of WP2.
+Each coefficient has a Gaussian prior of width 0.1 in $\ln S$; at zero, the default, the weights are unchanged bit for bit.
+
+```python
+from ggah_mod.sectors import MatterResponseParams
+resp = MatterResponseParams(dlns_a3=-0.05, dlns_b3=0.02)    # -5 % at 2.5 h/Mpc, z = 0.35
+params["matter"] = {"split": split, "u_gas": u_gas, "u_ej": u_ej, "response": resp}
+k_s, s_r = SP.matter_suppression(field, sectors, params, options=options)
+```
+
+```{include} _generated/params_response.md
+```
+
 ## Scale-dependent bias from primordial non-Gaussianity
 
 A local $f_{\rm NL}$ adds a scale-dependent term to the bias of every halo {cite:p}`DalalDoreHuterer_2008PhRvD..77l3514D`,

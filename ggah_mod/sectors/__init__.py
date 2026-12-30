@@ -92,6 +92,8 @@ from .miscentering import (
     MISCENTERING_CONVENTIONS, MisCentering, MisCenteringParams,
 )
 from .icl import IclParams, icl_fraction, icl_uk
+from .response import MatterResponseParams, apply_response, delta_ln_s
+from .halo_error import HaloErrorParams, perturb_field
 from .occupation import (
     DEFAULTS, OCC_CALIBRATION, OCCUPATION, make_occupation,
     occupation_defaults,
@@ -169,6 +171,8 @@ __all__ = [
     "BaryonCensus", "census", "census_over_mass_ranges", "PHASES",
     "MisCentering", "MisCenteringParams", "MISCENTERING_CONVENTIONS",
     "IclParams", "icl_fraction", "icl_uk",
+    "MatterResponseParams", "apply_response", "delta_ln_s",
+    "HaloErrorParams", "perturb_field",
 ]
 
 

@@ -368,6 +368,8 @@ _PARAM_TABLES = {
     "params_energetics.md": ("energetics", "EnergeticsParams"),
     "params_ejecta.md": ("ejecta", "EjectaParams"),
     "params_icl.md": ("icl", "IclParams"),
+    "params_response.md": ("response", "MatterResponseParams"),
+    "params_halo_error.md": ("halo_error", "HaloErrorParams"),
     "params_transition.md": ("ggah_mod.spectra.transition", "TransitionParams"),
 }
 

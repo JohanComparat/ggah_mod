@@ -11,6 +11,18 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Three fallbacks of the model: the error of the halo emulators, a free response of the matter field and a separate SZ pressure
+
+**The new module `sectors.halo_error` multiplies the mass function, the linear bias and the concentration of a halo field by $e^{A_q + T_q\log_{10}(M/10^{13.5}\,h^{-1}M_\odot)}$ (`HaloErrorParams`, `perturb_field`), the fallback R1 of the ERC proposal; the scale radius follows the concentration.**
+The priors are the stated accuracies of `tinker08` (5 per cent), `tinker10` (6 per cent) and the concentration (10 per cent), until the WP1 emulators measure theirs; with the six at 0, the default, the field is returned unchanged.
+
+**The new module `sectors.response` adds a free response of the matter field, $\delta\ln S(k, z) = \sum_j[a_j + b_j(z - 0.35)]B_j(\ln k)$ on six hats from 0.3 to 10 $h\,{\rm Mpc}^{-1}$, zero below 0.15 (`MatterResponseParams`, `delta_ln_s`, `apply_response`); `MatterField.weights` applies $e^{\delta\ln S/2}$ when the matter parameters carry `response`, and nothing otherwise.**
+$P_{\rm mm}$ takes $e^{\delta\ln S}$, a cross-spectrum with the matter $e^{\delta\ln S/2}$, and `matter_suppression` $S\,e^{\delta\ln S}$; the linear leg of the neutrinos takes the factor too.
+The form is that of the WP2 feasibility study, the fallback R2 of the ERC proposal, with a Gaussian prior of 0.1 in $\ln S$ on each of the twelve coefficients.
+**`DpmParams` gains `log10_y_ratio` and `y_ratio_mslope`, the pressure the SZ effect sees over the thermal pressure, $10^{a}(M_\Delta/10^{14}\,h^{-1}M_\odot)^{s}$ (`HotGasDPM.sz_pressure_ratio`), the fallback R3.**
+It multiplies `y_amplitude` and so the pressure view; the density, the temperature and the X-ray emission keep the model's pressure.
+The three fallbacks are off by default, where every output is unchanged bit for bit (`tests/test_halo_error.py`, `tests/test_matter_response.py`, `tests/test_sz_pressure_ratio.py`).
+
 ### The dispersion-measure window converts the electron mass of the tracer
 
 **`observables.kernels.dispersion_measure` is $A(1+z)/a_{\rm pc}$, with $A$ of `electrons_per_mass_density`, in place of $\bar n_{e,0}(1+z)/a_{\rm pc}$, and no longer takes `f_e`; every spectrum with the DM window changes.**

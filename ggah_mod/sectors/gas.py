@@ -295,6 +295,11 @@ class DpmParams(SectorParams):
     log10_conc_ratio_var: float = 0.2178
     sigma_scatter: float = 0.0
     nh_over_ne: float = 0.8372
+    # -- the SZ pressure (fallback R3) --------------------------------------
+    # The pressure the SZ effect sees over the thermal pressure of the model,
+    # 10^a (M/1e14)^s; zero is one pressure for both (HotGasDPM.sz_pressure_ratio).
+    log10_y_ratio: float = 0.0
+    y_ratio_mslope: float = 0.0
 
     # No annotation: an annotated assignment in a dataclass body declares a
     # *field*, so `_STATIC: tuple = ()` would make the classification list
@@ -532,12 +537,36 @@ class DpmParams(SectorParams):
             0.8372, (0.7, 1.0), Gaussian(0.83, 0.02), "",
             "n_H/n_e for a fully ionised plasma; depends on abundance, which "
             "is fitted, so it is not a constant", "physical"),
+        "log10_y_ratio": Param(
+            0.0, (-0.5, 0.5), Flat(), "dex",
+            "log10 of the pressure the SZ effect sees over the thermal pressure "
+            "whose temperature the X-ray emission sees, at M_Delta = 1e14 h^-1 "
+            "Msun: the fallback R3 of the ERC proposal, which gives the X-ray "
+            "and the SZ data each their own pressure when the two disagree. "
+            "Zero is one pressure for both. The box, a factor 3 either way, "
+            "exceeds the hydrostatic bias and the clumping of the gas that a "
+            "disagreement would point to", "physical"),
+        "y_ratio_mslope": Param(
+            0.0, (-0.5, 0.5), Flat(), "per dex of M_Delta",
+            "the slope in halo mass of that ratio. Zero is the same ratio at "
+            "every mass", "physical"),
     }
 
 
 # =========================================================================
 # The sector
 # =========================================================================
+
+
+def sz_ratio_is_off(p: DpmParams) -> bool:
+    """True when both parameters of the SZ pressure ratio are plain zeros.
+
+    A traced value is never off, so the gradient exists at zero.
+    """
+    for v in (p.log10_y_ratio, p.y_ratio_mslope):
+        if isinstance(v, jax.core.Tracer) or float(v) != 0.0:
+            return False
+    return True
 
 
 class ShapedAmplitude(NamedTuple):
@@ -1184,7 +1213,30 @@ class HotGasDPM:
                                     amplitude=amplitude),
             m, z, cosmo, p, mdef, r_min, r_max)
         cm_per_unit = C.MPC_CM / (cosmo.h * (1.0 + z))
-        return (SIGMA_T_CM2 / ME_C2_KEV) * integral * cm_per_unit
+        y = (SIGMA_T_CM2 / ME_C2_KEV) * integral * cm_per_unit
+        if sz_ratio_is_off(p):
+            return y
+        return y * self.sz_pressure_ratio(m, p)
+
+    @staticmethod
+    def sz_pressure_ratio(m, p: DpmParams):
+        r"""The pressure the SZ effect sees over the thermal pressure, shape ``(NM,)``.
+
+        :math:`10^{a}(M_\Delta/10^{14}\,h^{-1}M_\odot)^{s}`, with
+        :math:`a` = ``log10_y_ratio`` and :math:`s` = ``y_ratio_mslope``, in the
+        field's mass definition.
+        It multiplies :meth:`y_amplitude`, so the pressure view and every
+        Compton-:math:`y` quantity built on it, and nothing else: the
+        temperature :math:`P_e/n_e` of the X-ray emission and the density keep
+        the model's pressure.
+        This is the fallback R3 of the ERC proposal: with the ratio free, the
+        X-ray and the SZ data each constrain their own pressure, and a ratio
+        away from one measures their disagreement.
+        Both parameters at zero give one, and :meth:`y_amplitude` then skips
+        the product, bit for bit.
+        """
+        lm = jnp.log10(jnp.atleast_1d(jnp.asarray(m)) / 1e14)
+        return jnp.power(10.0, p.log10_y_ratio + p.y_ratio_mslope * lm)
 
     def x_ray_luminosity(self, m, z, cosmo, p: DpmParams, mdef=None, *, conc,
                          amplitude=None, r_max=None, r_min=None):
