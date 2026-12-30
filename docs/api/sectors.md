@@ -143,6 +143,12 @@
 .. automodule:: ggah_mod.sectors.agn_optical
 ```
 
+## `ggah_mod.sectors.qso_sed`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.qso_sed
+```
+
 ## `ggah_mod.sectors.hse`
 
 ```{eval-rst}

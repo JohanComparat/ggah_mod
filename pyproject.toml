@@ -139,6 +139,7 @@ include = ["ggah_mod*"]
 [tool.setuptools.package-data]
 "ggah_mod.data.bnl" = ["*.npz"]
 "ggah_mod.data.apec" = ["*.npz"]
+"ggah_mod.data.qsogen" = ["*.npz", "*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

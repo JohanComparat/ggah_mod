@@ -121,6 +121,7 @@ from .stellar_history import StellarHistory, StellarHistoryParams, StellarTrack
 from .hse import HseParams, HydrostaticGas, hot_fraction, solve_hse
 from .torus import TorusParams, TorusSector
 from .agn_optical import OpticalAgnParams, OpticalAgnSector
+from .qso_sed import QsoSed, QsoSedParams
 
 __all__ = [
     # the contract
@@ -147,7 +148,7 @@ __all__ = [
     # radio emission and the channel-split feedback budget
     "RadioSector", "RadioParams", "BudgetParams", "ChannelBudget",
     "channel_budget", "TorusSector", "TorusParams",
-    "OpticalAgnSector", "OpticalAgnParams",
+    "OpticalAgnSector", "OpticalAgnParams", "QsoSed", "QsoSedParams",
     # heated gas in hydrostatic equilibrium
     "HydrostaticGas", "HseParams", "solve_hse", "hot_fraction",
     # the AGN energy along the mean accretion history

@@ -16,6 +16,7 @@ The torus SED, the host colours and the redshift evolution of the Eddington-rati
 |---|---|
 | {py:mod}`ggah_mod.sectors.agn` | {py:class}`~ggah_mod.sectors.agn.AgnSector`, {py:class}`~ggah_mod.sectors.agn.AgnParams`: the black-hole chain and the X-ray emission |
 | {py:mod}`ggah_mod.sectors.agn_optical` | {py:class}`~ggah_mod.sectors.agn_optical.OpticalAgnSector`, {py:class}`~ggah_mod.sectors.agn_optical.OpticalAgnParams`: ultraviolet, optical and [O III] emission |
+| {py:mod}`ggah_mod.sectors.qso_sed` | {py:class}`~ggah_mod.sectors.qso_sed.QsoSed`, {py:class}`~ggah_mod.sectors.qso_sed.QsoSedParams`: the spectrum and magnitudes of a type-1 quasar (Temple et al. 2021) |
 | {py:mod}`ggah_mod.sectors.torus` | {py:class}`~ggah_mod.sectors.torus.TorusSector`, {py:class}`~ggah_mod.sectors.torus.TorusParams`: the 6 µm torus and the WISE selection |
 | {py:mod}`ggah_mod.sectors.radio` | {py:class}`~ggah_mod.sectors.radio.RadioSector`, {py:class}`~ggah_mod.sectors.radio.RadioParams`: 150 MHz emission of jets, cores and star formation |
 | {py:mod}`ggah_mod.sectors.budget` | {py:class}`~ggah_mod.sectors.budget.BudgetParams`, {py:class}`~ggah_mod.sectors.budget.ChannelBudget`, {py:func}`~ggah_mod.sectors.budget.channel_budget`: the AGN energy by channel, heat split from ejection |
@@ -166,6 +167,26 @@ Type-1 AGN at the earlier defaults (solid) and at the provisional joint-fit cand
 
 At the earlier defaults the luminosity function is too low above $z \approx 0.6$, increasingly so with redshift, and every quasar bias lies above the model: the break of the Eddington-ratio distribution did not evolve.
 The candidate, whose break evolves, reproduces the fitted bins and stays within a few tenths of a dex of the bins above $z = 2.2$ it was not fitted to; the quasar biases at $z > 1.5$ remain above it.
+
+### The spectrum of a type-1 quasar
+
+{py:class}`~ggah_mod.sectors.qso_sed.QsoSed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitude in any speclite band, apparent at a redshift (K-correction included) or absolute.
+It is the model of {cite:t}`TempleHewettBanerji_2021MNRAS.508..737T`, ported to JAX from their `qsogen` (version of 2021 June 25, MIT licence) and equal to it to $10^{-15}$: a broken power law in $f_\nu$ with a break at 3880 Å and a steeper slope below 1200 Å, a 1244 K blackbody for the hot dust, four emission-line templates mixed by the Baldwin effect, the reddening curve of `qsogen`, and the absorption of the intergalactic medium below Ly $\alpha$, Ly $\beta$ and Ly $\gamma$ with the effective optical depth of {cite:t}`BeckerHewettWorseck_2013MNRAS.430.2067B`.
+The parameters ({py:class}`~ggah_mod.sectors.qso_sed.QsoSedParams`) are the fit of Temple et al. to the median colours of the SDSS DR16Q quasars with UKIDSS and unWISE photometry.
+The luminosity is that of the continuum at 3000 Å, or the bolometric luminosity through the correction at 1450 Å of Eq. {eq}`eq-mb-uv` ({py:meth}`~ggah_mod.sectors.qso_sed.QsoSed.log10_l3000_from_lbol`).
+As in `qsogen`, the mix of the emission lines follows the median $M_i$ of DR16Q at each redshift unless $M_i$ is given, so at a given redshift the shape of the spectrum does not depend on the luminosity.
+The host galaxy of `qsogen` is off by default, because the hosts of this package carry their own light ({py:mod}`~ggah_mod.sectors.photometry`); beyond 3 µm the dust is the torus of the next section.
+
+```python
+from ggah_mod.cosmology import PLANCK18
+from ggah_mod.sectors.qso_sed import QsoSed
+
+q = QsoSed()
+print(np.asarray(q.magnitudes(["sdss2010-g", "sdss2010-r"], 1.0, 46.0, PLANCK18)))
+```
+
+```{include} _generated/params_qso_sed.md
+```
 
 ## Mid-infrared and the WISE selection
 

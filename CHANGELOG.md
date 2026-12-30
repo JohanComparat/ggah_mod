@@ -11,6 +11,13 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The spectrum of a type-1 quasar
+
+**The new module `sectors.qso_sed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitudes in any speclite band (`QsoSed`, `QsoSedParams`), the model of Temple, Hewett & Banerji (2021).**
+It is a JAX port of their `qsogen` (version of 2021 June 25, MIT licence, `ggah_mod/data/qsogen/`) and equals it to $10^{-15}$ on five reference spectra (with and without host, reddened, at $z$ from 0.3 to 4).
+Magnitudes come from DSPS (`calc_obs_mag`, `calc_rest_mag`), the luminosity from the continuum at 3000 Å or from the bolometric luminosity through the correction at 1450 Å of Shen et al. (2020); the host of `qsogen` is off by default.
+Tests: `tests/test_qso_sed.py`; documentation: `docs/layer3_agn_multiband.md`.
+
 ### Galaxies selected in flux and colour
 
 **The new module `sectors.flux_selection` gives the occupation of the galaxies brighter than an apparent magnitude in an observed band, optionally within an observed colour window (`FluxSelection`).**

@@ -371,6 +371,7 @@ _PARAM_TABLES = {
     "params_response.md": ("response", "MatterResponseParams"),
     "params_halo_error.md": ("halo_error", "HaloErrorParams"),
     "params_satellite_alignment.md": ("satellite_alignment", "SatelliteAlignmentParams"),
+    "params_qso_sed.md": ("qso_sed", "QsoSedParams"),
     "params_transition.md": ("ggah_mod.spectra.transition", "TransitionParams"),
 }
 
