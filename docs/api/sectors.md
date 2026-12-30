@@ -209,6 +209,12 @@
 .. automodule:: ggah_mod.sectors.halo_error
 ```
 
+## `ggah_mod.sectors.satellite_alignment`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.satellite_alignment
+```
+
 ## `ggah_mod.sectors.coldgas`
 
 ```{eval-rst}

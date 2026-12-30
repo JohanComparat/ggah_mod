@@ -11,6 +11,23 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The model side of a likelihood: score compression, blinding and NUTS
+
+**The new subpackage `ggah_mod.inference` gives three pieces of a likelihood around any model of a data vector written in JAX.**
+`ScoreCompressor` compresses the data to $t = \nabla\mu_*^T C^{-1}(d - \mu_*)$ (Alsing & Wandelt 2018), with the Jacobian of `jax.jacfwd`, its Fisher matrix, the estimator $\theta_* + F^{-1}t$ and the Gaussian likelihood of $t$; for a model linear in $\theta$ the estimator is the generalised least-squares solution and the compressed likelihood differs from the full one by a constant.
+`Blinding` multiplies the data by $\mu(\theta_{\rm ref}+\Delta\theta)/\mu(\theta_{\rm ref})$, or adds the difference, with the shift uniform within given widths and drawn from the SHA-256 of a key (Muir et al. 2020); its `repr` shows a fingerprint of the key and not the shift.
+`nuts` draws a posterior with NUTS through NumPyro (the default) or BlackJAX, in logit coordinates of the boxes, with the priors of the parameter declarations (`ParameterSpace.from_params`) and the Jacobian of the map.
+Tests: `tests/test_inference.py`; documentation: the last section of `docs/layer6_covariance.md` and `docs/api/inference.md`.
+
+### The one-halo alignment of satellites
+
+**The new module `sectors.satellite_alignment` gives the one-halo spectra of the intrinsic shear of satellites aligned radially in their haloes, $P_{\delta I}^{1h}$, $P_{gI}^{1h}$ and $P_{II}^{1h}$ (`SatelliteAlignment.cross`, `.auto`), to add to the NLA spectra of `sectors.alignments`, the halo model of Fortuna et al. (2021).**
+The alignment is $a_{1h}(L/L_0)^\zeta(\max(r, r_c)/r_{\rm vir})^b$, capped at 0.3, with $b = -2$, $r_c = 0.06\,h^{-1}{\rm Mpc}$ and the de-projection $\sin^b\theta$ of that paper, for the red and the blue satellites (`a_1h`, `a_1h_blue`, both 0 by default, so the term is off).
+The angles of the Fourier transform are integrated exactly through $\int e^{iz\cos\phi}\cos2\phi\,{\rm d}\phi = -2\pi J_2(z)$, in place of the multipole sum to $\ell = 6$ of Fortuna et al., which `method="multipole"` keeps; with $b = -2$ that sum is 3 per cent low at $k = 10\,h\,{\rm Mpc^{-1}}$ for $10^{14}\,h^{-1}M_\odot$ and 11 per cent low for $10^{15}$.
+The transform matches a direct quadrature to $10^{-3}$ (`tests/test_satellite_alignment.py`).
+At the amplitudes of Fortuna et al. (Table 2) and $z = 0.3$, the satellite term is 5 per cent of the NLA $P_{\delta I}$ at $k = 1\,h\,{\rm Mpc^{-1}}$ and six times it at $k = 10$.
+The docstring of `sectors.alignments` points to it; `docs/layer3_galaxies.md` documents it.
+
 ### Three fallbacks of the model: the error of the halo emulators, a free response of the matter field and a separate SZ pressure
 
 **The new module `sectors.halo_error` multiplies the mass function, the linear bias and the concentration of a halo field by $e^{A_q + T_q\log_{10}(M/10^{13.5}\,h^{-1}M_\odot)}$ (`HaloErrorParams`, `perturb_field`), the fallback R1 of the ERC proposal; the scale radius follows the concentration.**

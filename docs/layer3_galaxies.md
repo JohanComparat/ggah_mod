@@ -37,6 +37,7 @@ session, which can be silenced on its own, as the snippets below do and as the
 | {py:mod}`ggah_mod.sectors.kinematics` | {py:func}`~ggah_mod.sectors.kinematics.satellite_velocity_dispersion` |
 | {py:mod}`ggah_mod.sectors.clusters` | {py:class}`~ggah_mod.sectors.clusters.ClusterSector`, richness-selected clusters |
 | {py:mod}`ggah_mod.sectors.alignments` | {py:class}`~ggah_mod.sectors.alignments.IntrinsicAlignmentSector` and {py:func}`~ggah_mod.sectors.alignments.alignment_bias` |
+| {py:mod}`ggah_mod.sectors.satellite_alignment` | {py:class}`~ggah_mod.sectors.satellite_alignment.SatelliteAlignment`, the one-halo alignment of satellites |
 | {py:mod}`ggah_mod.sectors.params` and {py:mod}`ggah_mod.sectors.occupation_params` | the parameter containers, their bounds and their priors |
 
 Every snippet below runs on a `pip install`, in order, after
@@ -896,7 +897,7 @@ By default only red galaxies align, the NLA-M model of {cite:t}`WrightStolznerAs
 {py:meth}`~ggah_mod.sectors.alignments.IntrinsicAlignmentSector.red_sample` computes both on the halo field, as $\bar n$ of `zumandelbaum16_red` over that of `zumandelbaum15`, and as the mean of $\log_{10}M$ over the red occupation.
 `population="all"` gives the plain NLA, $f_{\rm red} = 1$ with no mass term.
 $b_I$ is negative for a positive $A_{\rm IA}$, since galaxies align along the stretching axis of the tidal field and lensing shears them across it, so $P_{gI}$ subtracts from galaxy–galaxy lensing.
-There is no one-halo alignment term: $P_{II}$ inherits the one-halo term of the matter field.
+The NLA describes the centrals; the alignment of satellites inside their haloes is the one-halo term of the next subsection.
 
 The defaults $A_{\rm IA} = 3.319$ and $\beta_M = 0.599$ are the best fit adopted in Paper II; the early-type fit of {cite:t}`FortunaDvornikHoekstra_2025A&A...694A.322F` is $5.74$ and $0.44$.
 $\Omega_{\rm m}^{\rm ref}$, $z_0$, $M_{h,{\rm piv}}$ and $L/L_0$ are conventions of the published amplitudes rather than physical parameters.
@@ -920,6 +921,50 @@ f_red, lg_mh = IntrinsicAlignmentSector(calibration="off").red_sample(field)
 d_z = growth_factor(0.2, PLANCK18, make_pk("emu_pk"))
 b_i = alignment_bias(0.2, d_z, IaParams(), f_red=f_red, log10_mh=lg_mh)
 print(f"f_red = {float(f_red):.3f}, log10 <M_h> = {float(lg_mh):.2f}, b_I = {float(b_i):.4f}")
+```
+
+### The one-halo alignment of satellites
+
+{py:class}`~ggah_mod.sectors.satellite_alignment.SatelliteAlignment` gives the one-halo spectra of the satellites' intrinsic shear, $P_{\delta I}^{1h}$, $P_{gI}^{1h}$ and $P_{II}^{1h}$, to add to the NLA spectra above, as in the halo model of {cite:t}`FortunaHoekstraJoachimi_2021MNRAS.501.2983F` (Sect. 4).
+Each satellite points at its halo's centre {cite:p}`SchneiderBridle_2010MNRAS.402.2127S`, with a shear on the sky
+
+$$
+\gamma^I = \bar\gamma(r)\,A(\theta)\,e^{2i\phi},\qquad
+\bar\gamma(r) = \min\!\left[a_{1h}\left(\frac{L}{L_0}\right)^{\zeta}\left(\frac{\max(r, r_c)}{r_{\rm vir}}\right)^{b},\ 0.3\right],
+$$ (eq-sat-ia)
+
+with $\theta$ the angle from the line of sight, $A = \sin^b\theta$ beyond the core $r_c = 0.06\,h^{-1}{\rm Mpc}$ and $\sin\theta$ inside it {cite:p}`FortunaHoekstraJoachimi_2021MNRAS.501.2983F` (Eqs. 20, 21).
+The Fourier transform of the density-weighted shear of one halo, at $\mathbf k$ perpendicular to the line of sight, is
+
+$$
+\hat\gamma_E(k|M) = -2\pi\int_0^{r_{\rm vir}} r^2{\rm d}r\,\bar\gamma(r)\,u(r|M)
+  \int_{-1}^{1}{\rm d}\mu\,A(\theta)\,J_2\!\left(kr\sqrt{1-\mu^2}\right),
+$$ (eq-sat-ia-ft)
+
+with $u$ the NFW profile normalised within $r_{\rm vir}$, after the integral over $\phi$, $\int e^{iz\cos\phi}\cos2\phi\,{\rm d}\phi = -2\pi J_2(z)$.
+This package evaluates the angles exactly, in place of the multipole sum to $\ell = 6$ of {cite:t}`FortunaHoekstraJoachimi_2021MNRAS.501.2983F` (App. C), which `method="multipole"` keeps.
+The two agree to $2\times10^{-3}$ where $k\,r_{\rm vir} < 3$; with $b = -2$ the sum to $\ell = 6$ is $3\%$ low at $k = 10\,h\,{\rm Mpc^{-1}}$ for a halo of $10^{14}\,h^{-1}M_\odot$ and $11\%$ low for one of $10^{15}$, because the angular moments of $\sin^{-2}\theta$ do not decrease with $\ell$.
+$\hat\gamma_E$ is negative for $a_{1h} > 0$, the sign of the NLA at positive $A_{\rm IA}$, and vanishes as $k^2$ on large scales.
+With the satellites of the shape sample, $W_I = \sum_p a_p N_{s,p}\hat\gamma_p/\bar n$ over the red and blue satellites, the spectra are $\int{\rm d}M\,({\rm d}n/{\rm d}M)\,W_x W_I$ with the normalised weight $W_x$ of the other tracer, and $\int{\rm d}M\,({\rm d}n/{\rm d}M)\,W_I^2$ with Poisson satellites.
+
+Both amplitudes are 0 by default, so the term is off.
+The joint fits of {cite:t}`FortunaHoekstraJoachimi_2021MNRAS.501.2983F` (Table 2, $b = -2$) are $a_{1h} = 0.0009$ for red and $0.0006$ for blue satellites.
+At these values and $z = 0.3$, the satellite term is $5\%$ of the NLA $P_{\delta I}$ at $k = 1\,h\,{\rm Mpc^{-1}}$, $59\%$ at $k = 3$ and six times the NLA at $k = 10$.
+
+```{include} _generated/params_satellite_alignment.md
+```
+
+```python
+import jax.numpy as jnp
+from ggah_mod.sectors import (BaryonSplit, MatterField, SatelliteAlignment,
+                              SatelliteAlignmentParams, cosmic_baryon_fraction)
+
+split = BaryonSplit.from_hot(cosmic_baryon_fraction(PLANCK18), jnp.full(field.n_m, 0.1))
+sat = SatelliteAlignment(calibration="off")
+p_sat = SatelliteAlignmentParams(a_1h=0.0009, a_1h_blue=0.0006)
+w_m = MatterField().weights(field, {"split": split})
+p_mi_1h = sat.cross(field, p_sat, w_m)     # add to the NLA P_mI
+p_ii_1h = sat.auto(field, p_sat)           # add to the NLA P_II
 ```
 
 ## Parameter containers and priors

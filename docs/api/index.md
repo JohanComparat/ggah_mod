@@ -13,6 +13,7 @@ sectors
 spectra
 observables
 covariance
+inference
 numerics
 interfaces
 ```

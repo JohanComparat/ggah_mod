@@ -158,6 +158,7 @@ Each layer depends only on the ones above it.
 | 4 | `ggah_mod.spectra` | power spectra of pairs of tracers | [layer 4](https://ggah-mod.readthedocs.io/en/latest/layer4_spectra.html) ⚠️ |
 | 5 | `ggah_mod.observables` | projected observables | [layer 5](https://ggah-mod.readthedocs.io/en/latest/layer5_observables.html) ⚠️ |
 | 6 | `ggah_mod.covariance` | covariances of data vectors | [layer 6](https://ggah-mod.readthedocs.io/en/latest/layer6_covariance.html) ⚠️ |
+| — | `ggah_mod.inference` | score compression, blinding and NUTS sampling of a likelihood | [layer 6](https://ggah-mod.readthedocs.io/en/latest/layer6_covariance.html) ⚠️ |
 | — | `ggah_mod.interfaces` | adapters that let other packages drive this one | ⚠️ work in progress |
 
 Beside them, `ggah_mod.backend` holds the flavours below, `ggah_mod.numerics` the

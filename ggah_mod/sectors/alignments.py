@@ -80,12 +80,12 @@ Scope
 -----
 
 It is NLA, which is linear alignment evaluated on the non-linear matter power.
-It is not TATT and it is not a halo-model alignment: there is no one-halo
-alignment term here, so :math:`P_{II}` inherits whatever one-halo term the
-matter field has rather than a satellite-alignment model of its own.
-On the scales an alignment systematic is fitted over that is the standard
-choice; on small scales this sector makes no statement, and a spectrum that
-includes :attr:`IntrinsicAlignmentSector.name` makes none either.
+It is not TATT.
+It describes the alignment of centrals: the weights carry no one-halo
+alignment of their own, so :math:`P_{II}` here inherits the one-halo term of
+the matter field.
+The radial alignment of satellites inside their haloes is the one-halo term of
+:mod:`~ggah_mod.sectors.satellite_alignment`, a spectrum added to these.
 """
 
 from __future__ import annotations

@@ -177,9 +177,35 @@ print(np.sqrt(np.diag(c) / np.diag(c_g)))                      # error over its 
 The cosmology, the volumes and the geometry are fixed when the covariance is built, so `cov(params)` is a function of the tracer parameters at that cosmology.
 A $\xi$, $w(\theta)$ or $\tau_{\rm kSZ}$ statistic, a $C_\ell$ block crossed with a real-space one, several redshifts or several $\pi_{\max}$ in one real-space vector, and several source samples raise `NotImplementedError`.
 
+## From a covariance to a likelihood
+
+{py:mod}`ggah_mod.inference` takes a model of the data vector written in JAX and its covariance, and gives three pieces of a likelihood.
+{py:class}`~ggah_mod.inference.compression.ScoreCompressor` compresses the data to one number per parameter, $t = \nabla\mu_*^T\mathsf C^{-1}(d-\mu_*)$ {cite:p}`AlsingWandelt_2018MNRAS.476L..60A`, with the Jacobian from `jax.jacfwd`; its estimator $\theta_* + F^{-1}t$ is the generalised least-squares solution for a model linear in $\theta$.
+{py:class}`~ggah_mod.inference.blinding.Blinding` multiplies the data by $\mu(\theta_{\rm ref}+\Delta\theta)/\mu(\theta_{\rm ref})$, or adds the difference, at a shift drawn from a secret key {cite:p}`MuirBernsteinHuterer_2020MNRAS.494.4454M`, and does not print the shift.
+{py:func}`~ggah_mod.inference.sampling.nuts` draws the posterior with NUTS {cite:p}`HoffmanGelman_2014JMLR`, through NumPyro or BlackJAX, on the boxes and priors of the parameter declarations ({py:class}`~ggah_mod.inference.sampling.ParameterSpace`), in logit coordinates with their Jacobian.
+
+```python
+import jax.numpy as jnp
+from ggah_mod.inference import Blinding, ParameterSpace, ScoreCompressor, nuts
+
+k = jnp.geomspace(0.05, 5.0, 30)
+model = lambda th: th[0] * k ** th[1]                  # any JAX model of a data vector
+cov_d = jnp.diag((0.05 * model(jnp.array([1.0, -1.5]))) ** 2)
+d = model(jnp.array([1.1, -1.45]))
+
+comp = ScoreCompressor.at(model, jnp.array([1.0, -1.5]), cov_d)
+print(comp.estimate(d))                                 # close to (1.1, -1.45)
+blind = Blinding(model, [1.0, -1.5], [0.1, 0.05], key="my secret", names=("A", "n"))
+print(blind)                                            # the shift is not shown
+space = ParameterSpace.flat(["A", "n"], [0.5, -2.5], [2.0, -0.5])
+loglike = lambda th: -0.5 * jnp.sum((d - model(th)) ** 2 / jnp.diag(cov_d))
+draws = nuts(loglike, space, [1.0, -1.5], num_warmup=300, num_samples=1000)["samples"]
+```
+
 ## Related pages
 
 - {doc}`notebooks/layer6_covariance`: the covariance above, executed, with figures.
 - {doc}`notebooks/fit_wp`: a fit to $w_p$ with its Gaussian covariance.
 - {doc}`layer5_observables`: the data vector.
 - {doc}`api/covariance`: every function and its arguments.
+- {doc}`api/inference`: compression, blinding and sampling.
