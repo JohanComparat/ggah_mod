@@ -144,7 +144,7 @@ $$
 M_{1450} = -2.5\log_{10}\frac{L_\nu(1450\,\text{Å})}{4\pi(10\,{\rm pc})^2} - 48.60,
 $$ (eq-mb-uv)
 
-with a log-normal scatter $\sigma_{\rm UV}$, and the other bands from the mean quasar SED of {cite:t}`RichardsLacyStorrie-Lombardi_2006ApJS..166..470R`.
+with a log-normal scatter $\sigma_{\rm UV}$, and the other bands from the mean quasar SED of {cite:t}`RichardsLacyStorrie-Lombardi_2006ApJS..166..470R`, or, with `OpticalAgnParams(sed="temple21")`, r and K from the spectrum of the next subsection, which has no host light.
 Type 1 is the unobscured class, with probability $1-f_{\rm obs}$ of Eq. {eq}`eq-mb-obscured`; an obscured AGN has $A_V \ge 4.5$ mag {cite:p}`GuverOzel_2009MNRAS.400.2050G` and drops out of the observed ultraviolet and optical functions.
 Every AGN has an [O III] luminosity, $L_{\rm bol} = 3500\,L_{\rm [O\,III]}$ {cite:p}`HeckmanKauffmannBrinchmann_2004ApJ...613..109H`, with scatter $\sigma_{\rm [O\,III]}$.
 The host dilutes the nucleus with its $r$-band light, from the mass-to-light ratio of {cite:t}`BellMcIntoshKatz_2003ApJS..149..289B`, and an AGN is kept with probability $\Phi[(\log L_r^{\rm AGN}-\log L_r^{\rm host})/\sigma_{\rm dil}]$.

@@ -16,6 +16,7 @@ The docstring of `obscured_fraction` names `f_thick` among the coefficients the 
 **The new module `sectors.qso_sed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitudes in any speclite band (`QsoSed`, `QsoSedParams`), the model of Temple, Hewett & Banerji (2021).**
 It is a JAX port of their `qsogen` (version of 2021 June 25, MIT licence, `ggah_mod/data/qsogen/`) and equals it to $10^{-15}$ on five reference spectra (with and without host, reddened, at $z$ from 0.3 to 4).
 Magnitudes come from DSPS (`calc_obs_mag`, `calc_rest_mag`), the luminosity from the continuum at 3000 Å or from the bolometric luminosity through the correction at 1450 Å of Shen et al. (2020); the host of `qsogen` is off by default.
+`OpticalAgnParams(sed="temple21")` scales the r and K bands of `OpticalAgnSector` from B with this spectrum (−0.249 and −0.060 dex, against −0.121 and −0.088 for the mean SED of Richards et al. 2006, which includes host light); `"richards06"` stays the default, bit for bit.
 Tests: `tests/test_qso_sed.py`; documentation: `docs/layer3_agn_multiband.md`.
 
 ### Galaxies selected in flux and colour

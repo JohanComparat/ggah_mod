@@ -67,6 +67,20 @@ class TestBands:
         assert O.RICHARDS06_TO_B["K"] == pytest.approx(-0.088, abs=1e-3)
         assert O.A_V_TYPE2 == pytest.approx(4.52, abs=0.01)
 
+    def test_the_temple21_mode_scales_r_and_k_from_its_spectrum(self, sectors):
+        s, agn, ap, _ = sectors
+        lx = jnp.linspace(42, 46, 5)
+        t = O.temple21_to_b()
+        assert t["r"] == pytest.approx(-0.249, abs=2e-3)
+        assert t["K"] == pytest.approx(-0.060, abs=2e-3)
+        assert t["3.4um"] == O.RICHARDS06_TO_B["3.4um"]
+        opp = O.OpticalAgnParams(sed="temple21")
+        np.testing.assert_allclose(np.asarray(s.log10_band(lx, ap, "r", opp)),
+                                   np.asarray(s.log10_band(lx, ap, "B")) + t["r"])
+        # 1450 A and B do not depend on the SED mode
+        np.testing.assert_array_equal(np.asarray(s.log10_band(lx, ap, "1450", opp)),
+                                      np.asarray(s.log10_band(lx, ap, "1450")))
+
     def test_the_sector_reads_the_agn_bolometric_correction(self, sectors):
         s, agn, ap, _ = sectors
         lx = jnp.linspace(42, 46, 5)
@@ -217,7 +231,7 @@ class TestRefusals:
     def test_unknown_static_modes_are_refused(self, sectors, field):
         s, _, ap, gp = sectors
         with pytest.raises(ValueError, match="sed"):
-            s.log10_l1450(44.0, ap, O.OpticalAgnParams(sed="temple21"))
+            s.log10_l1450(44.0, ap, O.OpticalAgnParams(sed="shen20"))
         with pytest.raises(ValueError, match="band"):
             s.log10_band(44.0, ap, "U")
         with pytest.raises(ValueError, match="population"):

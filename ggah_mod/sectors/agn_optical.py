@@ -27,6 +27,10 @@ The other bands (rest r at 6200 Å, K at 2.2 µm, 3.4 and 4.6 µm) scale from
 B with the mean type-1 quasar SED of Richards et al. (2006, ApJS 166, 470,
 Table 3, column "All"), interpolated linearly in :math:`\log\nu` between the
 two tabulated rows that bracket each band (:data:`RICHARDS06_ROWS`).
+With ``OpticalAgnParams(sed="temple21")`` the r and K bands scale from B with the
+spectrum of Temple et al. (2021, :func:`temple21_to_b`), which has no host light
+(−0.249 and −0.060 dex against −0.121 and −0.088), and 3.4 and 4.6 µm keep the
+Richards et al. ratios.
 The absolute AB magnitude at 1450 Å is
 
 .. math::
@@ -88,6 +92,7 @@ Every function is differentiable in :class:`OpticalAgnParams`,
 
 from __future__ import annotations
 
+import functools
 import math
 
 import jax
@@ -101,7 +106,7 @@ __all__ = ["OpticalAgnParams", "OpticalAgnSector", "SHEN20_BC",
            "RICHARDS06_ROWS", "RICHARDS06_TO_B", "BAND_WAVELENGTH_A",
            "A_V_TYPE2", "NH_PER_AV_GUVER09", "LOG10_NH_TYPE2",
            "BELL03_GR_R", "BELL03_IMF_KROUPA", "M_SUN_R_AB", "SED_MODES",
-           "POPULATIONS", "m1450_of_log10_l1450", "log10_lband_shen20"]
+           "POPULATIONS", "m1450_of_log10_l1450", "log10_lband_shen20", "temple21_to_b"]
 
 _LN10 = math.log(10.0)
 #: Speed of light [Å/s].
@@ -156,8 +161,23 @@ BELL03_IMF_KROUPA = -0.15
 #: The Sun's absolute magnitude in SDSS r [AB], Willmer (2018) Table 3.
 M_SUN_R_AB = 4.65
 
-#: SED models for the bands beyond B.
-SED_MODES = ("richards06",)
+#: SED models for the bands beyond B: the mean SED of Richards et al. (2006), or the spectrum of Temple et al.
+#: (2021, :mod:`~ggah_mod.sectors.qso_sed`) in r and K, with Richards et al. at 3.4 and 4.6 µm, beyond its 3 µm.
+SED_MODES = ("richards06", "temple21")
+
+
+@functools.lru_cache(maxsize=1)
+def temple21_to_b() -> dict:
+    r""":math:`\log_{10}[\nu L_\nu(\lambda)/\nu L_\nu(4400\,{\rm Å})]` of the spectrum of Temple et al. (2021) in
+    r and K: the median emission lines (``emline_type`` 0), no host, no reddening, no intergalactic absorption;
+    3.4 and 4.6 µm are those of :data:`RICHARDS06_TO_B`."""
+    from .qso_sed import QsoSed
+
+    q = QsoSed(lyman_forest=False)
+    b = float(q.log10_nu_l_nu(2.0, BAND_WAVELENGTH_A["B"], emline_type=0.0))
+    out = {k: float(q.log10_nu_l_nu(2.0, BAND_WAVELENGTH_A[k], emline_type=0.0)) - b for k in ("r", "K")}
+    out.update({k: RICHARDS06_TO_B[k] for k in ("3.4um", "4.6um")})
+    return out
 #: The populations a luminosity function or an occupation counts.
 POPULATIONS = ("type1", "type2", "all")
 
@@ -308,7 +328,8 @@ class OpticalAgnSector:
         lbol = self.log10_lbol(log10_lx, ap)
         if band in SHEN20_BC:
             return log10_lband_shen20(lbol, band)
-        return log10_lband_shen20(lbol, "B") + RICHARDS06_TO_B[band]
+        to_b = temple21_to_b() if opp.sed == "temple21" else RICHARDS06_TO_B
+        return log10_lband_shen20(lbol, "B") + to_b[band]
 
     def log10_l1450(self, log10_lx, ap, opp: OpticalAgnParams = None):
         r"""Mean :math:`\log_{10}\nu L_\nu(1450\,{\rm Å})` [erg/s] at
