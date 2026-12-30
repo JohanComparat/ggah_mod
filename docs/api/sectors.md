@@ -215,6 +215,12 @@
 .. automodule:: ggah_mod.sectors.satellite_alignment
 ```
 
+## `ggah_mod.sectors.flux_selection`
+
+```{eval-rst}
+.. automodule:: ggah_mod.sectors.flux_selection
+```
+
 ## `ggah_mod.sectors.coldgas`
 
 ```{eval-rst}

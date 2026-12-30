@@ -11,6 +11,15 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### Galaxies selected in flux and colour
+
+**The new module `sectors.flux_selection` gives the occupation of the galaxies brighter than an apparent magnitude in an observed band, optionally within an observed colour window (`FluxSelection`).**
+The apparent magnitudes come from DSPS on the mean star-formation histories of a star-forming and of a quenched population, with the K-correction at the redshift; the flux limit and the colour window become stellar-mass intervals of the red and blue occupations of `zumandelbaum16`.
+At the defaults, $r < 17.77$ gives 63 galaxies per deg$^2$ (mean $z = 0.108$) and $r < 19.8$ gives 721 (mean $z = 0.21$).
+Tests: `tests/test_flux_selection.py`; documentation: `docs/layer3_galaxies.md`.
+
+**`sectors.satellite_alignment` no longer imports layer 4**: `SatelliteAlignment.cross` forms the normalised weight of the other tracer itself.
+
 ### The model side of a likelihood: score compression, blinding and NUTS
 
 **The new subpackage `ggah_mod.inference` gives three pieces of a likelihood around any model of a data vector written in JAX.**

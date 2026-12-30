@@ -37,6 +37,7 @@ session, which can be silenced on its own, as the snippets below do and as the
 | {py:mod}`ggah_mod.sectors.kinematics` | {py:func}`~ggah_mod.sectors.kinematics.satellite_velocity_dispersion` |
 | {py:mod}`ggah_mod.sectors.clusters` | {py:class}`~ggah_mod.sectors.clusters.ClusterSector`, richness-selected clusters |
 | {py:mod}`ggah_mod.sectors.alignments` | {py:class}`~ggah_mod.sectors.alignments.IntrinsicAlignmentSector` and {py:func}`~ggah_mod.sectors.alignments.alignment_bias` |
+| {py:mod}`ggah_mod.sectors.flux_selection` | {py:class}`~ggah_mod.sectors.flux_selection.FluxSelection`, galaxies selected by apparent magnitude and colour |
 | {py:mod}`ggah_mod.sectors.satellite_alignment` | {py:class}`~ggah_mod.sectors.satellite_alignment.SatelliteAlignment`, the one-halo alignment of satellites |
 | {py:mod}`ggah_mod.sectors.params` and {py:mod}`ggah_mod.sectors.occupation_params` | the parameter containers, their bounds and their priors |
 
@@ -877,6 +878,27 @@ clusters = ClusterSector(red)
 n_cl = clusters.number_density(field, galaxy_defaults("zumandelbaum16_red"), 20.0, 40.0,
                                ClusterParams())
 print(f"20 <= lambda < 40: n = {float(n_cl):.2e} h^3 Mpc^-3")
+```
+
+## Samples selected in flux and colour
+
+{py:class}`~ggah_mod.sectors.flux_selection.FluxSelection` gives the occupation of the galaxies brighter than an apparent magnitude in an observed band, optionally within a window in an observed colour, at the redshift of a halo field.
+The light follows from the star-formation histories: the star-forming galaxies on the mean history of their halo, the quenched ones on the same history with the star formation stopped `tau_q` before the observation, both through DSPS, which gives the apparent magnitude at the redshift with its K-correction.
+Each population's apparent magnitude per unit stellar mass turns the flux limit into a stellar-mass threshold, and a colour window into a stellar-mass interval, and the occupation is that of the red and the blue galaxies of `zumandelbaum16` over those intervals:
+
+$$
+\langle N\rangle = \sum_{p\,\in\,\{{\rm red},\,{\rm blue}\}}\left[\langle N_p(>M_{*,a})\rangle - \langle N_p(>M_{*,b})\rangle\right].
+$$ (eq-flux-selection)
+
+A satellite takes the light of a central of the same stellar mass; there is no scatter in the mass-to-light ratio and no dust.
+At the defaults, a sample with $r < 17.77$ holds 63 galaxies per deg$^2$ with a mean redshift of $0.108$, and one with $r < 19.8$ holds 721 per deg$^2$ with a mean redshift of $0.21$, about 0.7 of the surveys of those depths, as the luminosity function of the model is $0.71$--$0.81$ of that of GAMA at $M_\star$.
+
+```python
+from ggah_mod.sectors import FluxSelection
+
+sel = FluxSelection("sdss2010-r", 17.77, calibration="off")
+print(sel.intervals(field))                  # log10 M* thresholds of the red and blue populations
+print(float(sel.number_density(field)), sel.surface_density(field))   # h^3 Mpc^-3, deg^-2 per unit z
 ```
 
 ## Intrinsic alignments

@@ -1,0 +1,74 @@
+"""Galaxies selected by apparent magnitude and colour: sectors.flux_selection."""
+
+import jax.numpy as jnp
+import numpy as np
+import pytest
+
+from ggah_mod import DIFFERENTIABLE as B
+from ggah_mod.cosmology import PLANCK18
+from ggah_mod.cosmology.power import make_pk
+from ggah_mod.halos.field import make_field
+from ggah_mod.sectors import GalaxySector, galaxy_defaults
+from ggah_mod.sectors.flux_selection import POPULATIONS, FluxSelection
+
+
+@pytest.fixture(scope="module")
+def pk():
+    return make_pk("emu_pk")
+
+
+@pytest.fixture(scope="module")
+def field(pk):
+    return make_field(PLANCK18, B, pk, z=0.1, calibration="off")
+
+
+@pytest.fixture(scope="module")
+def sdss(pk):
+    return FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off")
+
+
+def test_the_flux_limit_is_a_threshold_in_stellar_mass(field, sdss, pk):
+    iv = sdss.intervals(field)
+    for pop in POPULATIONS:
+        lo, hi = (float(x) for x in iv[pop])
+        assert 9.5 < lo < 11.5 and np.isinf(hi)
+    # the quenched population is fainter per unit mass, so its threshold is higher
+    assert float(iv["red"][0]) > float(iv["blue"][0])
+    deeper = FluxSelection("sdss2010-r", 19.8, pk=pk, calibration="off").intervals(field)
+    assert all(float(deeper[p][0]) < float(iv[p][0]) for p in POPULATIONS)
+
+
+def test_the_occupation_is_the_sum_of_the_two_populations(field, sdss):
+    nc, ns = sdss.occupation(field)
+    offset = 2.0 * np.log10(PLANCK18.h)
+    want_c = want_s = 0.0
+    for pop, (lo, _) in sdss.intervals(field).items():
+        p = dict(galaxy_defaults(POPULATIONS[pop]), log10m_star_thresh=float(lo) + offset)
+        c, s = GalaxySector(POPULATIONS[pop], calibration="off").occupation(field, p)
+        want_c, want_s = want_c + c, want_s + s
+    np.testing.assert_allclose(nc, want_c, rtol=1e-12)
+    np.testing.assert_allclose(ns, want_s, rtol=1e-12)
+
+
+def test_a_red_colour_window_keeps_the_quenched_galaxies(field, pk, sdss):
+    """g - r of the quenched track is ~0.9 at z = 0.1 and of the star-forming ~0.5."""
+    red = FluxSelection("sdss2010-r", 17.77, colour=("sdss2010-g", "sdss2010-r", 0.75, 2.0), pk=pk,
+                        calibration="off")
+    iv = red.intervals(field)
+    assert np.isfinite(float(iv["red"][0])) and not np.isfinite(float(iv["blue"][0]))
+    n_all, n_red = float(sdss.number_density(field)), float(red.number_density(field))
+    assert 0.0 < n_red < n_all
+
+
+def test_nothing_is_brighter_than_the_brightest_galaxy(field, pk):
+    none = FluxSelection("sdss2010-r", 5.0, pk=pk, calibration="off")
+    assert float(none.number_density(field)) == 0.0
+
+
+def test_the_surface_density_is_number_density_times_volume(field, sdss):
+    from ggah_mod.cosmology.background import comoving_distance, hubble_e
+
+    chi = float(jnp.asarray(comoving_distance(0.1, PLANCK18)).ravel()[0])
+    e = float(jnp.asarray(hubble_e(0.1, PLANCK18)).ravel()[0])
+    want = float(sdss.number_density(field)) * chi ** 2 * 2997.92458 / e * (np.pi / 180) ** 2
+    assert sdss.surface_density(field) == pytest.approx(want, rel=1e-12)

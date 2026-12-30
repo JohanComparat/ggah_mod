@@ -446,15 +446,16 @@ class SatelliteAlignment:
     def cross(self, field, params: SatelliteAlignmentParams, other, sample=None):
         r""":math:`P_{xI}^{1h}(k)` with the tracer of weights ``other`` (a :class:`TracerWeights`).
 
-        Zeros when every amplitude is zero.
+        :math:`W_x = (w_{\rm point} + w_{\rm extended})/n`, broadcast to ``(Nk, NM)``, as layer 4
+        forms it.  Zeros when every amplitude is zero.
         """
-        from ..spectra.pair import _total, normalised_parts
-
         w = self.weight(field, params, sample)
         if w is None:
             return jnp.zeros(field.n_k)
-        pt, ext = normalised_parts(other, field.n_k)
-        return field.integrate(jnp.asarray(field.dndm)[None, :] * _total(pt, ext) * w, axis=-1)
+        parts = [jnp.asarray(x) for x in (other.w_point, other.w_extended) if x is not None]
+        total = sum(jnp.broadcast_to(x if x.ndim == 2 else x[None, :], (field.n_k, field.n_m))
+                    for x in parts) / other.norm
+        return field.integrate(jnp.asarray(field.dndm)[None, :] * total * w, axis=-1)
 
     def auto(self, field, params: SatelliteAlignmentParams, sample=None):
         r""":math:`P_{II}^{1h}(k)` of the shape sample, Poisson satellites; zeros when off."""
