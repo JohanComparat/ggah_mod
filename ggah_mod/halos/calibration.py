@@ -151,7 +151,7 @@ def _check_one(name, description, z_range, mdef, z, kind, policy):
 def check_cosmology_support(hmf_model, mdef, cosmo) -> None:
     r"""Refuse, or price, a cosmology this layer's calibrated pieces cannot see.
 
-    The layer-2 half of ``PLAN.md`` item E2.  Layer 1 carries
+    Layer 1 carries
     :attr:`~ggah_mod.cosmology.parameters.Cosmology.Omega_k` and a neutrino
     ordering, and layer 2 reads neither.  Two pieces here take a cosmology and
     answer for it, and both were fitted in a box with no axis for either

@@ -50,38 +50,23 @@ __all__ = ["LinearPowerSpectrum", "ClassPk", "CambPk",
            "CLASS_PRECISION", "CAMB_PRECISION", "class_input", "camb_input"]
 
 
-#: Redshift ceiling for CLASS's ``P(k,z)`` output.  **A constant, deliberately.**
+#: Redshift ceiling for CLASS's ``P(k,z)`` output, a constant.
 #:
 #: ``z_max_pk`` is a *solver* setting: it decides how far back CLASS keeps its
-#: perturbation output, and with it the time sampling of that output.  This used
-#: to be ``max(z.max(), 1.0)`` -- derived from the request -- which made
-#: :math:`P(k,z)` a function not of :math:`(\theta, k, z)` but of
-#: :math:`(\theta, k, z, \text{whatever else was asked for in the same call})`.
-#: The same redshift reached through a one-node request and a two-node one came
-#: back different: **9.6e-8** in :math:`\sigma_8`, which the mass function's
-#: exponential turns into **1.3e-5** in :math:`\dd n/\dd M`.  A batched result and
-#: a looped one therefore disagreed, and the memoisation *had* to carry the whole
-#: redshift tuple to be correct rather than merely to be useful.
+#: perturbation output, and with it the time sampling of that output.  Derived
+#: from the request, it makes :math:`P(k,z)` depend on which other redshifts
+#: are asked for in the same call: by 9.6e-8 in :math:`\sigma_8`, which the mass
+#: function turns into 1.3e-5 in :math:`\dd n/\dd M`.  Held constant, a batched
+#: result and a looped one agree.  It costs nothing measurable: 5.8 to 6.4 s
+#: per solve for ``z_max_pk`` from 1 to 10.
 #:
-#: The drift was never a trend, which is what says it is sampling and not
-#: physics: measured at ``z_max_pk`` = 1, 2, 5, 10, the values at 2 and 10 agree
-#: to every digit and 5 sits above both.  Several settings land on the same
-#: discrete output-time grid.
+#: A request above 5.0 is **refused** rather than raising the ceiling.  The
+#: constant covers every projection grid in the package (``limber_grid``
+#: defaults to ``z_max=3.0``).
 #:
-#: Fixing it costs nothing measurable -- 5.8 to 6.4 s per solve across that whole
-#: range, which is run-to-run noise -- so there was never anything bought by
-#: deriving it.
-#:
-#: 5.0, and a request above it is **refused** rather than quietly raising the
-#: ceiling: extending it on demand is exactly the request-dependence this
-#: constant exists to remove.  It covers every projection grid in the package
-#: (``limber_grid`` defaults to ``z_max=3.0``).
-#:
-#: One edge worth knowing: :func:`~ggah_mod.cosmology.growth.growth_rate` asks
-#: for a stencil that reaches about 0.2 per cent above the redshift it was
-#: given, so its effective ceiling is a hair under this one.  With the headroom
-#: above that is a curiosity rather than a limit, and a clear refusal at 4.99 is
-#: better than a silent change of sampling at 5.0.
+#: :func:`~ggah_mod.cosmology.growth.growth_rate` asks for a stencil that
+#: reaches about 0.2 per cent above the redshift it is given, so its effective
+#: ceiling is just under this one.
 Z_MAX_PK = 5.0
 
 
@@ -89,24 +74,25 @@ Z_MAX_PK = 5.0
 #: The precision the accurate flavour runs CLASS at when no ``precision`` is
 #: given: keys of CLASS's ``precisions.h`` on top of its defaults.
 #:
-#: Chosen by measurement, not by taste.  ``ggah_mod_benchmark``'s precision
-#: scan (``scripts/57_precision_scan.py``, rounds 1 and 2, 2026-09-25/28) put
-#: every CLASS knob against CLASS's own ``pk_ref.pre`` at eleven cosmologies
-#: across the ``emu_pk`` box.  At its defaults CLASS is 2.1e-3 from that
-#: reference at the fiducial on 0.01-0.5 h/Mpc and 8.1e-3 at worst over the box
-#: (0.6 eV, P_m, z = 0), and the error is almost all in the neutrino sector.
+#: We choose it from the precision scan of ``ggah_mod_benchmark``
+#: (``scripts/57_precision_scan.py``), which compares each CLASS setting with
+#: CLASS's own ``pk_ref.pre`` at eleven cosmologies across the ``emu_pk`` box.
+#: At its defaults CLASS is 2.1e-3 from that reference at the fiducial on
+#: 0.01-0.5 h/Mpc and 8.1e-3 at worst over the box (0.6 eV, P_m, z = 0), and the
+#: error is almost all in the neutrino sector.
 #:
-#: **No affordable setting reaches 5e-4 over the whole box**, which was the
-#: rule: above 0.3 eV what remains is CLASS's ncdm fluid approximation, and
-#: switching it off without raising every truncation with it is worse (1.3e-2),
-#: while ``pk_ref`` itself costs hours per massive-neutrino solve.  So the pick
-#: is the most accurate rung under five times the default's cost, ties broken
-#: by cost: ``tol_ncdm_synchronous = 1e-6``, a thousand times the default and
-#: 1.2 times its cost on one Dahu core (37.2 s against 30.5 s).  It takes the
-#: fiducial from 2.1e-3 to 6.9e-4 of ``pk_ref`` and the worst cell of the box
-#: from 8.1e-3 to 6.9e-3; tightening every ncdm tolerance to 1e-10 buys the
-#: same to three digits at 3.2 times.  ``precision={}`` is CLASS's own
-#: defaults, which is what ``emu_pk`` was trained on.
+#: The rule is the cheapest setting within 5e-4 of the reference over the whole
+#: box.  **No affordable CLASS setting reaches it**: above 0.3 eV what remains
+#: is CLASS's ncdm fluid approximation, switching it off without raising every
+#: truncation with it is worse (1.3e-2), and ``pk_ref`` itself costs hours per
+#: massive-neutrino solve.  So we take the most accurate setting under five
+#: times the default's cost, ties broken by cost:
+#: ``tol_ncdm_synchronous = 1e-6``, a thousandth of the default, at 1.2 times
+#: its cost on one Dahu core (37.2 s against 30.5 s).  It takes the fiducial
+#: from 2.1e-3 to 6.9e-4 of ``pk_ref`` and the worst cell of the box from
+#: 8.1e-3 to 6.9e-3.  Tightening every ncdm tolerance to 1e-10 gives the same
+#: to three digits at 3.2 times the cost.  ``precision={}`` is CLASS's own
+#: defaults.
 CLASS_PRECISION: dict = {"tol_ncdm_synchronous": 1e-6}
 
 #: The same for CAMB: ``CAMBparams.Accuracy`` attributes, plus the four
@@ -117,11 +103,14 @@ CLASS_PRECISION: dict = {"tol_ncdm_synchronous": 1e-6}
 #: (both boosts at 3 with accurate neutrino transfers, a doubled momentum
 #: sampling and ``k_per_logint = 30``) at all eleven cosmologies -- 3.9e-4 at
 #: worst, 3.2e-5 at the fiducial, against 8.4e-3 and 1.2e-3 at the defaults,
-#: for 5.7 times the default's cost (28.0 s against 4.9 s on two Dahu cores).  ``WantCls`` is stated off because that is how
-#: the scan solved every rung: with it on CAMB samples its transfer functions
-#: differently, and the accuracy measured would not be the accuracy shipped.
-#: With both picks, CLASS and CAMB agree to 6.0e-4 at the fiducial, against
-#: 2.2e-3 at their defaults; above 0.3 eV the residual is CLASS's.
+#: for 5.7 times the default's cost (28.0 s against 4.9 s on two Dahu cores).
+#: ``WantCls`` is stated off because that is how the scan solved every setting:
+#: with it on, CAMB samples its transfer functions differently, and the accuracy
+#: measured would not be the accuracy shipped.  These are also the settings of
+#: the CAMB solves ``emu_pk`` is trained on (``emu_pk.cosmo.CAMB_PRECISION``).
+#: With both choices, CLASS and CAMB agree to 6.1e-4 at the fiducial, against
+#: 2.2e-3 at their defaults and 1.7e-4 at their converged settings; above
+#: 0.3 eV the residual is CLASS's.
 CAMB_PRECISION: dict = {"lAccuracyBoost": 3.0, "AccuracyBoost": 2.0,
                         "DoLateRadTruncation": False, "WantCls": False}
 
@@ -136,9 +125,9 @@ def class_input(cosmo: Cosmology, *, precision=None, output: str = "mPk",
                 k_max: float = 300.0) -> dict:
     r"""The CLASS input dict for ``cosmo``: what :class:`ClassPk` sends.
 
-    Public so that nothing else has to restate it: the technical paper's
-    background comparisons call ``classy`` directly with ``output = ""``, and
-    built here their neutrinos cannot drift from the backend's.
+    Public so that nothing else has to restate it: the background comparisons
+    of Paper I call ``classy`` directly with ``output = ""``, and built here
+    their neutrinos are those of the backend.
 
     **The neutrinos are CLASS's convention, which is this package's.**  Three
     massive states at ``T_ncdm`` = :data:`~.constants.T_NCDM_OVER_T_GAMMA`,
@@ -147,9 +136,9 @@ def class_input(cosmo: Cosmology, *, precision=None, output: str = "mPk",
     adds back their rest mass, :math:`\Sigma m_\nu/(93.143\,{\rm eV}\,h^2)`,
     which is exactly the :attr:`~.parameters.Cosmology.Omega_nu_matter` that
     :attr:`~.parameters.Cosmology.Omega_cdm` subtracted, so CLASS integrates
-    :attr:`~.parameters.Cosmology.Omega_m` of total matter, where any other
-    neutrino convention leaves it :math:`\Omega_m - 6.5\times10^{-6}` at the
-    fiducial mass.
+    :attr:`~.parameters.Cosmology.Omega_m` of total matter, where the other
+    neutrino convention (:data:`~.constants.T_NCDM_OVER_T_GAMMA`) leaves it
+    :math:`\Omega_m - 6.7\times10^{-6}` at the fiducial mass.
 
     ``precision`` is laid over the physics last, so it can only add solver
     settings; ``None`` is :data:`CLASS_PRECISION`, ``{}`` CLASS's defaults.
@@ -293,7 +282,7 @@ def _check_curvature(backend, cosmo) -> None:
     """Refuse a curved cosmology on a backend that cannot carry one.
 
     :attr:`Cosmology.Omega_k` is a parameter and the background carries its
-    curvature term (``PLAN.md`` item **E2**).  A spectrum backend that ignored
+    curvature term.  A spectrum backend that ignored
     it would pair a *flat* :math:`P(k)` with a *curved* :math:`E(z)` and
     return a constraint that was partly one geometry and partly the other.
 
@@ -420,7 +409,7 @@ class LinearPowerSpectrum(Protocol):
     #: sharper reason: a backend that silently ignored curvature would return a
     #: *flat* spectrum for a curved cosmology whose background was curved, and
     #: the resulting constraint would be partly one geometry and partly the
-    #: other.  ``PLAN.md`` item **E2**.
+    #: other.
     supports_curvature: bool
     #: Whether the backend can carry three *unequal* neutrino masses.
     #:
@@ -804,37 +793,51 @@ class CambPk(_BoltzmannBase):
 
 
 class GgahEmuPk:
-    r"""The differentiable spectrum: eight parameters and the redshift, natively.
+    r"""The differentiable spectrum: the ``emu_pk`` emulator of the linear :math:`P_m` and :math:`P_{cb}`.
 
-    The network was trained on CLASS spectra that already carry massive
-    neutrinos and :math:`(w_0, w_a)`, so nothing is corrected on top of it and
-    nothing is substituted underneath it.  Two consequences follow:
+    It takes eleven inputs and the redshift (``emu_pk.box.PARAMS``):
+    :math:`\omega_b`, :math:`\omega_{cdm}`, :math:`h`, :math:`n_s`,
+    :math:`\ln 10^{10}A_s`, :math:`\Sigma m_\nu`, :math:`w_0`, :math:`w_a`,
+    :math:`\Omega_k` and the two ratios that divide the mass sum among the
+    three neutrino states.  It returns spectra in :math:`(\mathrm{Mpc}/h)^3`
+    for :math:`k` in :math:`h\,\mathrm{Mpc}^{-1}`.
 
-    * :math:`P_{cb}` is a **trained output**, not :math:`P_m` times a ratio.
-      Two heads of one network, so the cold and total spectra cannot drift
-      apart the way two separately corrected quantities can.  At the massless
-      corner they agree to 6e-4, learned rather than exact, which
-      ``tests/test_backends.py`` pins.
-    * the dark-energy response is a network input rather than a table read
-      through four Hermite axes, so it costs what any other parameter costs.
+    The network (``emu_pk`` 2.1) is trained on 149 975 CAMB 1.6.6 solves at
+    :data:`CAMB_PRECISION`, each multiplied by the reionisation heating of the
+    baryons, the ratio of two CLASS solves with and without reionisation
+    (``emu_pk.heating``).  The spectra carry massive neutrinos,
+    :math:`(w_0, w_a)` and curvature, so nothing is corrected on top of the
+    network.  At :math:`z = 0` and over :math:`10^{-3} < k < 10\,h\,
+    \mathrm{Mpc}^{-1}` it reproduces converged CAMB to 0.063 per cent at the
+    median and 0.19 per cent at most, over 32 held-out cosmologies.
 
-    The box runs down to :math:`h = 0.55`, and the training set reaches
-    :math:`k = 200\,h\,\mathrm{Mpc}^{-1}`, the differentiable flavour's
-    ``k_max``, so the :math:`\sigma(M)` quadrature never asks for a mode the
-    network was not trained on and no extrapolation is needed at either end.
+    * :math:`P_{cb}` is a **trained output**, not :math:`P_m` times a ratio:
+      the two spectra are two heads of one network.  At zero neutrino mass,
+      where they should coincide, they agree to 3e-4 at the fiducial;
+      ``tests/test_backends.py`` holds them within 6e-4.
+    * :math:`n_s` and :math:`\ln 10^{10}A_s` are restored in closed form, at
+      the pivot :math:`0.05\,\mathrm{Mpc}^{-1}`, so the derivatives with respect
+      to them are exact.
+    * :math:`T_{\rm CMB}` is not an input.  The network is trained at 2.7255 K,
+      so a derivative with respect to :attr:`~.parameters.Cosmology.T_cmb` sees
+      only the neutrino density subtracted to form :math:`\omega_{cdm}`, and is
+      not the physical one.
+
+    The training set reaches :math:`k = 300\,h\,\mathrm{Mpc}^{-1}` and
+    :math:`z = 5`.  The two flavours integrate to
+    :math:`k = 200\,h\,\mathrm{Mpc}^{-1}`, so the :math:`\sigma(M)` quadrature
+    never asks for a mode the network was not trained on.
 
     ``emu_pk`` is a separate package because generating its training set needs
-    ``classy`` and training it needs ``optax``, and neither belongs in a
-    dependency chain that exists to be imported by a forecast.
+    ``camb`` and ``classy`` and training it needs ``optax``, which a forecast
+    does not need to import.
     """
 
     name = "emu_pk"
-    #: **Both true since emu_pk 2.0.0, 2026-09-10.**  Its box gained `Omega_k`,
-    #: `nu_r1` and `nu_r2`, and the shipped checkpoint is trained on them --
-    #: which is the single event ``CROSS_REPO.md`` X9 and X10 name as reopening
-    #: layers 1 and 2.  These are claims about the *installed* box, not about
-    #: this class: ``_params`` builds its vector from ``emu_pk.box.PARAMS``, so
-    #: against a 1.x install they would be false and
+    #: Both hold for ``emu_pk`` 2.x, whose box carries ``Omega_k``, ``nu_r1``
+    #: and ``nu_r2`` and whose shipped network is trained on them.  They are
+    #: claims about the *installed* box: ``_params`` builds its vector from
+    #: ``emu_pk.box.PARAMS``, and against a 1.x install
     #: ``tests/test_curvature.py::TestTheMappingFollowsTheEmulatorsOwnBox``
     #: fails rather than letting eight parameters reach a curved cosmology.
     supports_curvature = True
@@ -915,8 +918,8 @@ def make_pk(name: str, **kw) -> LinearPowerSpectrum:
     """Construct a linear-P(k) backend by name.
 
     ``precision=`` reaches the two Boltzmann backends only.  ``emu_pk`` has
-    no solver settings (its precision is that of its training set, CLASS's
-    defaults), and asking it for one is refused rather than ignored.
+    no solver settings: its precision is that of its training set, CAMB at
+    :data:`CAMB_PRECISION`.  Asking it for one is refused rather than ignored.
     """
     key = str(name).lower()
     if key not in PK_BACKENDS:
@@ -925,7 +928,7 @@ def make_pk(name: str, **kw) -> LinearPowerSpectrum:
     if "precision" in kw and not issubclass(PK_BACKENDS[key], _BoltzmannBase):
         raise ValueError(
             f"{name!r} takes no `precision`: an emulator has no solver "
-            f"settings, and emu_pk's are those of its training set (CLASS at "
-            f"its defaults).  Use make_pk('class', precision=...) or "
+            f"settings, and emu_pk's are those of its training set (CAMB at "
+            f"CAMB_PRECISION).  Use make_pk('class', precision=...) or "
             f"make_pk('camb', precision=...).")
     return PK_BACKENDS[key](**kw)

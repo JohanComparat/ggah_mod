@@ -74,13 +74,9 @@ _RHO_CRIT_100_SI = 3.0 * (1.0e5 / (MPC_CM / 100.0)) ** 2 / (8.0 * math.pi * G_SI
 #: :math:`4\sigma_{\rm SB}T^4/c^3` over :math:`3H_{100}^2/8\pi G`,
 #: 2.472975e-5.
 #:
-#: **Computed, not typed.**  It was the literal ``2.47282e-5`` with a comment
-#: saying it matched astropy's ``Ogamma0`` to the digit; it sat 6.3e-5 below
-#: this expression, which is what astropy, CLASS and CAMB all evaluate, and that
-#: offset was the whole of the "6e-5, the fit's own accuracy" residual the
-#: neutrino density used to be quoted against astropy with.  It also set the
-#: neutrino mass convention through :data:`NU_DENOM_EV`, which is derived from
-#: it: 93.1492 on the literal against CLASS's 93.1434.
+#: Computed from the CODATA constants above, which is the expression
+#: ``astropy``, CLASS and CAMB evaluate.  :data:`NU_DENOM_EV` is derived from
+#: it.
 OMEGA_GAMMA_H2 = 4.0 * SIGMA_SB * T_CMB ** 4 / C_M_S ** 3 / _RHO_CRIT_100_SI
 
 #: Effective number of neutrino species at early times, the standard-model
@@ -101,26 +97,22 @@ T_NU_OVER_T_GAMMA = (4.0 / 11.0) ** (1.0 / 3.0)
 #: CLASS's default ``T_ncdm``, whose ``input.c`` gives it as "the value that
 #: gives m/omega = 93.14 eV".
 #:
-#: This is the neutrino convention, and choosing it here is what makes the
-#: package agree with itself.  :math:`N_{\rm eff} = 3.044` exceeds three
-#: because the neutrinos were heated a little by electron-positron
-#: annihilation, and that excess has to go somewhere.  Until 0.9.8 it went into
-#: the *degeneracy* -- each species carried :math:`N_{\rm eff}/3 = 1.0147` of
-#: a species at :math:`(4/11)^{1/3}T_{\rm CMB}`, which is astropy's and
-#: Komatsu et al.'s choice -- and that put the pressureless limit at
-#: :math:`\Sigma m_\nu/(92.717\,{\rm eV}\,h^2)`, while the package quoted
-#: :math:`\Sigma m_\nu/93.14` beside it and handed CLASS masses it integrates
-#: at 93.143.  Three densities for one quantity, and the matter budget closed
-#: on none of them for the Boltzmann codes: CLASS integrated
-#: :math:`\Omega_m - 6.5\times10^{-6}` at the fiducial mass.
+#: This is the neutrino convention of the package.  :math:`N_{\rm eff} = 3.044`
+#: exceeds three because electron-positron annihilation heated the neutrinos a
+#: little.  CLASS puts that excess into the *temperature*: the massive states
+#: sit at :math:`0.71611\,T_{\rm CMB}` with a degeneracy of one, which fixes
+#: their number density, and so the pressureless limit,
+#: :math:`\Sigma m_\nu/(93.143\,{\rm eV}\,h^2)`.  The relativistic density still
+#: short of 3.044 is carried by a massless remainder, :data:`N_UR_REMAINDER`.
+#: Both limits are then exact.  They are those of CLASS, and of the CAMB solves
+#: ``emu_pk`` was trained on, which were given this convention
+#: (``emu_pk.cosmo.camb_params``).
 #:
-#: CLASS puts the excess into the *temperature* instead: the massive states sit
-#: at :math:`0.71611\,T_{\rm CMB}` with a degeneracy of one, which fixes their
-#: number density -- and so the pressureless limit, :math:`\Sigma
-#: m_\nu/(93.143\,{\rm eV}\,h^2)` -- and the relativistic density still short of
-#: 3.044 is carried by a massless remainder, :data:`N_UR_REMAINDER`.  Both
-#: limits are then right at once, and they are CLASS's own, and ``emu_pk``'s,
-#: which was trained on CLASS called this way.
+#: The other convention puts the excess into the number of species: each
+#: carries :math:`N_{\rm eff}/3 = 1.0147` of a species at
+#: :math:`(4/11)^{1/3}T_{\rm CMB}`.  It is the choice of ``astropy`` and of
+#: Komatsu et al. (2011), and it gives
+#: :math:`\Sigma m_\nu/(92.704\,{\rm eV}\,h^2)`, 0.47 per cent more rest mass.
 T_NCDM_OVER_T_GAMMA = 0.71611
 
 #: :math:`\tfrac78(4/11)^{4/3}` -- one massless neutrino species' energy
@@ -159,29 +151,25 @@ ZETA3 = 1.2020569031595942
 #: :math:`\int x^2/(e^x+1) = \tfrac32\zeta(3)` to the energy moment
 #: :math:`\int x^3/(e^x+1) = 7\pi^4/120`.
 #:
-#: Komatsu et al. (2011) wrote it to four figures, 0.3173, as the constant of a
-#: fit :math:`[1+(\kappa y)^p]^{1/p}`; the package used that fit until 0.9.8.
-#: The fit is exact only in the two limits, and at the fiducial mass it put the
-#: neutrinos' kinetic energy today at 7.1e-4 of their rest mass where the
-#: integral gives 4.6e-4.  :func:`~ggah_mod.cosmology.parameters.nu_energy_factor`
-#: integrates instead, and this constant survives as what it is -- the
-#: pressureless limit, exact.
+#: Komatsu et al. (2011) give it to four figures, 0.3173, as the constant of
+#: their fit :math:`[1+(\kappa y)^p]^{1/p}`.  The fit is exact only in the two
+#: limits: at the fiducial mass it puts the neutrinos' kinetic energy today at
+#: 7.1e-4 of their rest mass, where the integral gives 4.6e-4.
+#: :func:`~ggah_mod.cosmology.parameters.nu_energy_factor` integrates instead,
+#: and this constant is its pressureless limit.
 NU_KAPPA = 180.0 * ZETA3 / (7.0 * math.pi ** 4)
 
 #: :math:`\Sigma m_\nu/(\Omega_\nu^{\rm nr}h^2)` [eV]: the mass convention,
-#: **derived** -- 93.1434 at :data:`T_CMB`.
+#: **derived**, 93.1434 at :data:`T_CMB`.
 #:
-#: It was typed, ``93.14``, and a typed denominator beside a computed density
-#: is two conventions: the package subtracted the computed one from
-#: :math:`\Omega_m` and reported the typed one, 0.46 per cent apart, and
-#: :math:`\Omega_\nu(0)/\Omega_\nu = 1.0053` was the ratio between them rather
-#: than anything a neutrino does.  Here it is the pressureless limit of the
-#: density :func:`~ggah_mod.cosmology.background.hubble_e` integrates, per unit
-#: mass, so there is one number.  It equals CLASS's own, since the temperature
-#: is CLASS's: m/omega = 93.14 eV in CLASS's words.
+#: It is the pressureless limit, per unit mass, of the density
+#: :func:`~ggah_mod.cosmology.background.hubble_e` integrates.  The rest mass
+#: subtracted from :math:`\Omega_m` and the density the expansion carries
+#: therefore share one convention.  It equals CLASS's value, since the
+#: temperature is CLASS's: "m/omega = 93.14 eV" in CLASS's words.
 #:
-#: Kept as a name because ``emu_pk`` restates it (``emu_pk.cosmo``), and the
-#: seam test there compares the two floats exactly.
+#: ``emu_pk`` restates it (``emu_pk.cosmo.NU_DENOM_EV``), and a test there
+#: compares the two floats exactly.
 NU_DENOM_EV = N_NU_MASSIVE / (NU_REL_COEF * N_MASSIVE_EFF * OMEGA_GAMMA_H2
                               * NU_KAPPA * NU_Y_PER_EV)
 
@@ -234,15 +222,13 @@ NU_OFFSETS = {
 #: The smallest :math:`\Sigma m_\nu` each hierarchy admits [eV], at zero
 #: lightest mass: :math:`\sqrt A + \sqrt B`.
 #:
-#: **Derived, never written down.**  A floor typed as a literal beside the
-#: splittings it is a function of is a pair that drifts.  These come out at
-#: ``0.058993`` (normal) and ``0.099447`` (inverted); the technical paper's
-#: Sec. 2.1.1 quotes them as ``0.0590`` and ``0.0994``.  It once quoted the
-#: rounded literature values ``0.058`` and ``0.098``, which were wrong.
+#: Derived from the splittings: ``0.058993`` (normal) and ``0.099447``
+#: (inverted), quoted as ``0.0590`` and ``0.0994`` in Paper I (the treatment of
+#: neutrinos, Sec. 2.2.1).
 #:
 #: The inverted floor is **above the fiducial** :math:`\Sigma m_\nu = 0.06` eV,
-#: so an inverted ordering at the fiducial mass is not a configuration to be
-#: checked -- it is excluded by the oscillation data.
+#: so an inverted ordering at the fiducial mass is excluded by the oscillation
+#: data.
 NU_MASS_FLOOR = {k: float(_np.sqrt(a) + _np.sqrt(b))
                  for k, (a, b) in NU_OFFSETS.items()}
 
@@ -267,11 +253,9 @@ R8 = 8.0
 #: :math:`h` cancels: a mass in :math:`M_\odot/h` over a radius in
 #: :math:`{\rm Mpc}/h` is an :math:`h`-free velocity squared.
 #:
-#: It lived in :mod:`~ggah_mod.sectors.energetics` until the halo field needed
-#: it for :attr:`~ggah_mod.halos.field.HaloField.v_delta_squared`, and layer 2
-#: may not import layer 3.  A relocation and not a redefinition -- the same
-#: expression, one layer down, the move :func:`~ggah_mod.numerics.soft_saturate`
-#: already made.
+#: It is defined in layer 1 because the halo field needs it for
+#: :attr:`~ggah_mod.halos.field.HaloField.v_delta_squared`, and layer 2 may not
+#: import layer 3, where :mod:`~ggah_mod.sectors.energetics` re-exports it.
 G_MPC_KMS2_MSUN = 3.0 * 100.0 ** 2 / (8.0 * math.pi * RHO_CRIT0)
 
 __all__ = [

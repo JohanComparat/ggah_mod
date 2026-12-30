@@ -242,12 +242,11 @@ def _sinhc(x):
     Evaluated as the series for small :math:`|x|` and in closed form beyond,
     with **both branches guarded**: ``where`` evaluates both, and a ``nan`` in
     the unused one still poisons the gradient of the used one, as
-    :func:`~ggah_mod.cosmology.amplitude.tophat_window` also guards against
-    (and ``bessel_k`` once did not).
+    :func:`~ggah_mod.cosmology.amplitude.tophat_window` also guards against.
     """
     x = jnp.asarray(x)
     small = jnp.abs(x) < 1e-3
-    # Six terms take the series to ~1e-22 at |x| = 1e-3, far below float64.
+    # Five terms (n <= 4) leave x^5/11! = 2.5e-23 at |x| = 1e-3, far below float64.
     series = (1.0 + x / 6.0 + x ** 2 / 120.0 + x ** 3 / 5040.0
               + x ** 4 / 362880.0)
     big = jnp.where(small, 1.0, x)              # keep the unused branch finite
@@ -281,7 +280,7 @@ def transverse_distance(chi, cosmo: Cosmology):
     onto an angle, so every consumer here is an angular one: :math:`D_A`,
     :math:`D_L`, the volume element, and layer 5's lensing efficiency.
 
-    Curvature takes four pieces together (``PLAN.md`` item **E2**):
+    Curvature takes four pieces together:
     :attr:`~ggah_mod.cosmology.parameters.Cosmology.Omega_de`'s closure,
     :func:`hubble_e`'s :math:`\Omega_k(1+z)^2`, this function, and
     :func:`~ggah_mod.observables.kernels.lensing_efficiency`.  Each is inert on

@@ -363,9 +363,10 @@ are built from $P_{\rm cb}$; lensing sees all the matter and uses $P_{\rm m}$.
 ```
 
 CLASS {cite:p}`BlasLesgourguesTram_2011JCAP...07..034B` is the default of
-`ACCURATE`, because `emu_pk` was trained on it, so both flavours rest on one
-solver; CAMB {cite:p}`LewisChallinorLasenby_2000ApJ...538..473L` is the
-alternative.
+`ACCURATE`; `emu_pk` is trained on CAMB
+{cite:p}`LewisChallinorLasenby_2000ApJ...538..473L`, so the two flavours rest on
+the two Boltzmann solvers.
+CAMB is the alternative backend of `ACCURATE`.
 CLASS integrates the massive-neutrino hierarchy until a mode is well inside the
 horizon and switches to the fluid approximation of
 {cite:t}`LesgourguesTram_2011JCAP...09..032L` from there on.
@@ -374,12 +375,18 @@ $k\in[10^{-5}, 300]\,h\,{\rm Mpc}^{-1}$ and interpolate log–log, and memoise e
 solve on the cosmology and the tuple of redshifts, so pass all redshifts in one
 call rather than looping.
 CLASS answers up to $z = 5$ (`Z_MAX_PK`) and refuses beyond.
-`emu_pk` is a neural-network emulator of CLASS's linear $P_{\rm m}$ and
+`emu_pk` is a neural-network emulator of the linear $P_{\rm m}$ and
 $P_{\rm cb}$ with the architecture of CosmoPower
-{cite:p}`SpurioManciniPiras_2022MNRAS.511.1771S`, trained on CLASS at its default
-precision for $z \le 5$ and $k \le 200\,h\,{\rm Mpc}^{-1}$.
-It restores $n_{\rm s}$ and $\ln(10^{10}A_{\rm s})$ in closed form rather than
-learning them, so the derivatives with respect to those two are exact.
+{cite:p}`SpurioManciniPiras_2022MNRAS.511.1771S`.
+It is trained on $149\,975$ solves of CAMB 1.6.6 at `CAMB_PRECISION`, for
+$z \le 5$ and $k \le 300\,h\,{\rm Mpc}^{-1}$, each multiplied by the
+reionisation heating of the baryons, which CLASS includes and CAMB omits: the
+ratio of two CLASS solves at the same cosmology, with and without reionisation.
+It restores $n_{\rm s}$ and $\ln(10^{10}A_{\rm s})$ in closed form, at the pivot
+$0.05\,{\rm Mpc}^{-1}$, so the derivatives with respect to those two are exact.
+$T_{\rm CMB}$ is not one of its inputs: the network is trained at $2.7255$ K, so
+a derivative with respect to $T_{\rm CMB}$ through `emu_pk` is not the physical
+one.
 It refuses a cosmology outside its training box rather than extrapolating.
 
 ```python
@@ -521,8 +528,9 @@ values and derivatives, against CLASS, CAMB, CCL
 {cite:p}`TorradoLewis_2021JCAP...05..057T`, and the differentiable Boltzmann
 solvers DISCO-EB {cite:p}`HahnListPorqueres_2024JCAP...06..063H` and SymBoltz.jl
 {cite:p}`Sletmoen_2026A&A...707A.128S`.
-`emu_pk` reproduces CLASS at CLASS's default precision, and so carries that
-precision's error; the {doc}`notebook <notebooks/layer1_cosmology>` measures its
+`emu_pk` reproduces converged CAMB to $0.063\%$ at the median and $0.19\%$ at
+most, at $z = 0$ over $10^{-3} < k < 10\,h\,{\rm Mpc}^{-1}$ and 32 held-out
+cosmologies; the {doc}`notebook <notebooks/layer1_cosmology>` measures its
 ratio to CLASS at the fiducial cosmology when `classy` is installed.
 
 ## Related pages

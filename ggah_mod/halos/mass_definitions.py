@@ -52,7 +52,7 @@ def delta_vir(z, cosmo):
     used here, and 60 and -32 for :math:`\Omega_m + \Omega_k = 1` with
     :math:`\Lambda = 0`.  The :math:`\Omega_m(z)` it is evaluated at comes from
     :func:`~ggah_mod.cosmology.background.hubble_e`, which carries
-    :math:`\Omega_k(1+z)^2` (``PLAN.md`` item E2), so at
+    :math:`\Omega_k(1+z)^2`, so at
     :math:`\Omega_k \neq 0` the argument is curved while the fit is flat.  The
     second pair does not help: a universe with both curvature and dark energy
     is neither of the two models fitted.

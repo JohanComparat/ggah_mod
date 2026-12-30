@@ -47,9 +47,9 @@ The same code runs in two flavours, selected by a
 {py:class}`~ggah_mod.backend.Backend`.
 `ACCURATE` is the fitting path: a Boltzmann solver for the linear power spectrum
 (CLASS by default, CAMB as the alternative) and fine grids.
-`DIFFERENTIABLE` is the forecasting path: the `emu_pk` emulator of CLASS, which is
-the only differentiable spectrum here, on coarser grids, differentiable end to
-end.
+`DIFFERENTIABLE` is the forecasting path: the `emu_pk` emulator of the linear
+power spectrum, trained on CAMB, which is the only differentiable spectrum
+here, on coarser grids, differentiable end to end.
 `DIFFERENTIABLE_COARSE` is the same flavour on smaller grids.
 The flavour fixes the grids and the four halo-model choices once, so everything
 downstream reads them from one object:

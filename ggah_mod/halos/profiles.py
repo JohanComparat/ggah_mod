@@ -76,13 +76,11 @@ _EULER_GAMMA = 0.5772156649015328606
 
 #: Where :func:`si`/:func:`ci` switch from quadrature to the asymptotic series.
 #:
-#: Chosen by measurement, not habit.  The 64-node Gauss-Legendre branch is good
-#: to 3e-14 all the way out to x = 40 -- the integrand's oscillation is not the
-#: limiting factor -- while the asymptotic series is only marginally converged
-#: at small x, because it is asymptotic and its optimal truncation is around
-#: n ~ x terms.  Switching at 12 (the predecessor's choice, with four terms) put
-#: the worst error at x ~ 12.7 and cost **1.9e-4** in Ci.  Switching at 40 with
-#: six terms costs 1e-12.
+#: We choose it by measurement.  The 64-node Gauss-Legendre branch is good to
+#: 3e-14 out to x = 40, while the asymptotic series is only marginally
+#: converged at small x, since its optimal truncation is around n ~ x terms.
+#: Switching at 12 with four terms puts the worst error at x ~ 12.7 and costs
+#: 1.9e-4 in Ci; switching at 40 with six terms costs 1e-12.
 _SICI_SWITCH = 40.0
 
 #: (2n)! and (2n+1)! for the asymptotic auxiliary functions f and g.

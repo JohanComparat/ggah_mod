@@ -99,11 +99,7 @@ __all__ = ["HaloField", "make_field", "make_fields", "DEFAULT_CM_MODEL"]
 #: Concentration relation used when neither the caller nor the backend names one.
 #:
 #: ``make_field`` prefers :attr:`ggah_mod.backend.Backend.cm_model`, which is
-#: what that field is for -- layer 3 is its first consumer, and until now
-#: nothing read it.  That is why it was wrong: ``ACCURATE`` asked for
-#: ``"diemer19"`` and ``TRACEABLE_CM`` offered ``"diemer19_jax"``, and the
-#: registry provides neither.  Both were corrected in layer 2 once this module
-#: gave them a reader.
+#: what that field is for.
 #:
 #: The default is a *peak-height* relation rather than an empirical power law
 #: because the power laws take no cosmology and cannot respond to one: a

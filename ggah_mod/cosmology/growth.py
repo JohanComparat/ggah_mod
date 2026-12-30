@@ -18,9 +18,10 @@ The classic approach computes :math:`\sigma(M, z) = \sigma(M, 0)\,D(z)` with
 growth is scale-independent, which it stops being as soon as neutrinos have
 mass: free-streaming suppresses small scales more than large ones, so
 :math:`\sqrt{P(k,z)/P(k,0)}` depends on :math:`k`.  At
-:math:`\Sigma m_\nu = 0.06` eV that spread is a few times :math:`10^{-3}`,
-larger than the error of any decent ODE integrator, so a better ODE does not
-help: a *scalar* :math:`D(z)` is ambiguous.
+:math:`\Sigma m_\nu = 0.06` eV that spread is :math:`7.1\times10^{-4}` at
+:math:`z = 0.5` and :math:`1.4\times10^{-3}` at :math:`z = 1`
+(:func:`growth_scale_spread`), larger than the error of an ODE integrator, so a
+better ODE does not help: a *scalar* :math:`D(z)` is ambiguous.
 
 So :math:`\sigma(M,z)` is built from :math:`P_{cb}(k,z)` **directly**, at the
 redshift wanted; the scale dependence is carried exactly and no growth factor
@@ -32,10 +33,8 @@ intrinsic-alignment amplitude, a concentration relation calibrated against
 \sigma_8(0)` is the growth of the amplitude the rest of the package normalises
 to, weighted the way :math:`\sigma_8` weights it.
 
-There is no ``mode=`` argument.  The predecessor had three routes, only one of
-which any call site reached; the other two were selected by silent fallback
-when a backend object was not threaded through, and nothing in the output
-recorded which had run.
+There is one route and no ``mode=`` argument, so the output never depends on
+which backend object a caller happened to pass along.
 
 One backend call per array, not per redshift
 --------------------------------------------
@@ -65,13 +64,13 @@ __all__ = ["growth_factor", "growth_rate", "f_sigma8",
 
 #: Wavenumber window for :func:`growth_scale_spread` [h/Mpc].
 #:
-#: Deliberately narrower than the spectrum's full support, because outside it
-#: the ratio is dominated by the *solver*, not by physics.  Measured with CLASS
-#: at zero neutrino mass, where the true scale-dependence is nil: 2e-5 inside
-#: this window, against 1.5e-3 above k = 10 (linear-sampling and interpolation
-#: artefacts) and 6e-4 below k = 1e-3 (super-horizon and residual radiation).
-#: Reporting those as "scale-dependent growth" would attribute solver noise to
-#: neutrinos.
+#: Narrower than the spectrum's full support, because outside it the ratio is
+#: dominated by the *solver*, not by physics.  Measured with CLASS at zero
+#: neutrino mass, where the true scale-dependence is nil: 5.7e-5 inside this
+#: window at z = 0.5, against 1.5e-3 above k = 10 (linear-sampling and
+#: interpolation artefacts) and 6e-4 below k = 1e-3 (super-horizon and residual
+#: radiation).  Reporting those as scale-dependent growth would attribute
+#: solver noise to neutrinos.
 SPREAD_K_RANGE = (1e-3, 10.0)
 
 
@@ -237,13 +236,22 @@ def growth_scale_spread(z, cosmo, pk, variant: str = "total", k=None):
     :data:`SPREAD_K_RANGE`: the spread of the true, scale-dependent growth about
     the single number :func:`growth_factor` reports.
 
-    Measured with CLASS, in that window: **2e-5** at zero neutrino mass,
-    numerically zero, since without mass the growth is scale-independent;
-    **1.4e-3 at 0.06 eV**, and more at larger masses, concentrated between
-    :math:`k \sim 10^{-3}` and :math:`10^{-1}` h/Mpc, the free-streaming
-    scale.  So the number this returns is the neutrino signal, not noise.  A
-    caller who needs better than this must use :math:`P(k,z)` directly, as the
-    halo sector does.
+    Measured with CLASS at :data:`~ggah_mod.cosmology.power.CLASS_PRECISION`,
+    at the fiducial cosmology and in that window:
+
+    =============  ============  ==========
+    Sigma m_nu     z = 0.5       z = 1
+    =============  ============  ==========
+    0 (massless)   5.7e-5        1.4e-4
+    0.06 eV        7.1e-4        1.4e-3
+    0.30 eV        2.9e-3        5.7e-3
+    =============  ============  ==========
+
+    Without mass the growth is scale-independent, and the first row is the
+    solver's noise.  With mass the spread is concentrated between
+    :math:`k \sim 10^{-3}` and :math:`10^{-1}` h/Mpc, where free streaming
+    acts (Paper I, Eq. 28).  A caller who needs better than this must use
+    :math:`P(k,z)` directly, as the halo sector does.
 
     **One redshift.**  The return value is a single ``max`` over :math:`k`, so
     there is no shape a stack of redshifts could come back in, and a non-scalar

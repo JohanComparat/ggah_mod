@@ -679,7 +679,7 @@ class FitCapability(NamedTuple):
 #: one on.  ``emu_pk`` could widen its box because CLASS solves a curved model
 #: on request, and this target cannot.  So the route out is a published
 #: coefficient rather than an axis, and a coefficient needs a threshold here
-#: rather than a boolean.  ``CROSS_REPO.md`` X15 carries that.
+#: rather than a boolean.
 MULTIPLICITY_CAPABILITY: dict[str, FitCapability] = {
     # emu_hmf, 40-point design (box.sample(40, seed=11)), all twelve trained
     # redshifts, 1e12 < M < 1e14.  Crossovers derived: 0.3009 and 0.1162.

@@ -481,29 +481,26 @@ ACCURATE = _validate(Backend(
 #: may be passed through ``jax.jit`` and ``jax.grad`` end to end, and the
 #: accurate one may not.
 #:
-#: **The spectrum is ``emu_pk``, and now it is the only one.**  Against CLASS
-#: at the fiducial, over :math:`10^{-3} < k < 10\,h\,{\rm Mpc^{-1}}`, it
-#: reproduces the shape to 0.148%; over the whole band the variance integral
-#: actually uses, out to :math:`k = 200`, to 0.16%.  That second number is the
-#: one that decided this, and it is a property of the training set rather than
-#: of the fit -- the network was trained to :math:`k = 200`, which is exactly
-#: this flavour's ``k_max``.  Three things follow:
+#: **The spectrum is ``emu_pk``**, the only differentiable one.  Against
+#: converged CAMB at :math:`z = 0`, it is accurate to 0.063 per cent at the
+#: median and 0.19 per cent at most over
+#: :math:`10^{-3} < k < 10\,h\,{\rm Mpc^{-1}}`, and to 0.044 and 0.086 per cent
+#: over :math:`10 < k < 300`, at 32 held-out cosmologies (``emu_pk`` 2.1,
+#: ``validation_reference.json``).  Its training set reaches :math:`k = 300`,
+#: beyond this flavour's ``k_max`` of 200, so the variance integral never asks
+#: for a mode the network was not trained on.  Three properties follow:
 #:
 #: * :math:`P_{cb}` is a trained output rather than :math:`P_m` times a
-#:   distilled ratio, so the cold and total spectra cannot drift apart.  The
-#:   correction of :mod:`emu_pk.ratio` is off this path entirely -- and, since
-#:   CosmoPower-JAX left, off every path in this package.
+#:   distilled ratio, so the cold and total spectra are two heads of one
+#:   network.  The correction of :mod:`emu_pk.ratio` is not used.
 #: * :math:`w_0` and :math:`w_a` are network inputs, so the dark-energy
-#:   response costs what any other parameter costs instead of being read
-#:   through four Hermite axes.
+#:   response costs what any other parameter costs.
 #: * the primordial power law is divided out of the training target and
 #:   restored analytically, so ``dlnP/dn_s`` and ``dlnP/dln10A_s`` are exact to
-#:   6e-8 and 2e-14 rather than to whatever a network happened to learn.
+#:   6e-8 and 2e-14.
 #:
-#: What arbitrates an ``emu_pk`` result is now a Boltzmann solver rather than a
-#: second network: ``ACCURATE`` on CLASS, one ``with_`` away.  That is a better
-#: arbiter and a slower one, which is the trade a second implementation was
-#: making implicitly anyway.
+#: An ``emu_pk`` result is checked against a Boltzmann solver: ``ACCURATE``, on
+#: CLASS or CAMB, one ``with_`` away.
 DIFFERENTIABLE = _validate(Backend(
     name="differentiable", traced=True, pk="emu_pk",
     n_k=512, k_min=1e-4, k_max=200.0,

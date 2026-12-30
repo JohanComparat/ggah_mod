@@ -1,8 +1,6 @@
 """The cosmological parameters, as one object with one amplitude.
 
-Two conventions are fixed here rather than left to each module, because the
-predecessor package settled both differently in different files, with nothing
-to show the disagreement.
+Two conventions are fixed here, once, rather than left to each module.
 
 **One amplitude.**  :math:`\\ln 10^{10}A_s` is the amplitude.  ``sigma8`` and
 ``S8`` are *outputs*, functions of the spectrum computed by
@@ -337,10 +335,9 @@ class Cosmology:
         :data:`~.constants.NU_DENOM_EV` derived from the same expression.  This
         is CLASS's convention, and the package has no other.
 
-        A typed :math:`\Sigma m_\nu/(93.14\,h^2)` beside a density computed at
-        :math:`\Sigma m_\nu/92.717` (the heating put into the degeneracy) would
-        be two conventions, whose ratio,
-        :math:`\Omega_\nu(0)/\Omega_\nu = 1.0053`, describes no neutrino.
+        The other convention, with the heating of the neutrinos put into the
+        number of species, gives :math:`\Sigma m_\nu/(92.704\,{\rm eV}\,h^2)`;
+        see :data:`~.constants.T_NCDM_OVER_T_GAMMA`.
         """
         return self.Omega_nu_matter
 
@@ -409,7 +406,7 @@ class Cosmology:
         :attr:`Omega_nu_today` less :attr:`Omega_nu_matter`: the massive
         states' kinetic energy plus the massless remainder.  :attr:`Omega_de`
         absorbs it beyond :math:`1 - \Omega_\gamma - \Omega_m - \Omega_k`, and
-        the closure of Sec. 2.1 of the technical paper names it beside
+        the closure of Paper I (Eq. 3) names it beside
         :math:`\Omega_\nu^{\rm nr}`.
         """
         return self.Omega_nu_today - self.Omega_nu_matter
@@ -485,12 +482,11 @@ class Cosmology:
         :math:`\Sigma m_\nu = 0`.
 
         The rest mass is CLASS's convention, and CAMB is handed the same
-        densities by :func:`~.power.camb_input`.  The Komatsu
-        fit's asymptote at :math:`N_{\rm eff}/3` degeneracy,
-        :math:`\Sigma m_\nu/92.717`, against the :math:`\Sigma m_\nu/93.143`
-        (CLASS) and :math:`/93.043` (CAMB) the Boltzmann codes add back, would
-        have them integrate :math:`\Omega_m - 6.5\times10^{-6}` of total matter
-        at the fiducial mass and :math:`- 6.5\times10^{-5}` at 0.6 eV.
+        densities by :func:`~.power.camb_input`.  With the other convention,
+        :math:`\Sigma m_\nu/(92.704\,{\rm eV}\,h^2)`, subtracted here, CLASS
+        would add back :math:`\Sigma m_\nu/(93.143\,{\rm eV}\,h^2)` and
+        integrate :math:`\Omega_m - 6.7\times10^{-6}` of total matter at the
+        fiducial mass, and :math:`\Omega_m - 6.7\times10^{-5}` at 0.6 eV.
         """
         return self.Omega_m - self.Omega_nu_matter
 
@@ -528,7 +524,7 @@ class Cosmology:
         instead would hide a missing relativistic species until :math:`E(z)` is
         evaluated at :math:`\Sigma m_\nu = 0`.
 
-        It closes against curvature (``PLAN.md`` item **E2**), one of the four
+        It closes against curvature, one of the four
         pieces of curvature named in
         :func:`~ggah_mod.cosmology.background.transverse_distance`, none of
         which does anything on its own.

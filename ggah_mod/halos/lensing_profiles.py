@@ -21,8 +21,7 @@ The BMO profile is implemented twice, from two different papers' algebra: as
 ``pk_to_delta_sigma`` reproduces the second to 3.0e-7 of the peak on the four
 radii ``tests/test_real_space.py`` pins (0.05 to 0.5 Mpc/h), and to 3.4e-7 over
 forty from 0.05 to 2, through either transform engine, which are themselves
-independent implementations.  The figure in the technical paper measures the
-same agreement on its own radii and finds 4.1e-7, in the same decade.
+independent implementations.
 ``tests/test_real_space.py`` shows the check is sharp: the same comparison
 against a profile scaled by 1.01 fails, so a wrong coefficient in either
 representation shows rather than cancelling.  With the Ogata rule's reach
@@ -52,9 +51,9 @@ the reference computes that term at 50 digits for the same reason.
 
 This rules out what the internal check cannot: a misreading shared by both
 representations.  ``tests/test_lensing_goldens.py`` carries the arrays, their
-provenance, and the one caveat: they are transported through the predecessor's
-generator rather than regenerated here, so an error in the courier would be
-invisible.  The generator is named there, so anyone with the clone can redo it.
+provenance, and the one caveat: they come from an external generator rather
+than being regenerated here, so an error in the transport would be invisible.
+The generator is named there.
 
 Normalisation conventions
 -------------------------
