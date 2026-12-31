@@ -249,10 +249,11 @@ class TestAgainstKulkarni19:
     et al. (2019, MNRAS 488, 1035) Model 3 (Table 3, Chebyshev polynomials in
     1 + z), at h = 0.7 in cMpc^-3 mag^-1, converted to the model's h.
 
-    Not a fit: the numbers are recorded, not tuned.  The WP2 prototype found
-    the model 0.80-0.97 dex above Model 3 at M_1450 = -26 and z = 0.5; at the
-    defaults of this sector we find +0.90 dex there, and at z = 1 the model is
-    0.87 dex below at M_1450 = -24 and 0.33 dex below at -26.
+    Not a fit: the numbers are recorded, not tuned.  At the defaults (run
+    137n_v51d, which fits Kulkarni et al. 2019) the model is 0.53 dex above
+    Model 3 at M_1450 = -26 and z = 0.5, and at z = 1 it is 0.11 dex below at
+    M_1450 = -24 and 0.20 dex above at -26.  Each window is 0.4 dex wide
+    around the recorded value.
     """
 
     M3 = {"phi": (-6.942, 0.629, -0.086),
@@ -267,8 +268,8 @@ class TestAgainstKulkarni19:
                            + 10 ** (0.4 * (be + 1) * (m - ms)))
 
     @pytest.mark.parametrize("z,expect", [
-        (1.0, {-24.0: (-1.1, -0.6), -26.0: (-0.6, -0.1)}),
-        (0.5, {-26.0: (0.7, 1.1)}),
+        (1.0, {-24.0: (-0.3, 0.1), -26.0: (0.0, 0.4)}),
+        (0.5, {-26.0: (0.33, 0.73)}),
     ])
     def test_the_type1_function(self, sectors, z, expect):
         from ggah_mod.cosmology.power import make_pk
