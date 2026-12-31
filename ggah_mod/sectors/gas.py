@@ -622,11 +622,16 @@ def _lg(amplitude, r=None, which="n"):
 
 
 def _every_star(galaxies_params):
-    r"""The galaxy parameters with the selection threshold at its box floor.
+    r"""The galaxy parameters with the selection threshold at its box floor
+    and the central completeness ``fc`` at 1.
 
     For a threshold occupation ``log10m_star_thresh`` says which galaxies a
-    sample holds; an energy budget wants every star.
-    Parameters without the field (a non-threshold occupation) are returned
+    sample holds, and ``fc`` how complete the sample is in centrals; an energy
+    budget wants every star.
+    The satellites of zu15 scale with :math:`\langle N_{\rm cen}\rangle`, and
+    so with ``fc`` (Zu & Mandelbaum 2015, Eq. 22): at the 1.8 defaults
+    (``fc`` = 0.726) the budget held 0.73 of the satellite stars.
+    Parameters without the fields (a non-threshold occupation) are returned
     unchanged.
     """
     import dataclasses
@@ -636,12 +641,17 @@ def _every_star(galaxies_params):
     floor = float(GalaxyParams._PARAMS["log10m_star_thresh"].bounds[0])
     if dataclasses.is_dataclass(galaxies_params):
         if hasattr(galaxies_params, "log10m_star_thresh"):
-            return dataclasses.replace(galaxies_params,
-                                       log10m_star_thresh=floor)
+            kw = {"log10m_star_thresh": floor}
+            if hasattr(galaxies_params, "fc"):
+                kw["fc"] = 1.0
+            return dataclasses.replace(galaxies_params, **kw)
         return galaxies_params
     if isinstance(galaxies_params, dict) and \
             "log10m_star_thresh" in galaxies_params:
-        return {**galaxies_params, "log10m_star_thresh": floor}
+        out = {**galaxies_params, "log10m_star_thresh": floor}
+        if "fc" in out:
+            out["fc"] = 1.0
+        return out
     return galaxies_params
 
 
@@ -664,8 +674,11 @@ def budget_stellar_mass(agn, field, agn_params, galaxies_params):
     (:meth:`~ggah_mod.sectors.agn.AgnSector.central_fraction`), the lognormal mean
     of the central's stellar mass with the galaxy sector's scatter
     (:meth:`~ggah_mod.sectors.agn.AgnSector.sigma_mstar`), and the satellites on
-    the AGN sector's stellar-mass grid.  It carries no central completeness
-    :math:`f_{\rm c}`, which describes a sample, not the stars a halo holds.
+    the AGN sector's stellar-mass grid.  The centrals carry no central
+    completeness :math:`f_{\rm c}`, which describes a sample, not the stars a
+    halo holds; the satellites of zu15 scale with it (through
+    :math:`\langle N_{\rm cen}\rangle`), so the closure passes the parameters
+    through :func:`_every_star`, which sets it to 1.
     """
     lgm = jnp.log10(field.m)
     h, z = field.cosmo.h, field.z

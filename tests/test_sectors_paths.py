@@ -93,6 +93,14 @@ SECTORS_NUMPY_ALLOWED: dict[str, str] = {
         "construction: the area-weighted cumulative spectrum at a concrete "
         "redshift, built once per redshift and kept numpy; a traced redshift "
         "takes the jnp branch of `_nodes`",
+    "qso_sed.QsoSpectrum":
+        "annotation: the type of the static wavelength grid of a spectrum",
+    "qso_sed._templates":
+        "table I/O: reads the qsogen templates (.npz) once and caches them, numpy on purpose",
+    "qso_sed._index":
+        "construction: the index of a fixed wavelength on the static grid, an integer",
+    "qso_sed.QsoSed.__init__":
+        "construction: the templates interpolated once onto the static grid; the spectrum is formed in jnp",
     "photometry.band":
         "construction: the speclite filter curve, read once per band and "
         "redshift shift and cached; the magnitudes are formed in jnp",

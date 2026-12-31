@@ -881,7 +881,8 @@ class TestTheClosureReachesTheAmplitudes:
         """What the floor is for, pinned: 0.9.4's budget minus the neutral gas
         goes below zero, at 1e10.9-1e11.4, at the LS10 galaxy defaults and the
         black-hole relation of the 1.1.0.dev2-1.2.0 AGN defaults (the energy
-        reads mu_bh, al_bh and sig_bh only)."""
+        reads mu_bh, al_bh and sig_bh only).  With every satellite star in the
+        budget (fc = 1, 2026-12-31) the region reaches 1e11.6."""
         from ggah_mod.sectors import agn as A
         agn, gal, _, gp = self._sectors()
         cold, cp = self._cold(gal)
@@ -896,7 +897,7 @@ class TestTheClosureReachesTheAmplitudes:
         lg = np.log10(np.asarray(field.m))
         neg = (old - f_cold) < 0
         assert neg.any()
-        assert 10.3 < lg[neg].min() and lg[neg].max() < 11.6
+        assert 10.3 < lg[neg].min() and lg[neg].max() < 11.7
 
     def test_a_cold_gas_peer_without_its_parameters_is_refused(self, field):
         agn, gal, ap, gp = self._sectors()
@@ -919,6 +920,27 @@ class TestTheClosureReachesTheAmplitudes:
         assert dc.log10m_star_thresh == 8.5
         other = {"log10mmin": 12.0}
         assert G._every_star(other) is other
+
+    def test_every_star_sets_the_central_completeness_to_one(self):
+        import dataclasses
+
+        from ggah_mod.sectors.galaxies import GalaxyParams
+        d = G._every_star({"log10m_star_thresh": 11.2, "fc": 0.726})
+        assert d == {"log10m_star_thresh": 8.5, "fc": 1.0}
+        dc = G._every_star(dataclasses.replace(GalaxyParams(), fc=0.5))
+        assert dc.fc == 1.0
+
+    def test_the_budget_satellites_do_not_follow_fc(self, field):
+        """The zu15 satellites scale with <N_cen>, hence with fc; the closure's budget does not."""
+        agn, gal, ap, gp = self._sectors()
+        g = G.HotGasDPM(backend=DIFFERENTIABLE, feedback="closure", agn=agn, galaxies=gal)
+        p = G.DpmParams()
+        ref = np.asarray(g.feedback_budget(field, p, ap, dict(gp, fc=1.0)))
+        np.testing.assert_array_equal(
+            np.asarray(g.feedback_budget(field, p, ap, dict(gp, fc=0.5))), ref)
+        _, sat_b = G.budget_stellar_mass(agn, field, ap, G._every_star(dict(gp, fc=0.5)))
+        _, sat_raw = G.budget_stellar_mass(agn, field, ap, dict(gp, fc=0.5))
+        assert float(np.max(np.asarray(sat_raw) / np.maximum(np.asarray(sat_b), 1e-300))) < 0.51
 
     def test_the_budget_falls_with_halo_mass_the_way_feedback_does(self, field):
         r"""At one coupling (the closure of 1.6.0), a cluster keeps nearly its

@@ -23,6 +23,13 @@ Notebook 06 checks the default halo set against independent implementations: `ti
 Notebook 09 gives the error on $\sigma_8(\Omega_{\rm m}/0.3)^{0.25}$ and the factor by which the super-sample variance raises $\sigma(\sigma_8)$.
 `tutorials/README.md` says that notebooks 10 and 11 follow material that is no longer in Paper I.
 
+### Every satellite star in the closure's budget
+
+**`_every_star` sets the central completeness `fc` to 1, as it sets the stellar-mass threshold to its floor, so the closure's stellar budget no longer depends on how complete a sample is.**
+The centrals of `budget_stellar_mass` never carried `fc`, but the satellites of zu15 are $\langle N_{\rm cen}\rangle\,(M/M_{\rm sat})^{\alpha_{\rm sat}}e^{-M_{\rm cut}/M}$ (Zu & Mandelbaum 2015, Eq. 22), so at the defaults (`fc` = 0.726) the budget held 0.73 of the satellite stars and of the satellite black holes.
+At the defaults and $z = 0.1$ the satellite stars rise by 38 per cent, the stellar fraction by 15-27 per cent from $10^{13}$ to $10^{15}\,h^{-1}M_\odot$, and the hot-gas fraction of the closure falls by 1 to 3.5 per cent.
+The stellar-mass function of `GalaxySector` and the occupations are unchanged: there `fc` belongs to the sample.
+
 ### The spectrum of a type-1 quasar
 
 **The new module `sectors.qso_sed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitudes in any speclite band (`QsoSed`, `QsoSedParams`), the model of Temple, Hewett & Banerji (2021).**

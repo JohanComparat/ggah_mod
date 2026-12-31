@@ -82,7 +82,11 @@ class TestTheNullSettingIs177:
                                       np.asarray(ref.w_extended))
 
     def test_the_closure_matches_the_released_1_7_7_numbers(self, sectors):
-        """Goldens computed with the 1.7.7 tag (8a3585e) on this field, at its coupling (1.7.0)."""
+        """Goldens computed with the 1.7.7 tag (8a3585e) on this field, at its coupling (1.7.0),
+        then recomputed with the satellites of the budget at fc = 1 (``_every_star``,
+        2026-12-31): the hot fraction moves by 0 to -13.5 per cent along the grid (the
+        satellite stars and black holes of the pre-137n AGN parameters), the pressure
+        weights by +2 to +16 per cent."""
         from ggah_mod.cosmology.power import make_pk
         from ggah_mod.halos.field import make_field
         from ggah_mod.sectors.energetics import EnergeticsParams
@@ -94,20 +98,20 @@ class TestTheNullSettingIs177:
                         galaxies=gal, budget=B.ChannelBudget(), energetics=coupling_170)
         idx = [0, 32, 64, 96, 128, 160, 192, 224, 255]
         hot = np.asarray(g.feedback_budget(field, G.DpmParams(), ap, gp))[idx]
-        golden = [0.15331204034386975, 0.07547724935076999,
-                  0.05734203385938386, 0.0618158137409119,
-                  0.07273054498486217, 0.0860928337007982,
-                  0.10423330935204612, 0.11708823694976561,
-                  0.12547884566796774]
+        golden = [0.15331204034386975, 0.07547692327860375,
+                  0.05711062144422879, 0.05985311135794938,
+                  0.06651297147031743, 0.07448359847539722,
+                  0.09066038575295127, 0.10467054037386507,
+                  0.11483584834551394]
         np.testing.assert_allclose(hot, golden, rtol=1e-10)
         w = np.asarray(g.weights(field, G.DpmParams(), "pressure",
                                  agn_params=ap,
                                  galaxies_params=gp).w_extended)[0, idx]
-        golden_w = [1.7749049735585723e-10, 6.0364685962300887e-10,
-                    2.7779078828774818e-09, 1.7721003989811532e-08,
-                    1.3506793644806747e-07, 1.2302204581489315e-06,
-                    1.3978675202698356e-05, 1.7455182043575815e-04,
-                    2.1207312578993527e-03]
+        golden_w = [2.0595533404299916e-10, 7.004530122548264e-10,
+                    3.210403137339928e-09, 1.9910098194915346e-08,
+                    1.4333086150249907e-07, 1.2350215349596045e-06,
+                    1.410830981077501e-05, 1.8106458766887682e-04,
+                    2.2521148992899033e-03]
         np.testing.assert_allclose(w, golden_w, rtol=1e-10)
 
 
