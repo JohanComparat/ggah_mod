@@ -131,7 +131,7 @@ They follow the paper's sections and equation numbers, and need the `tutorials` 
 
 ### Running the tutorials
 
-[`tutorials/`](https://github.com/JohanComparat/ggah_mod/tree/main/tutorials) holds fourteen notebooks, one per section and appendix of Paper I, which derive the section's equations, compute them and redraw its figure.
+[`tutorials/`](https://github.com/JohanComparat/ggah_mod/tree/main/tutorials) holds fourteen notebooks, which derive the equations of Paper I, compute them and redraw its figures: twelve follow its sections and appendices, and two follow material that is no longer in it.
 They are rendered, with their outputs, in the [documentation](https://ggah-mod.readthedocs.io/en/latest/tutorials/README.html).
 The notebooks are not part of the PyPI package; clone the repository, install the extra and start Jupyter there:
 

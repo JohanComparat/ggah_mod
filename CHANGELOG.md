@@ -11,6 +11,18 @@ The API pages document `sectors.evolution`, `sectors.history`, `spectra.redshift
 The notebooks of the AGN, hot-gas and spectra pages are executed at the run-137n defaults; the AGN notebook passes `field=` to `mean_log10_mbh`.
 The docstring of `obscured_fraction` names `f_thick` among the coefficients the run-137n fit moves, that of `GalaxyParams` names `eta_zslope`, and the reasons of `log10_mbh_mh_slope`, `gam_lam`, `log10_a_q`, `log10_a_q_mslope`, `gamma_sat`, `f_sat_rl`, `kappa_rl`, `log10_a_sf_rl` and `log10_a_sf_rl_mslope` give their run-137n defaults, where they called the neutral value the default.
 
+### The Paper I tutorials answer the referees
+
+**Tutorials 02, 03, 06, 07, 08 and 09 compute what the referees of Paper I asked for.**
+Notebook 02 measures the derivatives of $\ln(P_{\rm cb}/P_{\rm m})$ at zero neutrino mass, which must vanish: through `emu_pk` they reach $1.9\times10^{-4}$ to $1.6\times10^{-3}$, against $9\times10^{-3}$ and $1.8\times10^{-2}$ for $\Omega_{\rm m}$ and $h$ at 0.06 eV.
+Notebook 07 explains why the Gaussianity test of the BAO forecast is not monotonic in the precision (the direction the BBN prior holds), and forecasts with the errors and correlations of DESI DR2 (Table IV of Abdul Karim et al. 2025).
+Notebook 08 adds two counterterms and two stochastic terms per sample, free or under DESI's priors, puts each sample at the precision of its DR1 effective volume, and measures the error of a scale-independent growth rate with massive neutrinos.
+Exercise 2 of notebook 07 and exercise 3 of notebook 08, which these sections now answer, are replaced.
+Notebook 03 compares the derivative of $\sigma_8$ with respect to $T_{\rm CMB}$ through `emu_pk` ($-0.010$) with a central difference of CAMB ($-2.39$), and gives the truncation of the top-hat series ($6.6\times10^{-11}$) where it said machine precision.
+Notebook 06 checks the default halo set against independent implementations: `tinker08` against `colossus` at matched $\sigma$ ($7\times10^{-16}$), `tinker10` at matched $\nu$ ($1.4\times10^{-5}$), the NFW transform against a quadrature ($2\times10^{-12}$), and $\sigma(M)$ against an adaptive quadrature ($6\times10^{-8}$) and `colossus` ($6\times10^{-5}$).
+Notebook 09 gives the error on $\sigma_8(\Omega_{\rm m}/0.3)^{0.25}$ and the factor by which the super-sample variance raises $\sigma(\sigma_8)$.
+`tutorials/README.md` says that notebooks 10 and 11 follow material that is no longer in Paper I.
+
 ### The spectrum of a type-1 quasar
 
 **The new module `sectors.qso_sed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitudes in any speclite band (`QsoSed`, `QsoSedParams`), the model of Temple, Hewett & Banerji (2021).**

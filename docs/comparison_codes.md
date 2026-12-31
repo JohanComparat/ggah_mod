@@ -50,11 +50,12 @@ Five findings bear on its use.
   Its test compares the function with the same expression typed again, so it passes.
 - **Tinker08 is interpolated linearly in $\Delta$.**
   `_tinker08_parameters` interpolates Table 2 of {cite:t}`TinkerKravtsovKlypin_2008ApJ...688..709T` with `jnp.interp` in $\Delta_m$, although its comment says "log space", and holds the end values outside $200 \le \Delta_m \le 3\,200$.
-- **Duffy08 takes masses in $M_\odot$, with its pivot in $M_\odot$ too.**
-  Every other function takes $h^{-1}M_\odot$; `cm.duffy08` takes $M_\odot$, as its docstring warns, and divides them by $M_0 = 2\times10^{12}\,M_\odot$.
+- **The docstring of Duffy08 asks for $M_\odot$; its pivot is in $h^{-1}M_\odot$.**
+  Every other function takes $h^{-1}M_\odot$; the docstring of `cm.duffy08` asks for $M_\odot$, and the code divides by $M_0 = 2\times10^{12}$.
   The pivot of {cite:t}`DuffySchayeKay_2008MNRAS.390L..64D` is $2\times10^{12}\,h^{-1}M_\odot$ (their Eq. 4 and Table 1).
   Called as documented, the function therefore returns $h^{0.084}$ times the published concentration, $3.3\%$ below it at $h = 0.6736$, at every mass and redshift (the `duffy08` row of the concentration table below).
-  Called with masses in $h^{-1}M_\odot$, it returns the published relation.
+  Called with masses in $h^{-1}M_\odot$, it returns the published relation; this is how halox's own test calls it, and it agrees there with Colossus.
+  This comparison followed the docstring, and the point is reported on halox's issue tracker.
 - **Two collapse thresholds.**
   `tinker10_bias` computes the peak height with $\delta_c = 1.68647$ and evaluates the fit with $\delta_c = 1.686$.
 - **The cosmology lacks neutrinos and radiation.**
