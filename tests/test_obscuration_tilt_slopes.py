@@ -34,14 +34,13 @@ def _constant_tilt(log10lx, z, p, log10m):
 
 @pytest.mark.parametrize("z", [0.0, 0.25, 1.0, 3.0])
 def test_zero_slopes_are_the_constant_tilt(z):
-    p = A.ObscurationParams()
-    assert (p.l_blend_m_zslope, p.l_blend_m_lslope) == (0.0, 0.0)
+    p = A.ObscurationParams().replace(l_blend_m_zslope=0.0, l_blend_m_lslope=0.0)
     np.testing.assert_array_equal(np.asarray(A.obscured_fraction(LX, z, p, log10m=LM)),
                                   np.asarray(_constant_tilt(LX, z, p, LM)))
 
 
 def test_the_redshift_slope_moves_only_away_from_z0():
-    p = A.ObscurationParams()
+    p = A.ObscurationParams().replace(l_blend_m_zslope=0.0, l_blend_m_lslope=0.0)
     q = p.replace(l_blend_m_zslope=-4.0)
     f = lambda pp, z: np.asarray(A.obscured_fraction(LX, z, pp, log10m=LM))  # noqa: E731
     np.testing.assert_array_equal(f(q, 0.0), f(p, 0.0))

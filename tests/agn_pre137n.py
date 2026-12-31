@@ -1,5 +1,6 @@
 """Defaults of the AGN, obscuration, radio and torus parameters before the run-137n freeze
-(1.8.x), for tests whose goldens or reference implementation were set with them."""
+(1.8.x), for tests whose goldens or reference implementation were set with them.  The
+obscuration set lists every coefficient that run 137n or 165a2 moved."""
 from ggah_mod.sectors.agn import AgnParams, ObscurationParams
 from ggah_mod.sectors.radio import RadioParams
 from ggah_mod.sectors.torus import TorusParams
@@ -29,9 +30,16 @@ AGN_PRE_137N = {
 }
 
 OBSCURATION_PRE_137N = {
+    'f_faint_norm': 1.0,
+    'f_bright_floor': 0.01,
+    'z_bright_scale': 4.0,
+    'f_bright_amp': 0.4,
     'l_blend_0': 43.084,
+    'l_blend_z_amp': 0.0,
     'l_blend_width': 0.05,
     'l_blend_m_amp': -0.873,
+    'l_blend_m_zslope': 0.0,
+    'l_blend_m_lslope': 0.0,
     'f_thick': 0.3,
 }
 

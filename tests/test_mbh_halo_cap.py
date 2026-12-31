@@ -3,7 +3,7 @@ r"""``AgnParams.log10_mbh_mh_dmax``: the halo term of a central's black hole, bo
 The contract: zero is the unbounded term bit for bit; a bound D > 0 keeps
 the term below D at every halo mass and leaves it unchanged where it is small; the
 mean black-hole mass of cluster haloes falls with it; the gradient is finite under jit,
-also at a traced D of zero.  The default is the run-137n_v51d bound, 1.393 dex, so the
+also at a traced D of zero.  The default is the run-165a2 bound, 2 dex (the top of its box), so the
 unbounded model is ``UNBOUND``, the defaults with D = 0.
 """
 
@@ -41,7 +41,7 @@ def test_zero_is_the_unbounded_term_bit_for_bit(chain):
     field, s = chain
     agn, gp = s["agn"], galaxy_defaults("zumandelbaum15")
     p = UNBOUND
-    assert AgnParams().log10_mbh_mh_dmax == 1.393
+    assert AgnParams().log10_mbh_mh_dmax == 2.0
     off = agn.central_halo_offset(field, gp)
     np.testing.assert_array_equal(_mbh_halo_term(p, off), p.log10_mbh_mh_slope * off)
     lgm = jnp.log10(field.m)

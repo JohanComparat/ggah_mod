@@ -81,9 +81,10 @@ The galaxy sector's parameters are an input of every method, and the black-hole 
 ```{include} _generated/params_agn.md
 ```
 
-The defaults of {py:class}`~ggah_mod.sectors.agn.AgnParams` and {py:class}`~ggah_mod.sectors.agn.ObscurationParams` are the maximum a posteriori point of run 137n, a joint fit of the AGN chain with the galaxy parameters at their defaults.
-Its likelihood holds the abundance, clustering and luminosity function of X-ray-selected AGNs, the Eddington-ratio distributions at fixed stellar mass of {cite:t}`IgoMerloniGeorgakakis_2026A&A...713A.318I`, the X-ray, optical, mid-infrared and radio censuses of AGNs per host, AGN biases, the lensing satellite fraction of Leauthaud et al. (2015), and the black-hole mass function of Greene, Strader & Ho (2020) with a $0.3$ dex systematic in quadrature.
-The fit holds `f_duty_sat` at one, the top of the box it was fitted in.
+The defaults of {py:class}`~ggah_mod.sectors.agn.AgnParams` and {py:class}`~ggah_mod.sectors.agn.ObscurationParams` are the maximum a posteriori point of run 165a2, a joint fit of the AGN chain to public data, with the galaxy parameters at their defaults.
+Its likelihood holds the hard and soft X-ray luminosity functions (Miyaji et al. 2015; Roster et al. 2026 at $z \le 1$), the obscured and Compton-thick fractions of Merloni et al. (2014) and Buchner et al. (2015), the optical, mid-infrared and radio luminosity functions, the X-ray, optical, mid-infrared and radio censuses of AGNs per host, AGN biases, the lensing satellite fraction of Leauthaud et al. (2015), and the black-hole mass function of Greene, Strader & Ho (2020) with a $0.3$ dex systematic in quadrature.
+The fit holds `f_duty_sat` at one, the top of the box it was fitted in; `log10_mbh_mh_slope`, `log10_mbh_mh_dmax`, `f_bright_amp` and `l_blend_z_amp` end on a bound of theirs, and the black-hole scatter at fixed stellar mass, `sig_bh`, at 0.035 dex.
+The previous defaults, those of run 137n_v51d, came from a fit that also held the clustering of X-ray-selected AGNs, whose data are not public, and the Eddington-ratio distributions at fixed stellar mass of {cite:t}`IgoMerloniGeorgakakis_2026A&A...713A.318I`.
 The multi-band sectors take their defaults from the same fit ({doc}`layer3_agn_multiband`).
 
 ```python
@@ -120,7 +121,7 @@ $$ (eq-mbh-halo)
 
 with $s_{\rm BH}$ = `log10_mbh_mh_slope` and the mean over the field's mass function and the central's stellar-mass scatter ({py:meth}`~ggah_mod.sectors.agn.AgnSector.central_halo_offset`).
 $\Delta$ is near zero where the stellar-to-halo relation is steep and grows above $10^{12}\,h^{-1}{\rm M}_\odot$, where it flattens: at $z = 0.1$ it is $0.07$, $0.50$ and $0.98$ dex at $10^{12}$, $10^{13}$ and $10^{14}\,h^{-1}{\rm M}_\odot$.
-The default, $s_{\rm BH} = 1.365$, is that of run 137n; $s_{\rm BH} = 0$ is the stellar-mass relation alone, bit for bit.
+The default, $s_{\rm BH} = 3$, the top of its box, is that of run 165a2; $s_{\rm BH} = 0$ is the stellar-mass relation alone, bit for bit.
 The term acts on the central's luminosity kernel, its mean black-hole mass, the black-hole mass functions and the energetics of {doc}`layer3_hot_gas`; satellites keep the stellar-mass relation.
 Every method that forms a central's black-hole mass therefore needs the field whose mass grid it is evaluated on, `field=`.
 `log10_lstar_mh_slope` is its luminosity twin: it moves the central's Eddington-ratio break by the same offset, so the luminosities move and the black-hole masses do not; it is zero by default.
@@ -225,7 +226,7 @@ f_{\rm b} = f_{\rm CT} + f_0 + a_{\rm b}\,{\rm erf}(z/z_{\rm b}), \\
 $$ (eq-agn-obsc)
 
 with $f_{\rm CT}$ the Compton-thick fraction, `f_thick`.
-This is Comparat et al.'s Eqs. 4–11 with a tilt $a_M$ in host halo mass added, which lets the obscured and unobscured AGNs differ in bias, and with $f_{\rm CT}$ free: they fix it at $0.3$ (the constant `agn.F_THICK`), and the run-137n fit puts it at $0.462$, the default, since the mid-infrared counts see the Compton-thick AGNs the X-ray counts miss.
+This is Comparat et al.'s Eqs. 4–11 with a tilt $a_M$ in host halo mass added, which lets the obscured and unobscured AGNs differ in bias, and with $f_{\rm CT}$ free: they fix it at $0.3$ (the constant `agn.F_THICK`), and the run-165a2 fit, which holds the Compton-thick fraction of Buchner et al. (2015), puts it at $0.316$, the default.
 The coefficients are {py:class}`~ggah_mod.sectors.agn.ObscurationParams`, read only by a sector built with `obscuration="split"`:
 
 ```{include} _generated/params_obscuration.md
@@ -316,7 +317,7 @@ S(M_h) = \left(1 + M_h/M_p\right)^{-\gamma_{\rm sat}},
 $$ (eq-agn-hms)
 
 one well below $M_p$ and $(M_h/M_p)^{-\gamma_{\rm sat}}$ well above it ({py:func}`~ggah_mod.sectors.agn.halo_mass_suppression`), with $M_p$ in the field's mass definition.
-The defaults are those of run 137n: $\log A_q = -0.982$, $s_q = -1.135$, $\gamma_{\rm sat} = 0.601$ and $\log M_p = 13.247$.
+The defaults are those of run 165a2: $\log A_q = -0.873$, $s_q = -0.775$, $\gamma_{\rm sat} = 0.084$ and $\log M_p = 12.485$.
 At $z = 0.2$ the central's term $D_{\rm c}$ is $1.04$, $0.93$ and $0.45$ at $10^{12}$, $10^{13}$ and $10^{14}\,h^{-1}{\rm M}_\odot$, and $S$ is $0.76$ and $0.32$ at $10^{13}$ and $10^{14}\,h^{-1}{\rm M}_\odot$.
 $\log A_q = s_q = \gamma_{\rm sat} = 0$ give $D = S = 1$ exactly.
 The host terms need the field: {py:meth}`~ggah_mod.sectors.agn.AgnSector.p_active_loglx_given_m` takes `field=`, or `host=False` to leave them out.

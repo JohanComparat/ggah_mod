@@ -23,6 +23,15 @@ Notebook 06 checks the default halo set against independent implementations: `ti
 Notebook 09 gives the error on $\sigma_8(\Omega_{\rm m}/0.3)^{0.25}$ and the factor by which the super-sample variance raises $\sigma(\sigma_8)$.
 `tutorials/README.md` says that notebooks 10 and 11 follow material that is no longer in Paper I.
 
+### AGN defaults from a public-data fit
+
+**The defaults of `AgnParams`, `ObscurationParams`, `TorusParams` and `RadioParams` are the maximum a posteriori point of run 165a2 of ggah_cal (`scripts/165_agn_public_joint_fit.py`, `AGN165_OPT=a2`, variant `leauthaud`), a fit to public data only.**
+It is run 137n_v51d without its clustering of X-ray-selected AGNs, whose data are not public, with the soft X-ray luminosity function of Roster et al. (2026) at $z \le 1$ and the Compton-thick fraction of Buchner et al. (2015) added, every obscuration coefficient but `l_faint_pivot` free, and the two slopes of the halo-mass tilt free.
+$-\ln P = 631.1$; 96 of the 141 graded blocks of ggah_cal's benchmark pass, against 95 at the run-137n_v51d defaults: the soft X-ray function at $z = 0.1$ and 0.3, four quasar biases and the radio-loud fraction of Best et al. (2005) pass, the Buchner et al. (2015) hard function at $z = 0.40$ and 0.62, their Compton-thin fraction, the optical functions of Kulkarni et al. (2019) at $z = 0.31$ and 4.35 and one bias of Retana-Montenegro & Röttgering (2017) no longer do.
+The obscuration changes most: the halo-mass tilt `l_blend_m_amp` is 0.787 and moves by $-2.962$ per dex of $1+z$ (`l_blend_m_zslope`) and $+1.490$ per dex of $L_X$ (`l_blend_m_lslope`), the changeover is at $10^{44.678}$ erg/s and 0.070 dex wide, and `f_thick` is 0.316.
+`log10_mbh_mh_slope` (3), `log10_mbh_mh_dmax` (2), `f_bright_amp` (1) and `l_blend_z_amp` (0) end on a bound of the fit's box, and `sig_bh` is 0.035 dex, so the luminosity functions end at the top of the Eddington-ratio grid ($10^{45.08}$, $10^{44.50}$ and $10^{43.72}$ erg/s at $10^{9.5}$, $10^{10.5}$ and $10^{11.5}\,M_\odot$).
+The docstrings, the reasons of the parameters and `docs/layer3_agn.md`, `docs/layer3_agn_multiband.md` give the new values; the reasons of the radio cavity terms compare them with their priors again.
+
 ### Every satellite star in the closure's budget
 
 **`_every_star` sets the central completeness `fc` to 1, as it sets the stellar-mass threshold to its floor, so the closure's stellar budget no longer depends on how complete a sample is.**

@@ -3,13 +3,13 @@
 These sectors take the black holes of the {doc}`AGN sector <layer3_agn>` and predict, from the same parameters, the light they emit in the X-ray, ultraviolet and optical, mid-infrared and radio bands, the clustering of the AGN each band selects, and the energy they deliver to the gas.
 One population of black holes, one stellar-mass to black-hole-mass relation and one Eddington-ratio distribution, feeds every band; a band differs from another only in how it converts that population into luminosity and in which AGN its selection keeps.
 The budget splits the AGN energy of the closure of {doc}`layer3_hot_gas` into a radiative and a kinetic channel and keeps a share as heat; the heat enters the gas profiles through hydrostatic equilibrium, and the energy can be released along the mean accretion history of each halo.
-The budget, the hydrostatic heat and the accretion history are off by default, and leave the gas sector as it is bit for bit; the AGN, obscuration, torus and radio parameters default to the maximum a posteriori point of run 137n, the joint fit described in {doc}`layer3_agn`.
+The budget, the hydrostatic heat and the accretion history are off by default, and leave the gas sector as it is bit for bit; the AGN, obscuration, torus and radio parameters default to the maximum a posteriori point of run 165a2, the public joint fit described in {doc}`layer3_agn`.
 Stellar and black-hole masses are physical, in ${\rm M}_\odot$; halo masses are in $h^{-1}{\rm M}_\odot$; luminosities are in erg/s, radio luminosity densities in W/Hz.
 
 :::{warning}
 Layer 3 is **work in progress**: released as tested code ahead of its
 verification, so its interface and results may change.
-The torus SED, the host colours and the redshift evolution of the Eddington-ratio break are provisional, and the validation figures below, drawn at the defaults before run 137n (the earlier defaults), show where those fail.
+The torus SED, the host colours and the redshift evolution of the Eddington-ratio break are provisional, and the validation figures below, drawn at the defaults before runs 137n and 165a2 (the earlier defaults), show where those fail.
 :::
 
 | module | provides |
@@ -250,7 +250,7 @@ $$ (eq-mb-radio-sel)
 
 and its satellites follow the galaxies, with the jet duty cycle at their own stellar mass and the host terms of the jet mode below.
 The mean jet power per halo, $f_{\rm RL}\langle\lambda_j\rangle\,1.26\times10^{38}\,\langle M_{\rm BH}\rangle$ averaged over the halo's galaxies, is the input of the kinetic channel below.
-The jet defaults are those of run 137n, whose radio census holds the radio-loud fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B` and the radio-AGN and LERG luminosity functions, those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` at $0.5 < z < 2.5$ included.
+The jet defaults are those of run 165a2, whose radio census holds the radio-loud fractions of {cite:t}`SabaterBestHardcastle_2019A&A...622A..17S` and {cite:t}`BestKauffmannHeckman_2005MNRAS.362...25B` and the radio-AGN and LERG luminosity functions, those of {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` at $0.5 < z < 2.5$ included.
 The earlier defaults, drawn in the figure below, were a fit of the jets alone to the same data at the AGN sector's earlier defaults.
 
 ```python
@@ -285,7 +285,7 @@ $$ (eq-mb-jet-host)
 with $c$ the boost $B$ capped smoothly so that $f_{\rm RL}c$ stays below one ({py:func}`~ggah_mod.sectors.agn.capped_boost`), and $D^{\rm RL}$ the host term with the roles swapped: $A_{\rm SF}$ = `log10_a_sf_rl` is the jet duty cycle of a star-forming host relative to a quiescent one.
 Both $\log A_q$ and $\log A_{\rm SF}$ tilt in stellar mass about $10^{11}\,{\rm M}_\odot$ (`log10_a_q_mslope`, `log10_a_sf_rl_mslope`).
 {py:meth}`~ggah_mod.sectors.radio.RadioSector.jet_distribution` gives the weights; the mean jet power, the occupation and the jet's luminosity function integrate them, and the cores and star formation do not.
-The defaults are those of run 137n: $f_{\rm sat}^{\rm RL} = 0.433$, $\gamma_{\rm sat}^{\rm RL} = -0.352$, $\kappa_{\rm RL} = -0.15$, $\log A_{\rm SF} = 0.225$ with a slope of $-1.034$ per dex, and $\log M_p^{\rm RL} = 13.0$; at $f_{\rm sat}^{\rm RL} = 1$ and the others zero the weights are the galaxies' own.
+The defaults are those of run 165a2: $f_{\rm sat}^{\rm RL} = 0.351$, $\gamma_{\rm sat}^{\rm RL} = -0.371$, $\kappa_{\rm RL} = -0.097$, $\log A_{\rm SF} = 0.233$ with a slope of $-1.044$ per dex, and $\log M_p^{\rm RL} = 13.0$; at $f_{\rm sat}^{\rm RL} = 1$ and the others zero the weights are the galaxies' own.
 The priors are read from {cite:t}`KondapallyBestCochrane_2022MNRAS.513.3742K` (Fig. 10), Best et al. (2007), Croston et al. (2019) and Pan et al. (2026).
 
 ## Tracers
@@ -373,7 +373,7 @@ print(np.asarray(cosmic_time(jnp.array([0.0, 1.0]), PLANCK18)))   # Gyr
 
 We compare every band, at the earlier defaults, with published luminosity functions, radio-loud fractions, surface densities and clustering amplitudes, at each measurement's own redshift and selection; the script is `scripts/98_agn_multiband_validation.py` of the calibration repository, and it writes the figures above and the table below.
 The earlier defaults were not adjusted to these data, apart from the radio jets, fitted to the radio-loud fractions and luminosity functions shown.
-The figures and the table have not been redrawn at the run-137n defaults, which were fitted to the multi-band censuses and the AGN biases.
+The figures and the table have not been redrawn at the run-165a2 defaults, which were fitted to the multi-band censuses and the AGN biases.
 The joint-fit candidate is a provisional fit of the AGN chain to the optical and mid-infrared luminosity functions and the published biases, together with the X-ray data the earlier defaults were fitted to; it is not a default, and it shows how far one population of black holes, with one satellite duty cycle, can go.
 
 ```{include} _static/validation/validation_summary.md

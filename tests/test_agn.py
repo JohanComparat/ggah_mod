@@ -720,19 +720,19 @@ class TestSatellites:
         assert one.max() > 1.0, "a massive host carries several active satellites"
 
     def test_the_measured_numbers_the_docstring_quotes(self, field, sector):
-        """At the run-137n_v51d AGN defaults and the ``zumandelbaum15`` galaxy
-        defaults satellites are 11.7% of the AGN and b_eff is 1.120, against
-        1.061 for centrals alone (module docstring)."""
+        """At the run-165a2 AGN defaults and the ``zumandelbaum15`` galaxy
+        defaults satellites are 4.0% of the AGN and b_eff is 1.112, against
+        1.090 for centrals alone (module docstring)."""
         d = A.AgnParams()
         n_cen, _ = sector.occupation(field, d, GP)
         n_sat = sector.satellite_occupation(field, d, GP)
         nc = float(field.number_density(n_cen))
         ns = float(field.number_density(n_sat))
-        assert ns / (nc + ns) == pytest.approx(0.1175, abs=0.0005)
+        assert ns / (nc + ns) == pytest.approx(0.0397, abs=0.0005)
         assert float(sector.effective_bias(field, d.replace(f_duty_sat=0.0),
-                                           GP)) == pytest.approx(1.061, abs=0.001)
+                                           GP)) == pytest.approx(1.090, abs=0.001)
         assert float(sector.effective_bias(field, d, GP)) == \
-            pytest.approx(1.120, abs=0.001)
+            pytest.approx(1.112, abs=0.001)
 
     def test_the_satellite_xlf_integrates_to_the_satellite_density(
             self, field, sector):
@@ -2429,7 +2429,7 @@ class TestTheObscuredFractionIsComparat19:
         np.testing.assert_allclose(np.asarray(b["thick"]), 0.3, rtol=1e-6)
         np.testing.assert_allclose(np.asarray(b["thin"]),
                                    self.published(np.asarray(lx), 0.3) - 0.3, atol=1e-4)
-        assert A.ObscurationParams().f_bright_amp == 0.4
+        assert A.ObscurationParams().f_bright_amp == 1.0
 
 
 class TestTheDutyCycleDependsOnStellarMass:
@@ -2481,13 +2481,13 @@ class TestTheDutyCycleDependsOnStellarMass:
 
     def test_it_is_declared_in_both_copies_with_a_reason(self):
         par = A.AgnParams._PARAMS["log10_ferdf_mslope"]
-        assert A.AgnParams().log10_ferdf_mslope == 1.769 == par.default
+        assert A.AgnParams().log10_ferdf_mslope == 2.566 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"
         assert "Igo et al. (2026)" in par.why and "10^10.5" in par.why
         assert "ZERO REPRODUCES THE CONSTANT DUTY CYCLE EXACTLY" in par.why
-        assert "137n" in par.why and str(par.default) in par.why
+        assert "165a2" in par.why and str(par.default) in par.why
         assert A.LG_MSTAR_DUTY_PIVOT == 10.5
 
     def test_the_helper_is_the_formula(self):
@@ -2893,14 +2893,14 @@ class TestTheEddingtonRatioBreakDependsOnStellarMass:
         import dataclasses
         par = A.AgnParams._PARAMS["log10_lstar_mslope"]
         assert "log10_lstar_mslope" in {f.name for f in dataclasses.fields(A.AgnParams)}
-        assert A.AgnParams().log10_lstar_mslope == -2.291 == par.default
+        assert A.AgnParams().log10_lstar_mslope == -2.855 == par.default
         assert par.bounds == (-3.0, 3.0)
         assert isinstance(par.prior, A.Flat)
         assert par.unit == "" and par.kind == "physical"
         assert "Igo et al. (2026)" in par.why and "10^10.5" in par.why
         assert "al_bh" in par.why
         assert "ZERO REPRODUCES THE MASS-INDEPENDENT BREAK EXACTLY" in par.why
-        assert "137n" in par.why and str(par.default) in par.why
+        assert "165a2" in par.why and str(par.default) in par.why
         assert A.LG_MSTAR_LSTAR_PIVOT == A.LG_MSTAR_DUTY_PIVOT == 10.5
 
     def test_the_break_is_the_formula(self):
