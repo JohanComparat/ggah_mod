@@ -50,8 +50,11 @@ Five findings bear on its use.
   Its test compares the function with the same expression typed again, so it passes.
 - **Tinker08 is interpolated linearly in $\Delta$.**
   `_tinker08_parameters` interpolates Table 2 of {cite:t}`TinkerKravtsovKlypin_2008ApJ...688..709T` with `jnp.interp` in $\Delta_m$, although its comment says "log space", and holds the end values outside $200 \le \Delta_m \le 3\,200$.
-- **Duffy08 takes masses in $M_\odot$.**
-  Every other function takes $h^{-1}M_\odot$; `cm.duffy08` takes $M_\odot$, as its docstring warns.
+- **Duffy08 takes masses in $M_\odot$, with its pivot in $M_\odot$ too.**
+  Every other function takes $h^{-1}M_\odot$; `cm.duffy08` takes $M_\odot$, as its docstring warns, and divides them by $M_0 = 2\times10^{12}\,M_\odot$.
+  The pivot of {cite:t}`DuffySchayeKay_2008MNRAS.390L..64D` is $2\times10^{12}\,h^{-1}M_\odot$ (their Eq. 4 and Table 1).
+  Called as documented, the function therefore returns $h^{0.084}$ times the published concentration, $3.3\%$ below it at $h = 0.6736$, at every mass and redshift (the `duffy08` row of the concentration table below).
+  Called with masses in $h^{-1}M_\odot$, it returns the published relation.
 - **Two collapse thresholds.**
   `tinker10_bias` computes the peak height with $\delta_c = 1.68647$ and evaluates the fit with $\delta_c = 1.686$.
 - **The cosmology lacks neutrinos and radiation.**
@@ -60,7 +63,7 @@ Five findings bear on its use.
 
 ## Accuracy and timing
 
-We measured both codes against Colossus 1.4.2, halox's own validation reference, with `ggah_mod_benchmark` (`scripts/64_halox_accuracy.py` and `scripts/65_halox_timing.py`), in small CPU jobs on the Dahu cluster.
+We measured both codes against Colossus 1.4.0, halox's own validation reference, with `ggah_mod_benchmark` (`scripts/64_halox_accuracy.py` and `scripts/65_halox_timing.py`), in small CPU jobs on the Dahu cluster.
 Each code runs at its defaults, with $\sigma_8$ for halox and Colossus taken from CLASS at the case's $\ln 10^{10}A_s$.
 Three comparisons separate the spectrum from the fitting functions.
 In the *native* one, each code uses its own spectrum.
@@ -69,7 +72,167 @@ In the *shared-$\sigma$* one, halox's fitting functions run on `ggah_mod`'s $\si
 The timings use halox's own benchmark grid ($256$ masses from $10^{13}$ to $10^{15}\,h^{-1}M_\odot$ by $256$ redshifts from 0 to 1, Tinker08 at 200c, FP64), on one pinned core with one thread.
 
 <!-- halox-results-start -->
-*Pending: the Dahu jobs 1199368 to 1199375 (December 2026). `scripts/91_halox_page.py` in `ggah_mod_benchmark` writes this block from `results/halox_*.json`.*
+### $\sigma(M)$, mass function and bias
+
+Table A gives the largest fractional difference at the massless fiducial, at 200c, over $z = 0$, $0.5$, $1$ and $2$, in three mass ranges [$h^{-1}M_\odot$].
+The last two columns give the largest over the eight massless cosmologies, and at the fiducial with $\Sigma m_\nu = 0.06$ eV, over all masses.
+
+| Quantity | Pair | $10^{11}$–$10^{13}$ | $10^{13}$–$10^{14.5}$ | $10^{14.5}$–$10^{15.5}$ | 8 cosmologies | with $\nu$ |
+|---|---|---|---|---|---|---|
+| $dn/dM$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $5.0\times10^{-4}$ | $4.0\times10^{-3}$ | $1.5\times10^{-2}$ | $2.8\times10^{-2}$ | $4.1\times10^{-3}$ |
+| $dn/dM$ | halox / Colossus (both EH) | $1.5\times10^{-3}$ | $9.0\times10^{-3}$ | $1.0\times10^{-1}$ | $2.0\times10^{-1}$ | $1.1\times10^{-1}$ |
+| $dn/dM$ | halox / `ggah_mod` CLASS | $2.2\times10^{-2}$ | $4.4\times10^{-2}$ | $4.2\times10^{-1}$ | $1.1\times10^{0}$ | $2.1\times10^{-1}$ |
+| $dn/dM$ | halox emulated / halox | $1.3\times10^{-2}$ | $1.5\times10^{-2}$ | $2.1\times10^{-1}$ | $9.6\times10^{-1}$ | $2.2\times10^{-1}$ |
+| $dn/dM$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | $1.5\times10^{-2}$ | $3.2\times10^{-2}$ | $8.7\times10^{-2}$ | $1.3\times10^{-1}$ | $9.1\times10^{-2}$ |
+| $b(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $3.0\times10^{-4}$ | $5.9\times10^{-4}$ | $6.8\times10^{-4}$ | $8.1\times10^{-4}$ | $3.1\times10^{-4}$ |
+| $b(M)$ | halox / Colossus (both EH) | $3.5\times10^{-4}$ | $8.9\times10^{-4}$ | $3.0\times10^{-3}$ | $4.0\times10^{-3}$ | $3.0\times10^{-3}$ |
+| $b(M)$ | halox / `ggah_mod` CLASS | $1.1\times10^{-2}$ | $1.0\times10^{-2}$ | $6.9\times10^{-3}$ | $1.5\times10^{-2}$ | $2.0\times10^{-2}$ |
+| $b(M)$ | halox emulated / halox | $2.8\times10^{-3}$ | $3.3\times10^{-3}$ | $6.4\times10^{-3}$ | $8.3\times10^{-2}$ | $6.3\times10^{-3}$ |
+| $b(M)$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | $4.5\times10^{-4}$ | $5.4\times10^{-4}$ | $6.1\times10^{-4}$ | $6.3\times10^{-4}$ | $6.1\times10^{-4}$ |
+| $\sigma(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $2.8\times10^{-4}$ | $3.1\times10^{-4}$ | $3.1\times10^{-4}$ | $4.0\times10^{-4}$ | $1.6\times10^{-4}$ |
+| $\sigma(M)$ | halox / Colossus (both EH) | $2.3\times10^{-4}$ | $4.7\times10^{-4}$ | $1.3\times10^{-3}$ | $1.8\times10^{-3}$ | $1.3\times10^{-3}$ |
+| $\sigma(M)$ | halox / `ggah_mod` CLASS | $5.7\times10^{-3}$ | $4.9\times10^{-3}$ | $3.5\times10^{-3}$ | $9.1\times10^{-3}$ | $1.0\times10^{-2}$ |
+| $\sigma(M)$ | halox emulated / halox | $2.2\times10^{-3}$ | $1.8\times10^{-3}$ | $2.7\times10^{-3}$ | $3.4\times10^{-2}$ | $2.7\times10^{-3}$ |
+
+Table B gives the largest fractional difference over all masses at the fiducial, by mass definition and redshift.
+
+| Quantity | Pair | Definition | $z=0$ | $0.5$ | $1$ | $2$ |
+|---|---|---|---|---|---|---|
+| $dn/dM$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 200c | $5.5\times10^{-3}$ | $5.5\times10^{-3}$ | $7.9\times10^{-3}$ | $1.5\times10^{-2}$ |
+| $dn/dM$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 200m | $4.4\times10^{-3}$ | $5.1\times10^{-3}$ | $7.6\times10^{-3}$ | $1.5\times10^{-2}$ |
+| $dn/dM$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 500c | $7.3\times10^{-3}$ | $6.8\times10^{-3}$ | $9.5\times10^{-3}$ | $1.8\times10^{-2}$ |
+| $dn/dM$ | halox / Colossus (both EH) | 200c | $2.3\times10^{-2}$ | $3.0\times10^{-2}$ | $5.6\times10^{-2}$ | $1.0\times10^{-1}$ |
+| $dn/dM$ | halox / Colossus (both EH) | 200m | $1.9\times10^{-2}$ | $2.7\times10^{-2}$ | $4.9\times10^{-2}$ | $1.2\times10^{-1}$ |
+| $dn/dM$ | halox / Colossus (both EH) | 500c | $3.2\times10^{-2}$ | $3.7\times10^{-2}$ | $6.0\times10^{-2}$ | $1.4\times10^{-1}$ |
+| $dn/dM$ | halox / `ggah_mod` CLASS | 200c | $8.4\times10^{-2}$ | $1.1\times10^{-1}$ | $2.2\times10^{-1}$ | $4.2\times10^{-1}$ |
+| $dn/dM$ | halox / `ggah_mod` CLASS | 200m | $5.0\times10^{-2}$ | $8.1\times10^{-2}$ | $1.4\times10^{-1}$ | $3.1\times10^{-1}$ |
+| $dn/dM$ | halox / `ggah_mod` CLASS | 500c | $8.8\times10^{-2}$ | $1.4\times10^{-1}$ | $2.3\times10^{-1}$ | $5.9\times10^{-1}$ |
+| $dn/dM$ | halox emulated / halox | 200c | $3.3\times10^{-2}$ | $2.5\times10^{-2}$ | $4.9\times10^{-2}$ | $2.1\times10^{-1}$ |
+| $dn/dM$ | halox emulated / halox | 200m | $2.7\times10^{-2}$ | $2.3\times10^{-2}$ | $4.8\times10^{-2}$ | $2.1\times10^{-1}$ |
+| $dn/dM$ | halox emulated / halox | 500c | $4.4\times10^{-2}$ | $3.0\times10^{-2}$ | $5.9\times10^{-2}$ | $2.5\times10^{-1}$ |
+| $dn/dM$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 200c | $2.4\times10^{-2}$ | $2.7\times10^{-2}$ | $6.8\times10^{-2}$ | $8.7\times10^{-2}$ |
+| $dn/dM$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 200m | $5.4\times10^{-3}$ | $5.4\times10^{-3}$ | $5.4\times10^{-3}$ | $5.4\times10^{-3}$ |
+| $dn/dM$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 500c | $8.6\times10^{-3}$ | $2.7\times10^{-2}$ | $4.7\times10^{-2}$ | $1.5\times10^{-1}$ |
+| $b(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 200c | $6.8\times10^{-4}$ | $4.6\times10^{-4}$ | $4.3\times10^{-4}$ | $3.9\times10^{-4}$ |
+| $b(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 200m | $6.7\times10^{-4}$ | $4.6\times10^{-4}$ | $4.3\times10^{-4}$ | $3.9\times10^{-4}$ |
+| $b(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | 500c | $7.0\times10^{-4}$ | $4.7\times10^{-4}$ | $4.3\times10^{-4}$ | $4.0\times10^{-4}$ |
+| $b(M)$ | halox / Colossus (both EH) | 200c | $2.9\times10^{-3}$ | $2.4\times10^{-3}$ | $2.7\times10^{-3}$ | $3.0\times10^{-3}$ |
+| $b(M)$ | halox / Colossus (both EH) | 200m | $2.9\times10^{-3}$ | $2.4\times10^{-3}$ | $2.7\times10^{-3}$ | $3.0\times10^{-3}$ |
+| $b(M)$ | halox / Colossus (both EH) | 500c | $3.0\times10^{-3}$ | $2.4\times10^{-3}$ | $2.7\times10^{-3}$ | $3.0\times10^{-3}$ |
+| $b(M)$ | halox / `ggah_mod` CLASS | 200c | $6.9\times10^{-3}$ | $7.4\times10^{-3}$ | $8.7\times10^{-3}$ | $1.1\times10^{-2}$ |
+| $b(M)$ | halox / `ggah_mod` CLASS | 200m | $6.8\times10^{-3}$ | $7.3\times10^{-3}$ | $8.7\times10^{-3}$ | $1.1\times10^{-2}$ |
+| $b(M)$ | halox / `ggah_mod` CLASS | 500c | $7.0\times10^{-3}$ | $7.7\times10^{-3}$ | $9.0\times10^{-3}$ | $1.1\times10^{-2}$ |
+| $b(M)$ | halox emulated / halox | 200c | $4.3\times10^{-3}$ | $2.5\times10^{-3}$ | $3.3\times10^{-3}$ | $6.4\times10^{-3}$ |
+| $b(M)$ | halox emulated / halox | 200m | $4.2\times10^{-3}$ | $2.4\times10^{-3}$ | $3.3\times10^{-3}$ | $6.4\times10^{-3}$ |
+| $b(M)$ | halox emulated / halox | 500c | $4.4\times10^{-3}$ | $2.6\times10^{-3}$ | $3.4\times10^{-3}$ | $6.4\times10^{-3}$ |
+| $b(M)$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 200c | $6.1\times10^{-4}$ | $6.0\times10^{-4}$ | $5.7\times10^{-4}$ | $5.2\times10^{-4}$ |
+| $b(M)$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 200m | $6.0\times10^{-4}$ | $6.2\times10^{-4}$ | $6.3\times10^{-4}$ | $6.5\times10^{-4}$ |
+| $b(M)$ | halox on `ggah_mod`'s $\sigma$ / `ggah_mod` | 500c | $6.2\times10^{-4}$ | $6.0\times10^{-4}$ | $5.7\times10^{-4}$ | $5.2\times10^{-4}$ |
+
+### Concentration
+
+The table gives the largest fractional difference from Colossus over $10^{11}$–$10^{15.5}\,h^{-1}M_\odot$ at the fiducial; a dash marks a relation the code does not have at that redshift.
+
+| Relation | Code | $z=0$ | $0.5$ | $1$ | $2$ |
+|---|---|---|---|---|---|
+| `child18all` | halox | $1.5\times10^{-5}$ | $1.1\times10^{-4}$ | $6.5\times10^{-5}$ | $4.8\times10^{-5}$ |
+| `child18relaxed` | halox | $1.2\times10^{-5}$ | $8.5\times10^{-5}$ | $5.0\times10^{-5}$ | $3.7\times10^{-5}$ |
+| `duffy08` | `ggah_mod` | $2.2\times10^{-16}$ | $3.3\times10^{-16}$ | $4.4\times10^{-16}$ | $2.2\times10^{-16}$ |
+| `duffy08` | halox | $3.3\times10^{-2}$ | $3.3\times10^{-2}$ | $3.3\times10^{-2}$ | $3.3\times10^{-2}$ |
+| `klypin11` | halox | $0$ | – | – | – |
+| `prada12` | halox | $8.7\times10^{-4}$ | $1.6\times10^{-3}$ | $3.4\times10^{-3}$ | $1.2\times10^{-2}$ |
+
+### Profiles
+
+The table gives the largest fractional difference from Colossus over $0.01$–$3\,r_\Delta$, three haloes ($10^{12}$, $c=8$, $z=0$; $10^{14}$, $c=5$, $z=0$; $10^{15}$, $c=4$, $z=1$) and two definitions (200c, 500c).
+Colossus's $\Phi$ and $\sigma_r$ are quadratures of its density.
+`ggah_mod` normalises its Einasto profile to the NFW $\rho_s$, so its row compares the shape.
+
+| Quantity | halox | `ggah_mod` |
+|---|---|---|
+| NFW $\rho$ | $5.7\times10^{-12}$ | $2.8\times10^{-4}$ |
+| NFW $M(<r)$ | $5.9\times10^{-12}$ | $2.8\times10^{-4}$ |
+| NFW $\Sigma$ | $4.9\times10^{-12}$ | $2.4\times10^{-4}$ |
+| NFW $\Delta\Sigma$ | – | $2.9\times10^{-4}$ |
+| NFW $v_c$ | $3.8\times10^{-12}$ | – |
+| NFW $\Phi$ | $2.9\times10^{-12}$ | – |
+| NFW $\sigma_r$ | $6.0\times10^{0}$ | – |
+| Einasto $\rho$ | $5.6\times10^{-12}$ | $1.0\times10^{0}$ |
+| Einasto $\rho$, shape | $4.6\times10^{-12}$ | $1.6\times10^{-4}$ |
+| Einasto $M(<r)$ | $5.8\times10^{-12}$ | – |
+
+`ggah_mod`'s $K(c)$ agrees with the quadrature of Colossus's $\sigma_r$ to $7.1\times10^{-7}$.
+
+### Mass definitions
+
+The table gives the largest fractional difference from Colossus in the converted mass and concentration, over $10^{12}$–$10^{15}\,h^{-1}M_\odot$, $c = 4$ and $8$, $z = 0$ and $1$.
+
+| Conversion | halox $M$ | halox $c$ | `ggah_mod` $M$ | `ggah_mod` $c$ |
+|---|---|---|---|---|
+| 200c → 200m | $1.3\times10^{-7}$ | $4.3\times10^{-8}$ | $1.5\times10^{-4}$ | $1.9\times10^{-4}$ |
+| 200c → 500c | $9.0\times10^{-8}$ | $3.0\times10^{-8}$ | $9.0\times10^{-8}$ | $3.0\times10^{-8}$ |
+| 200m → 200c | $9.4\times10^{-8}$ | $3.1\times10^{-8}$ | $1.7\times10^{-4}$ | $2.0\times10^{-4}$ |
+| 500c → 200c | $1.2\times10^{-7}$ | $3.9\times10^{-8}$ | $1.2\times10^{-7}$ | $3.9\times10^{-8}$ |
+
+### Gradients
+
+The table gives the largest fractional difference between derivatives of $\ln(dn/d\ln M)$ at $10^{12}$, $10^{13}$, $10^{14}$ and $10^{15}\,h^{-1}M_\odot$, $z = 0.5$, 200c, at the massless fiducial.
+`ggah_mod`'s derivatives in $(\Omega_m, \ln 10^{10}A_s)$ are carried to $(\Omega_m, \ln\sigma_8)$ with its own $\partial\ln\sigma_8$.
+
+| Comparison | Largest difference |
+|---|---|
+| halox, `grad` / own differences, $\Omega_m$ | $5.5\times10^{-8}$ |
+| halox, `grad` / own differences, $\ln\sigma_8$ | $8.4\times10^{-8}$ |
+| halox emulated, `grad` / own differences, $\Omega_m$ | $5.8\times10^{-8}$ |
+| halox emulated, `grad` / own differences, $\ln\sigma_8$ | $7.7\times10^{-8}$ |
+| halox `grad` / Colossus differences, $\Omega_m$ | $5.3\times10^{-2}$ |
+| halox `grad` / Colossus differences, $\ln\sigma_8$ | $1.8\times10^{-3}$ |
+| `ggah_mod`, `grad` / own differences, $\Omega_m$ at fixed $A_s$ | $2.4\times10^{-7}$ |
+| `ggah_mod`, `grad` / own differences, $\ln 10^{10}A_s$ | $2.3\times10^{-8}$ |
+| `ggah_mod` `grad` / Colossus differences, $\Omega_m$ at fixed $\sigma_8$ | $1.2\times10^{-1}$ |
+| `ggah_mod` `grad` / Colossus differences, $\ln\sigma_8$ | $6.3\times10^{-2}$ |
+| `ggah_mod` / halox, both `grad`, $\Omega_m$ at fixed $\sigma_8$ | $6.1\times10^{-2}$ |
+| `ggah_mod` / halox, both `grad`, $\ln\sigma_8$ | $6.5\times10^{-2}$ |
+
+### Emulators
+
+The table gives the largest fractional difference between each code's emulated and computed spectrum path, over 32 cosmologies of a Latin hypercube ($\Omega_m \in [0.26, 0.36]$, $\Omega_b \in [0.045, 0.055]$, $h \in [0.62, 0.78]$, $n_s \in [0.93, 1]$, $\ln 10^{10}A_s \in [2.9, 3.2]$, massless) and $10^{11}$–$10^{15.5}\,h^{-1}M_\odot$, at 200c.
+
+| Quantity | Pair | $z=0$ | $1$ | $2$ | $3$ |
+|---|---|---|---|---|---|
+| $dn/dM$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $8.7\times10^{-3}$ | $1.6\times10^{-2}$ | $2.9\times10^{-2}$ | – |
+| $dn/dM$ | halox emulated / halox | $6.8\times10^{-2}$ | $1.0\times10^{-1}$ | $2.8\times10^{-1}$ | $3.9\times10^{-1}$ |
+| $b(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $7.8\times10^{-4}$ | $6.5\times10^{-4}$ | $6.1\times10^{-4}$ | – |
+| $b(M)$ | halox emulated / halox | $7.6\times10^{-3}$ | $5.6\times10^{-3}$ | $8.4\times10^{-3}$ | $7.7\times10^{-3}$ |
+| $\sigma(M)$ | `ggah_mod` `emu_pk` / `ggah_mod` CLASS | $3.8\times10^{-4}$ | $2.9\times10^{-4}$ | $2.7\times10^{-4}$ | – |
+| $\sigma(M)$ | halox emulated / halox | $4.5\times10^{-3}$ | $2.5\times10^{-3}$ | $3.6\times10^{-3}$ | $3.3\times10^{-3}$ |
+
+### Timing
+
+We ran every row in its own process on Intel(R) Xeon(R) Gold 5318Y CPU @ 2.10GHz (host load 0.48 before the run), one pinned core, one thread.
+*Cold* is the first call, compilation (and any Boltzmann solve) included; *warm* is the minimum and the median of the calls after the warm-up.
+Every JAX row except the first takes $\Omega_m$ as a traced argument, as an inference does, so XLA cannot fold the cosmology into constants.
+
+| Row | Cold [s] | Warm min [s] | Warm median [s] | Peak memory [GB] |
+|---|---|---|---|---|
+| halox, analytic, 500 $k$, cosmology fixed (its paper's protocol) | 4.35 | 1.08 | 1.08 | 1.3 |
+| halox, analytic, 500 $k$ | 5.29 | 1.07 | 1.08 | 1.4 |
+| halox, analytic, $5\,000$ $k$ (its default) | 15.0 | 10.6 | 10.7 | 8.4 |
+| halox, emulated $\sigma(M)$ | 1.18 | 0.212 | 0.213 | 0.66 |
+| `ggah_mod` `DIFFERENTIABLE`, $\sigma(M)$ and $dn/dM$ alone | 3.00 | 1.37 | 1.38 | 1.7 |
+| `ggah_mod` `DIFFERENTIABLE`, whole `HaloField` | 3.45 | 1.38 | 1.39 | 1.7 |
+| `ggah_mod` `ACCURATE` (CLASS solve included) | 55.1 | 47.7 | 47.8 | 0.66 |
+| Colossus, EH98 | 0.913 | 0.0410 | 0.0410 | 0.21 |
+| CCL, EH | 0.174 | 0.167 | 0.167 | 0.21 |
+| CCL, CAMB (solve included) | 2.01 | 1.38 | 1.38 | 0.19 |
+| gradient in $\Omega_m$: halox, analytic | 27.7 | 7.58 | 7.75 | 7.7 |
+| gradient in $\Omega_m$: halox, emulated | 4.89 | 0.509 | 0.513 | 1.2 |
+| gradient in $\Omega_m$: `ggah_mod` `DIFFERENTIABLE` | 14.2 | 9.45 | 9.61 | 8.5 |
+| NFW $\rho$ and $\Sigma$, $256$ haloes × $10^4$ radii: halox | 1.74 | 0.0508 | 0.0510 | 0.36 |
+| NFW $\rho$ and $\Sigma$, $256$ haloes × $10^4$ radii: `ggah_mod` | 0.582 | 0.121 | 0.121 | 0.28 |
+| NFW $\rho$ and $\Sigma$, $256$ haloes × $10^4$ radii: Colossus | 0.884 | 0.0854 | 0.0858 | 0.22 |
+
+Versions: halox 2.1.1, jax_cosmo 0.1.0, colossus 1.4.0, ggah_mod 1.8.1, emu_pk 2.1.2, classy 3.3.4, jax 0.10.2.
 <!-- halox-results-end -->
 
 ## Other codes
