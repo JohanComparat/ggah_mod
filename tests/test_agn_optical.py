@@ -250,10 +250,10 @@ class TestAgainstKulkarni19:
     1 + z), at h = 0.7 in cMpc^-3 mag^-1, converted to the model's h.
 
     Not a fit: the numbers are recorded, not tuned.  At the defaults (run
-    137n_v51d, which fits Kulkarni et al. 2019) the model is 0.53 dex above
-    Model 3 at M_1450 = -26 and z = 0.5, and at z = 1 it is 0.11 dex below at
-    M_1450 = -24 and 0.20 dex above at -26.  Each window is 0.4 dex wide
-    around the recorded value.
+    165a2, whose data include Kulkarni et al. 2019) the model is 0.39 dex
+    above Model 3 at M_1450 = -26 and z = 0.5, and at z = 1 it is 0.05 dex
+    below at M_1450 = -24 and 0.14 dex above at -26.  Each window is 0.4 dex
+    wide around the recorded value.
     """
 
     M3 = {"phi": (-6.942, 0.629, -0.086),
@@ -268,8 +268,8 @@ class TestAgainstKulkarni19:
                            + 10 ** (0.4 * (be + 1) * (m - ms)))
 
     @pytest.mark.parametrize("z,expect", [
-        (1.0, {-24.0: (-0.3, 0.1), -26.0: (0.0, 0.4)}),
-        (0.5, {-26.0: (0.33, 0.73)}),
+        (1.0, {-24.0: (-0.25, 0.15), -26.0: (-0.06, 0.34)}),
+        (0.5, {-26.0: (0.19, 0.59)}),
     ])
     def test_the_type1_function(self, sectors, z, expect):
         from ggah_mod.cosmology.power import make_pk
