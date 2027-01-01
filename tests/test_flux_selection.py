@@ -43,7 +43,7 @@ def test_the_occupation_is_the_sum_of_the_two_populations(field, sdss):
     offset = 2.0 * np.log10(PLANCK18.h)
     want_c = want_s = 0.0
     for pop, (lo, _) in sdss.intervals(field).items():
-        p = dict(galaxy_defaults(POPULATIONS[pop]), log10m_star_thresh=float(lo) + offset)
+        p = dict(galaxy_defaults(POPULATIONS[pop]), log10m_star_thresh=float(lo) + offset, fc=1.0)
         c, s = GalaxySector(POPULATIONS[pop], calibration="off").occupation(field, p)
         want_c, want_s = want_c + c, want_s + s
     np.testing.assert_allclose(nc, want_c, rtol=1e-12)
@@ -81,3 +81,12 @@ def test_dust_raises_the_threshold_of_the_star_forming_galaxies(field, sdss, pk)
     assert float(iv_d["red"][0]) == float(iv["red"][0])
     with pytest.raises(ValueError, match="garn_best10"):
         FluxSelection("sdss2010-r", 17.77, pk=pk, dust="calzetti")
+
+
+def test_the_sample_is_complete_in_centrals(field, sdss):
+    """fc is one; the completeness of the LS10 fit scales centrals and satellites alike."""
+    fc = galaxy_defaults(POPULATIONS["red"])["fc"]
+    nc, ns = (np.asarray(x) for x in sdss.occupation(field))
+    nc0, ns0 = (np.asarray(x) for x in sdss.occupation(field, {"fc": fc}))
+    np.testing.assert_allclose(nc0, fc * nc, rtol=1e-10)
+    np.testing.assert_allclose(ns0, fc * ns, rtol=1e-10)

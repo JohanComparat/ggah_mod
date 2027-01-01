@@ -50,6 +50,7 @@ through the median attenuation of its stellar mass (:func:`~ggah_mod.sectors.pho
 the quenched one without dust.
 The stellar masses of the tracks are physical (:math:`M_\odot`), and the thresholds of the
 occupation are in its own units, :math:`h^{-2}M_\odot`.
+The central completeness of the occupation is one (:meth:`FluxSelection.occupation`).
 """
 
 from __future__ import annotations
@@ -203,6 +204,9 @@ class FluxSelection:
 
         ``params`` updates ``galaxy_defaults`` of each population (their stellar-mass
         threshold is set here).
+        The central completeness ``fc`` is one unless ``params`` give it: the defaults carry
+        that of the LS10 sample of the galaxy fit (0.726), and a flux-limited sample holds
+        every galaxy that passes its cuts.
         """
         from .galaxies import galaxy_defaults
 
@@ -211,6 +215,7 @@ class FluxSelection:
         for pop, (lo, hi) in self.intervals(field).items():
             sec = self._galaxies()[pop]
             p = dict(galaxy_defaults(POPULATIONS[pop]))
+            p["fc"] = 1.0
             if params is not None:
                 p.update(params if isinstance(params, dict) else params.as_dict())
             if not bool(jnp.isfinite(lo)):

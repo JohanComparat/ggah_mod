@@ -891,7 +891,8 @@ $$
 $$ (eq-flux-selection)
 
 A satellite takes the light of a central of the same stellar mass, and there is no scatter in the mass-to-light ratio.
-At the defaults, a sample with $r < 17.77$ holds 63 galaxies per deg$^2$ with a mean redshift of $0.108$, and one with $r < 19.8$ holds 721 per deg$^2$ with a mean redshift of $0.21$, about 0.7 of the surveys of those depths, as the luminosity function of the model is $0.71$--$0.81$ of that of GAMA at $M_\star$.
+The central completeness of the occupation is one: the defaults carry that of the sample of the galaxy fit, $f_{\rm c} = 0.726$, and a flux-limited sample holds every galaxy that passes its cuts.
+At the defaults, a sample with $r < 17.77$ holds 91 galaxies per deg$^2$ with a mean redshift of $0.107$, against about 90 and a median redshift of $0.104$ for the main galaxy sample of SDSS {cite:p}`StraussWeinbergLupton_2002AJ....124.1810S`, and one with $r < 19.8$ holds 978 per deg$^2$ with a mean redshift of $0.21$.
 There is no dust by default; with `dust="garn_best10"` the star-forming galaxies are seen through the median attenuation of their stellar mass {cite:p}`GarnBest_2010MNRAS.409..421G` with the curve of {cite:t}`CalzettiArmusBohlin_2000ApJ...533..682C` ({py:func}`~ggah_mod.sectors.photometry.a_v_garn_best10`), and the quenched ones without dust, which lowers the two samples by 21 and 27 per cent.
 
 ```python

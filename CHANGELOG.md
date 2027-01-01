@@ -68,7 +68,8 @@ Tests: `tests/test_qso_sed.py`; documentation: `docs/layer3_agn_multiband.md`.
 
 **The new module `sectors.flux_selection` gives the occupation of the galaxies brighter than an apparent magnitude in an observed band, optionally within an observed colour window (`FluxSelection`).**
 The apparent magnitudes come from DSPS on the mean star-formation histories of a star-forming and of a quenched population, with the K-correction at the redshift; the flux limit and the colour window become stellar-mass intervals of the red and blue occupations of `zumandelbaum16`.
-At the defaults, $r < 17.77$ gives 63 galaxies per deg$^2$ (mean $z = 0.108$) and $r < 19.8$ gives 721 (mean $z = 0.21$).
+The central completeness `fc` of the occupation is one (`params` can give it): the defaults carry that of the LS10 sample of the galaxy fit (0.726), which lowered every count by that factor.
+At the defaults, $r < 17.77$ gives 91 galaxies per deg$^2$ (mean $z = 0.107$), against about 90 for the main galaxy sample of SDSS (Strauss et al. 2002), and $r < 19.8$ gives 978 (mean $z = 0.21$).
 Tests: `tests/test_flux_selection.py`; documentation: `docs/layer3_galaxies.md`.
 
 **`sectors.satellite_alignment` no longer imports layer 4**: `SatelliteAlignment.cross` forms the normalised weight of the other tracer itself.
