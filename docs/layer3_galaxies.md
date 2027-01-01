@@ -892,8 +892,11 @@ $$ (eq-flux-selection)
 
 A satellite takes the light of a central of the same stellar mass, and there is no scatter in the mass-to-light ratio.
 The central completeness of the occupation is one: the defaults carry that of the sample of the galaxy fit, $f_{\rm c} = 0.726$, and a flux-limited sample holds every galaxy that passes its cuts.
-At the defaults, a sample with $r < 17.77$ holds 91 galaxies per deg$^2$ with a mean redshift of $0.107$, against about 90 and a median redshift of $0.104$ for the main galaxy sample of SDSS {cite:p}`StraussWeinbergLupton_2002AJ....124.1810S`, and one with $r < 19.8$ holds 978 per deg$^2$ with a mean redshift of $0.21$.
-There is no dust by default; with `dust="garn_best10"` the star-forming galaxies are seen through the median attenuation of their stellar mass {cite:p}`GarnBest_2010MNRAS.409..421G` with the curve of {cite:t}`CalzettiArmusBohlin_2000ApJ...533..682C` ({py:func}`~ggah_mod.sectors.photometry.a_v_garn_best10`), and the quenched ones without dust, which lowers the two samples by 21 and 27 per cent.
+The star-forming galaxies are seen through a screen of dust with the curve of {cite:t}`CalzettiArmusBohlin_2000ApJ...533..682C`, the quenched ones without dust.
+Its attenuation is 0.4 times the median of star-forming galaxies of the same stellar mass in SDSS {cite:p}`GarnBest_2010MNRAS.409..421G`, which {cite:t}`SobralBestMatsuda_2012MNRAS.420.1926S` find unchanged at $z = 1.47$ ({py:data}`~ggah_mod.sectors.photometry.DUST_SCALE`, {py:func}`~ggah_mod.sectors.photometry.a_v_garn_best10`).
+We choose the factor 0.4 because the luminosity functions prefer it: over the 18 functions of {cite:t}`LovedayNorbergBaldry_2012MNRAS.420.1239L` ($ugriz$ at $z = 0.1$), {cite:t}`FaberWillmerWolf_2007ApJ...665..265F` ($B$ at $z = 0.3$--$1.1$) and {cite:t}`DriverRobothamKelvin_2012MNRAS.427.3244D` ($u$ to $K$), the mean rms of the log ratio is 0.141 dex without dust, 0.105 dex at 0.4 and 0.180 dex at the full attenuation.
+`dust_scale` sets the factor and `dust=None` removes the dust.
+At the defaults, a sample with $r < 17.77$ holds 81 galaxies per deg$^2$ with a mean redshift of $0.103$, against about 90 and a median redshift of $0.104$ for the main galaxy sample of SDSS, whose limit is on Petrosian magnitudes {cite:p}`StraussWeinbergLupton_2002AJ....124.1810S`, and one with $r < 19.8$ holds 842 per deg$^2$ with a mean redshift of $0.20$; without dust they hold 91 and 978.
 
 ```python
 from ggah_mod.sectors import FluxSelection

@@ -10,6 +10,7 @@ from ggah_mod.cosmology.power import make_pk
 from ggah_mod.halos.field import make_field
 from ggah_mod.sectors import GalaxySector, galaxy_defaults
 from ggah_mod.sectors.flux_selection import POPULATIONS, FluxSelection
+from ggah_mod.sectors.photometry import DUST_SCALE
 
 
 @pytest.fixture(scope="module")
@@ -74,13 +75,28 @@ def test_the_surface_density_is_number_density_times_volume(field, sdss):
     assert sdss.surface_density(field) == pytest.approx(want, rel=1e-12)
 
 
-def test_dust_raises_the_threshold_of_the_star_forming_galaxies(field, sdss, pk):
-    dusty = FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off", dust="garn_best10")
-    iv, iv_d = sdss.intervals(field), dusty.intervals(field)
-    assert float(iv_d["blue"][0]) > float(iv["blue"][0]) + 0.05
-    assert float(iv_d["red"][0]) == float(iv["red"][0])
+@pytest.fixture(scope="module")
+def clear(pk):
+    return FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off", dust=None)
+
+
+def test_dust_raises_the_threshold_of_the_star_forming_galaxies(field, sdss, clear, pk):
+    """The default dims the star-forming galaxies by DUST_SCALE of Garn & Best (2010), the quenched ones not at all."""
+    assert sdss.dust == "garn_best10" and sdss.dust_scale == DUST_SCALE == 0.4
+    full = FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off", dust_scale=1.0)
+    blue = [float(s.intervals(field)["blue"][0]) for s in (clear, sdss, full)]
+    assert blue[0] < blue[1] < blue[2]
+    assert len({float(s.intervals(field)["red"][0]) for s in (clear, sdss, full)}) == 1
     with pytest.raises(ValueError, match="garn_best10"):
         FluxSelection("sdss2010-r", 17.77, pk=pk, dust="calzetti")
+    with pytest.raises(ValueError, match="dust_scale"):
+        FluxSelection("sdss2010-r", 17.77, pk=pk, dust_scale=-0.1)
+
+
+def test_a_dust_scale_of_zero_is_no_dust(field, clear, pk):
+    zero = FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off", dust_scale=0.0)
+    for pop in POPULATIONS:
+        np.testing.assert_array_equal(zero.tracks(field)[pop][1], clear.tracks(field)[pop][1])
 
 
 def test_the_sample_is_complete_in_centrals(field, sdss):

@@ -11,10 +11,10 @@ its SSP file, a log-normal metallicity distribution of width ``met_scatter``
 about the mass--metallicity relation of DSPS (``dsps.metallicity.mzr``, its
 default parameters) at the surviving stellar mass.
 
-**Dust** is off by default.
-Given a V-band attenuation :math:`A_V` of the stellar continuum, the spectrum is
-seen through a screen with the starburst curve of Calzetti et al. (2000, ApJ
-533, 682, Eqs. 2, 4 and 5),
+**Dust** is an input: the methods of :class:`CentralPhotometry` see no dust
+unless given a V-band attenuation :math:`A_V` of the stellar continuum.
+The spectrum is then seen through a screen with the starburst curve of Calzetti
+et al. (2000, ApJ 533, 682, Eqs. 2, 4 and 5),
 
 .. math::
 
@@ -24,8 +24,10 @@ with :math:`R'_V = 4.05` and :math:`k'(\lambda)` their Eq. 4, extended beyond
 0.12--2.2 µm with the same two expressions and the attenuation clipped at zero,
 as DSPS does (:func:`calzetti00_k`, :func:`dust_transmission`).
 :func:`a_v_garn_best10` gives the median :math:`A_V` of star-forming galaxies
-from their stellar mass (Garn & Best 2010, MNRAS 409, 421), for the light of
-the star-forming population; the quenched population is left without dust.
+from their stellar mass (Garn & Best 2010, MNRAS 409, 421).
+The samples of :class:`~ggah_mod.sectors.flux_selection.FluxSelection` see
+their star-forming population through :data:`DUST_SCALE` times it, and their
+quenched population without dust.
 
 **Bands** are ``speclite`` filters by name (``"sdss2010-r"``, ``"bessell-B"``,
 ``"twomass-Ks"``, ``"wise2010-W1"``, ...).
@@ -56,7 +58,7 @@ import numpy as np
 __all__ = ["ssp_path", "load_ssp", "band", "CentralPhotometry", "M_SUN_AB",
            "SSP_FILE", "log10_luminosity", "calzetti00_k", "dust_transmission",
            "a_v_garn_best10", "RV_CALZETTI00", "EBV_STARS_OVER_GAS", "GARN_BEST10_MASS",
-           "LG_MSTAR_GARN_BEST10"]
+           "LG_MSTAR_GARN_BEST10", "DUST_SCALE"]
 
 #: The FSPS single stellar populations DSPS distributes, on its (age, metallicity) grid.
 SSP_FILE = "ssp_data_fsps_v3.2_lgmet_age.h5"
@@ -77,6 +79,15 @@ GARN_BEST10_MASS = (0.91, 0.77, 0.11, -0.09)
 LG_MSTAR_GARN_BEST10 = (8.5, 11.5)
 #: Wavelength of H-alpha [micron].
 _WAVE_HALPHA = 0.65628
+#: Factor on :func:`a_v_garn_best10` for the star-forming galaxies of the flux-limited samples: the
+#: value preferred by the 18 luminosity functions of Loveday et al. (2012, ugriz at z = 0.1), Faber et
+#: al. (2007, B at z = 0.3 to 1.1) and Driver et al. (2012, u to K), against which ggah_cal compares
+#: the light of the mean star-formation histories (scripts/157 and 164, fc = 1, tau_q = 3 Gyr).
+#: Their mean rms log ratio is 0.141 dex without dust, 0.105 at 0.4 and 0.180 at 1, with a flat
+#: minimum from 0.3 to 0.5, and 17 of the 18 are within 0.15 dex at 0.4 (15 without dust, 8 at 1).
+#: The FUV and NUV functions of Driver et al. (2012) stay beyond 0.15 dex at every factor (0.27 and
+#: 0.24 dex at 0.4).
+DUST_SCALE = 0.4
 
 
 def calzetti00_k(wave_micron):

@@ -45,9 +45,10 @@ What it lacks
 Every galaxy of a population and stellar mass has the light of the mean history: there is no
 scatter in the mass-to-light ratio, so the selection is a step in stellar mass rather than a
 smooth completeness.
-There is no dust by default; with ``dust="garn_best10"`` the star-forming population is seen
-through the median attenuation of its stellar mass (:func:`~ggah_mod.sectors.photometry.a_v_garn_best10`),
-the quenched one without dust.
+By default the star-forming population is seen through
+:data:`~ggah_mod.sectors.photometry.DUST_SCALE` (0.4) times the median attenuation of its stellar
+mass (:func:`~ggah_mod.sectors.photometry.a_v_garn_best10`), the quenched one without dust; every
+galaxy of a population and stellar mass has that one attenuation.
 The stellar masses of the tracks are physical (:math:`M_\odot`), and the thresholds of the
 occupation are in its own units, :math:`h^{-2}M_\odot`.
 The central completeness of the occupation is one (:meth:`FluxSelection.occupation`).
@@ -59,6 +60,8 @@ import math
 
 import jax
 import jax.numpy as jnp
+
+from .photometry import DUST_SCALE
 
 __all__ = ["FluxSelection", "POPULATIONS"]
 
@@ -83,9 +86,13 @@ class FluxSelection:
         ``(band_a, band_b, lo, hi)``: keep galaxies with ``lo < m_a - m_b < hi``.
     tau_q : float
         Time [Gyr] before the observation at which the quenched population stops forming stars.
-    dust : {None, "garn_best10"}
-        ``None`` (the default) is no dust; ``"garn_best10"`` attenuates the star-forming population
-        by :func:`~ggah_mod.sectors.photometry.a_v_garn_best10` of its surviving stellar mass.
+    dust : {"garn_best10", None}
+        ``"garn_best10"`` (the default) attenuates the star-forming population by ``dust_scale`` times
+        :func:`~ggah_mod.sectors.photometry.a_v_garn_best10` of its surviving stellar mass, and leaves
+        the quenched one without dust; ``None`` is no dust.
+    dust_scale : float
+        The factor on that attenuation, :data:`~ggah_mod.sectors.photometry.DUST_SCALE` (0.4) by
+        default; one is the median of Garn & Best (2010), zero is no dust.
     pk : optional
         The linear power spectrum of the mean histories; :func:`make_pk` ``("emu_pk")`` by default.
     calibration : {"warn", "strict", "off"}
@@ -95,14 +102,17 @@ class FluxSelection:
     name = "flux_selection"
 
     def __init__(self, band: str, m_lim: float, *, colour=None, tau_q: float = 3.0, pk=None,
-                 calibration: str = "warn", dust=None):
+                 calibration: str = "warn", dust="garn_best10", dust_scale: float = DUST_SCALE):
         if dust not in (None, "garn_best10"):
             raise ValueError(f"dust must be None or 'garn_best10', not {dust!r}")
+        if not float(dust_scale) >= 0.0:
+            raise ValueError(f"dust_scale must be non-negative, not {dust_scale!r}")
         self.band = band
         self.m_lim = float(m_lim)
         self.colour = colour
         self.tau_q = float(tau_q)
         self.dust = dust
+        self.dust_scale = float(dust_scale)
         self.pk = pk
         self.calibration = calibration
         self._sectors = None
@@ -150,7 +160,8 @@ class FluxSelection:
         out = {}
         for pop, t in (("blue", tr), ("red", tr_q)):
             lgm = jnp.log10(jnp.maximum(t.m_surv[:, -1], 1.0))
-            a_v = a_v_garn_best10(lgm) if (self.dust == "garn_best10" and pop == "blue") else None
+            a_v = (self.dust_scale * a_v_garn_best10(lgm)
+                   if (self.dust == "garn_best10" and pop == "blue") else None)
             seds = ph.rest_seds(t, a_v)
             cols = []
             for nm in names:

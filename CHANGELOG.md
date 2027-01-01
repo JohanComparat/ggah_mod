@@ -52,8 +52,11 @@ The stellar-mass function of `GalaxySector` and the occupations are unchanged: t
 
 **`CentralPhotometry.rest_seds`, `rest_magnitudes` and `log10_mass_to_light` take an optional `a_v`, the V-band attenuation of the stellar continuum [mag], scalar or one per central, and see the spectrum through a screen with the starburst curve of Calzetti et al. (2000, Eqs. 2, 4 and 5; `calzetti00_k`, `dust_transmission`); `None`, the default, is no dust, bit for bit.**
 `a_v_garn_best10` gives the median attenuation of star-forming galaxies from their stellar mass: the H-alpha attenuation of Garn & Best (2010, Eq. 5, Table 4), carried to the stellar continuum with $E_s(B-V) = 0.44\,E(B-V)_{\rm gas}$ (Calzetti et al. 2000, Eq. 3), so $A_V = 0.535\,A_{\rm H\alpha}$: 0.18, 0.49 and 0.91 mag at $10^9$, $10^{10}$ and $10^{11}\,M_\odot$.
-`FluxSelection(dust="garn_best10")` sees the star-forming population through it and the quenched one without dust; it lowers the galaxies with $r < 17.77$ by 21 per cent and those with $r < 19.8$ by 27 per cent.
-The option is off by default because, with the light per unit mass of the mean star-formation histories, it puts the luminosity functions of the model at 0.36--0.52 of those of GAMA (Driver et al. 2012) at $M_*$ in $u$, $g$ and $r$.
+`FluxSelection` sees the star-forming population through `DUST_SCALE` = 0.4 times it by default (`dust_scale`; `dust=None` is no dust), and the quenched one without dust.
+The factor is the one preferred by the 18 luminosity functions of Loveday et al. (2012, $ugriz$), Faber et al. (2007, $B$ at $z = 0.3$--$1.1$) and Driver et al. (2012, $u$ to $K$) against which ggah_cal compares the light of the mean star-formation histories (`scripts/157_lf_loveday_faber.py`, `scripts/164_lf_driver12_bands.py`): their mean rms log ratio is 0.141 dex without dust, 0.105 dex at 0.4 and 0.180 dex at 1, and 17 of them are within 0.15 dex at 0.4, against 15 without dust.
+At the full attenuation the model's functions are 0.36--0.52 of those of Driver et al. (2012) at $M_*$ in $u$, $g$ and $r$; at 0.4, 0.66--0.74.
+In the benchmark of ggah_cal, 99 of the 141 graded blocks pass, against 96 without dust: the bright end of the $r$-band function of Bernardi et al. (2013), the $^{0.1}u$ function of Loveday et al. (2012) and the $B$ function of Faber et al. (2007) at $z = 0.9$ pass, and no block fails that passed.
+The dust lowers the galaxies with $r < 17.77$ from 91 to 81 per deg$^2$ and those with $r < 19.8$ from 978 to 842.
 Tests: `tests/test_photometry.py` (the curve against DSPS, the attenuation of Garn & Best, zero attenuation equal to none, the dimming from $u$ to $K_s$), `tests/test_flux_selection.py`.
 
 ### The spectrum of a type-1 quasar
@@ -69,7 +72,7 @@ Tests: `tests/test_qso_sed.py`; documentation: `docs/layer3_agn_multiband.md`.
 **The new module `sectors.flux_selection` gives the occupation of the galaxies brighter than an apparent magnitude in an observed band, optionally within an observed colour window (`FluxSelection`).**
 The apparent magnitudes come from DSPS on the mean star-formation histories of a star-forming and of a quenched population, with the K-correction at the redshift; the flux limit and the colour window become stellar-mass intervals of the red and blue occupations of `zumandelbaum16`.
 The central completeness `fc` of the occupation is one (`params` can give it): the defaults carry that of the LS10 sample of the galaxy fit (0.726), which lowered every count by that factor.
-At the defaults, $r < 17.77$ gives 91 galaxies per deg$^2$ (mean $z = 0.107$), against about 90 for the main galaxy sample of SDSS (Strauss et al. 2002), and $r < 19.8$ gives 978 (mean $z = 0.21$).
+At the defaults, with the dust of `DUST_SCALE`, $r < 17.77$ gives 81 galaxies per deg$^2$ (mean $z = 0.103$), against about 90 for the main galaxy sample of SDSS (Strauss et al. 2002), whose limit is on Petrosian magnitudes, and $r < 19.8$ gives 842 (mean $z = 0.20$).
 Tests: `tests/test_flux_selection.py`; documentation: `docs/layer3_galaxies.md`.
 
 **`sectors.satellite_alignment` no longer imports layer 4**: `SatelliteAlignment.cross` forms the normalised weight of the other tracer itself.
