@@ -1085,13 +1085,20 @@ class TestTheNeutrinoLeg:
     def test_only_matter_and_alignments_name_it_among_the_sectors(self):
         """The runtime sweep above covers the tracers this module can build;
         this covers the rest by source, so a sector added later that sets the
-        weight is seen here before anyone relies on it."""
+        weight is seen here before anyone relies on it.
+
+        response.py names it only to scale the matter weights
+        (apply_response), which matter.py alone calls."""
         import ggah_mod.sectors as S
         root = pathlib.Path(S.__file__).parent
         naming = sorted(f.name for f in root.glob("*.py")
                         if "neutrino_weight" in f.read_text()
                         and f.name != "protocol.py")
-        assert naming == ["alignments.py", "matter.py"]
+        assert naming == ["alignments.py", "matter.py", "response.py"]
+        calling = sorted(f.name for f in root.glob("*.py")
+                         if "apply_response(" in f.read_text()
+                         and f.name not in ("response.py", "__init__.py"))
+        assert calling == ["matter.py"]
 
     def test_pressure_is_bit_identical(self, field, sectors, params):
         on = SP.spectrum(field, "pressure", "pressure", sectors, params,
