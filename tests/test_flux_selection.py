@@ -72,3 +72,12 @@ def test_the_surface_density_is_number_density_times_volume(field, sdss):
     e = float(jnp.asarray(hubble_e(0.1, PLANCK18)).ravel()[0])
     want = float(sdss.number_density(field)) * chi ** 2 * 2997.92458 / e * (np.pi / 180) ** 2
     assert sdss.surface_density(field) == pytest.approx(want, rel=1e-12)
+
+
+def test_dust_raises_the_threshold_of_the_star_forming_galaxies(field, sdss, pk):
+    dusty = FluxSelection("sdss2010-r", 17.77, pk=pk, calibration="off", dust="garn_best10")
+    iv, iv_d = sdss.intervals(field), dusty.intervals(field)
+    assert float(iv_d["blue"][0]) > float(iv["blue"][0]) + 0.05
+    assert float(iv_d["red"][0]) == float(iv["red"][0])
+    with pytest.raises(ValueError, match="garn_best10"):
+        FluxSelection("sdss2010-r", 17.77, pk=pk, dust="calzetti")

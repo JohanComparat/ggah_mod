@@ -9,7 +9,23 @@ The spectrum is that of DSPS (Hearin et al. 2023, MNRAS 521, 1741): the stellar
 populations formed along the track, with the FSPS single stellar populations of
 its SSP file, a log-normal metallicity distribution of width ``met_scatter``
 about the mass--metallicity relation of DSPS (``dsps.metallicity.mzr``, its
-default parameters) at the surviving stellar mass, and no dust.
+default parameters) at the surviving stellar mass.
+
+**Dust** is off by default.
+Given a V-band attenuation :math:`A_V` of the stellar continuum, the spectrum is
+seen through a screen with the starburst curve of Calzetti et al. (2000, ApJ
+533, 682, Eqs. 2, 4 and 5),
+
+.. math::
+
+    L_\nu^{\rm obs}(\lambda) = L_\nu(\lambda)\,10^{-0.4 A_V k'(\lambda)/R'_V},
+
+with :math:`R'_V = 4.05` and :math:`k'(\lambda)` their Eq. 4, extended beyond
+0.12--2.2 µm with the same two expressions and the attenuation clipped at zero,
+as DSPS does (:func:`calzetti00_k`, :func:`dust_transmission`).
+:func:`a_v_garn_best10` gives the median :math:`A_V` of star-forming galaxies
+from their stellar mass (Garn & Best 2010, MNRAS 409, 421), for the light of
+the star-forming population; the quenched population is left without dust.
 
 **Bands** are ``speclite`` filters by name (``"sdss2010-r"``, ``"bessell-B"``,
 ``"twomass-Ks"``, ``"wise2010-W1"``, ...).
@@ -38,7 +54,9 @@ import jax.numpy as jnp
 import numpy as np
 
 __all__ = ["ssp_path", "load_ssp", "band", "CentralPhotometry", "M_SUN_AB",
-           "SSP_FILE", "log10_luminosity"]
+           "SSP_FILE", "log10_luminosity", "calzetti00_k", "dust_transmission",
+           "a_v_garn_best10", "RV_CALZETTI00", "EBV_STARS_OVER_GAS", "GARN_BEST10_MASS",
+           "LG_MSTAR_GARN_BEST10"]
 
 #: The FSPS single stellar populations DSPS distributes, on its (age, metallicity) grid.
 SSP_FILE = "ssp_data_fsps_v3.2_lgmet_age.h5"
@@ -46,6 +64,69 @@ SSP_FILE = "ssp_data_fsps_v3.2_lgmet_age.h5"
 #: AB absolute magnitude of the Sun (Willmer 2018, ApJS 236, 47, Table 3), by speclite name.
 M_SUN_AB = {"sdss2010-u": 6.39, "sdss2010-g": 5.11, "sdss2010-r": 4.65, "sdss2010-i": 4.53,
             "sdss2010-z": 4.50, "bessell-B": 5.36, "bessell-V": 4.80, "twomass-Ks": 5.08}
+
+
+#: :math:`R'_V` of the starburst attenuation curve (Calzetti et al. 2000, Eq. 5).
+RV_CALZETTI00 = 4.05
+#: Colour excess of the stellar continuum over that of the nebular lines (Calzetti et al. 2000, Eq. 3).
+EBV_STARS_OVER_GAS = 0.44
+#: :math:`A_{\rm H\alpha} = \sum_i B_i X^i` [mag], :math:`X = \log_{10}(M_*/10^{10}M_\odot)`, of
+#: star-forming galaxies in SDSS DR7 (Garn & Best 2010, Eq. 5 and Table 4, row "Mass"; Kroupa IMF).
+GARN_BEST10_MASS = (0.91, 0.77, 0.11, -0.09)
+#: The stellar masses of their sample [log10 Msun]; :func:`a_v_garn_best10` holds its value outside.
+LG_MSTAR_GARN_BEST10 = (8.5, 11.5)
+#: Wavelength of H-alpha [micron].
+_WAVE_HALPHA = 0.65628
+
+
+def calzetti00_k(wave_micron):
+    r""":math:`k'(\lambda)` of the starburst attenuation curve (Calzetti et al. 2000, Eq. 4) at ``wave_micron`` [µm].
+
+    The expression of 0.12--0.63 µm holds below 0.63 µm and that of 0.63--2.2 µm above, outside
+    the range of the fit too; :math:`k'(0.55\,\mu{\rm m}) = R'_V` to :math:`10^{-3}`.
+    """
+    y = 1.0 / jnp.asarray(wave_micron)
+    k_blue = 2.659 * (-2.156 + 1.509 * y - 0.198 * y**2 + 0.011 * y**3) + RV_CALZETTI00
+    k_red = 2.659 * (-1.857 + 1.040 * y) + RV_CALZETTI00
+    return jnp.where(jnp.asarray(wave_micron) < 0.63, k_blue, k_red)
+
+
+def dust_transmission(wave_angstrom, a_v):
+    r"""The fraction :math:`10^{-0.4 A_V k'(\lambda)/R'_V}` of the light that crosses the screen, ``(..., N_wave)``.
+
+    Parameters
+    ----------
+    wave_angstrom : array
+        Rest-frame wavelengths [Å], ``(N_wave,)``.
+    a_v : float or array
+        V-band attenuation of the stellar continuum [mag], scalar or ``(NM,)``; zero is no dust.
+    """
+    k = calzetti00_k(jnp.asarray(wave_angstrom) * 1e-4)
+    a_lam = jnp.maximum(jnp.asarray(a_v)[..., None] * k / RV_CALZETTI00, 0.0)
+    return 10.0 ** (-0.4 * a_lam)
+
+
+def a_v_garn_best10(log10_mstar):
+    r"""Median V-band attenuation [mag] of the stellar continuum of star-forming galaxies of stellar mass ``log10_mstar``.
+
+    The H-alpha attenuation of Garn & Best (2010, Eq. 5, Table 4, :data:`GARN_BEST10_MASS`), at the
+    stellar mass [log10 physical Msun, Kroupa IMF] held within :data:`LG_MSTAR_GARN_BEST10`, is
+    carried to the stellar continuum in V with the curve they used (:func:`calzetti00_k`) and the
+    ratio of colour excesses of Calzetti et al. (2000, Eq. 3):
+
+    .. math::
+
+        A_V = 0.44\,\frac{R'_V}{k'({\rm H}\alpha)}\,A_{{\rm H}\alpha} = 0.535\,A_{{\rm H}\alpha}.
+
+    It is 0.18, 0.49 and 0.91 mag at :math:`10^9`, :math:`10^{10}` and :math:`10^{11}\,M_\odot`,
+    with a minimum of 0.16 mag at :math:`10^{8.67}\,M_\odot`.
+    Garn & Best calibrated it at :math:`0.04 < z < 0.2` with a scatter of 0.28 mag; Sobral et al.
+    (2012, MNRAS 420, 1926, Sect. 5.4.2) find it unchanged at :math:`z = 1.47`.
+    """
+    x = jnp.clip(jnp.asarray(log10_mstar), *LG_MSTAR_GARN_BEST10) - 10.0
+    b0, b1, b2, b3 = GARN_BEST10_MASS
+    a_halpha = jnp.maximum(b0 + x * (b1 + x * (b2 + x * b3)), 0.0)
+    return EBV_STARS_OVER_GAS * RV_CALZETTI00 / calzetti00_k(_WAVE_HALPHA) * a_halpha
 
 
 def ssp_path() -> pathlib.Path:
@@ -108,8 +189,12 @@ class CentralPhotometry:
         lgsm = jnp.log10(jnp.maximum(track.m_surv[:, -1], 1.0))
         return mzr_model(lgsm, track.t[-1], *DEFAULT_MET_PARAMS[:-1])
 
-    def rest_seds(self, track):
-        r"""The rest-frame spectra :math:`L_\nu` [:math:`L_\odot\,{\rm Hz}^{-1}`] at the observation, ``(NM, N_wave)``."""
+    def rest_seds(self, track, a_v=None):
+        r"""The rest-frame spectra :math:`L_\nu` [:math:`L_\odot\,{\rm Hz}^{-1}`] at the observation, ``(NM, N_wave)``.
+
+        ``a_v`` is the V-band attenuation of the stellar continuum [mag], scalar or ``(NM,)``, through
+        the screen of :func:`dust_transmission`; ``None`` (the default) is no dust.
+        """
         from dsps import calc_rest_sed_sfh_table_lognormal_mdf
 
         ssp = self.ssp
@@ -121,13 +206,16 @@ class CentralPhotometry:
                 track.t, sfr, lgz, self.met_scatter, ssp.ssp_lgmet, ssp.ssp_lg_age_gyr,
                 ssp.ssp_flux, t_obs).rest_sed
 
-        return jax.vmap(one)(track.sfr, lgmet)
+        seds = jax.vmap(one)(track.sfr, lgmet)
+        if a_v is None:
+            return seds
+        return seds * dust_transmission(ssp.ssp_wave, a_v)
 
-    def rest_magnitudes(self, track, bands, z_shift: float = 0.0):
-        r"""AB absolute magnitudes ``(NM, len(bands))`` in the speclite filters ``bands`` (:func:`band`)."""
+    def rest_magnitudes(self, track, bands, z_shift: float = 0.0, a_v=None):
+        r"""AB absolute magnitudes ``(NM, len(bands))`` in the speclite filters ``bands`` (:func:`band`), through ``a_v`` of dust (:meth:`rest_seds`)."""
         from dsps import calc_rest_mag
 
-        seds = self.rest_seds(track)
+        seds = self.rest_seds(track, a_v)
         cols = []
         for name in bands:
             wave, trans = band(name, z_shift)
@@ -136,8 +224,8 @@ class CentralPhotometry:
             cols.append(f(seds))
         return jnp.stack(cols, axis=-1)
 
-    def log10_mass_to_light(self, track, name: str, z_shift: float = 0.0):
+    def log10_mass_to_light(self, track, name: str, z_shift: float = 0.0, a_v=None):
         r""":math:`\log_{10}(M_*/L)` [:math:`M_\odot/L_\odot`] in band ``name``, the surviving mass over the luminosity, ``(NM,)``."""
-        mag = self.rest_magnitudes(track, (name,), z_shift)[:, 0]
+        mag = self.rest_magnitudes(track, (name,), z_shift, a_v)[:, 0]
         lgl = log10_luminosity(mag, name)
         return jnp.log10(jnp.maximum(track.m_surv[:, -1], 1.0)) - lgl

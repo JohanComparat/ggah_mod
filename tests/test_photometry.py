@@ -68,3 +68,48 @@ def test_a_missing_ssp_file_names_where_it_goes(tmp_path):
     PH.load_ssp.cache_clear()
     with pytest.raises(FileNotFoundError, match="GGAH_DSPS_SSP"):
         PH.load_ssp(tmp_path / "absent.h5")
+
+
+def test_the_starburst_curve_is_that_of_dsps():
+    from dsps.dust.att_curves import calzetti00_k_lambda
+
+    w = np.linspace(0.09, 3.0, 300)
+    np.testing.assert_allclose(np.asarray(PH.calzetti00_k(w)), np.asarray(calzetti00_k_lambda(w)),
+                               rtol=0, atol=1e-12)
+    assert float(PH.calzetti00_k(0.55)) == pytest.approx(PH.RV_CALZETTI00, abs=3e-3)
+
+
+def test_the_attenuation_of_star_forming_galaxies():
+    """Garn & Best (2010) carried to the stellar continuum: 0.44 R'_V / k'(H-alpha) A_H-alpha."""
+    coef = PH.EBV_STARS_OVER_GAS * PH.RV_CALZETTI00 / float(PH.calzetti00_k(0.65628))
+    assert coef == pytest.approx(0.5358, abs=1e-4)
+    assert float(PH.a_v_garn_best10(10.0)) == pytest.approx(coef * 0.91, rel=1e-12)
+    np.testing.assert_allclose(np.asarray(PH.a_v_garn_best10(jnp.array([9.0, 10.0, 11.0]))),
+                               [0.182, 0.488, 0.911], atol=1e-3)
+    # the cubic has its minimum at 10^8.67 Msun, inside the sample
+    lg = jnp.linspace(8.7, 11.5, 29)
+    assert np.all(np.diff(np.asarray(PH.a_v_garn_best10(lg))) > 0)
+    # held at the edges of the sample
+    assert float(PH.a_v_garn_best10(7.0)) == float(PH.a_v_garn_best10(8.5))
+    assert float(PH.a_v_garn_best10(12.5)) == float(PH.a_v_garn_best10(11.5))
+
+
+def test_no_dust_is_the_spectrum_without_it(phot):
+    tr = _track()
+    bands = ("sdss2010-g", "sdss2010-r")
+    m0 = np.asarray(phot.rest_magnitudes(tr, bands))
+    np.testing.assert_array_equal(np.asarray(phot.rest_magnitudes(tr, bands, a_v=0.0)), m0)
+    np.testing.assert_array_equal(np.asarray(phot.rest_magnitudes(tr, bands, a_v=jnp.zeros(2))), m0)
+
+
+def test_dust_dims_the_blue_light_most(phot):
+    """Through A_V = 0.5 and 1 mag: V dims by about A_V, u more, Ks by about a tenth of it."""
+    tr = _track()
+    a_v = jnp.array([0.5, 1.0])
+    bands = ("sdss2010-u", "bessell-V", "twomass-Ks")
+    dm = np.asarray(phot.rest_magnitudes(tr, bands, a_v=a_v)) - np.asarray(phot.rest_magnitudes(tr, bands))
+    np.testing.assert_allclose(dm[:, 1], np.asarray(a_v), rtol=0.06)
+    assert np.all(dm[:, 0] > 1.2 * dm[:, 1]) and np.all((dm[:, 2] > 0.05 * dm[:, 1]) & (dm[:, 2] < 0.2 * dm[:, 1]))
+    dml = (np.asarray(phot.log10_mass_to_light(tr, "bessell-V", a_v=a_v))
+           - np.asarray(phot.log10_mass_to_light(tr, "bessell-V")))
+    np.testing.assert_allclose(dml, 0.4 * dm[:, 1], rtol=1e-10)

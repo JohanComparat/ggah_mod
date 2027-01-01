@@ -890,8 +890,9 @@ $$
 \langle N\rangle = \sum_{p\,\in\,\{{\rm red},\,{\rm blue}\}}\left[\langle N_p(>M_{*,a})\rangle - \langle N_p(>M_{*,b})\rangle\right].
 $$ (eq-flux-selection)
 
-A satellite takes the light of a central of the same stellar mass; there is no scatter in the mass-to-light ratio and no dust.
+A satellite takes the light of a central of the same stellar mass, and there is no scatter in the mass-to-light ratio.
 At the defaults, a sample with $r < 17.77$ holds 63 galaxies per deg$^2$ with a mean redshift of $0.108$, and one with $r < 19.8$ holds 721 per deg$^2$ with a mean redshift of $0.21$, about 0.7 of the surveys of those depths, as the luminosity function of the model is $0.71$--$0.81$ of that of GAMA at $M_\star$.
+There is no dust by default; with `dust="garn_best10"` the star-forming galaxies are seen through the median attenuation of their stellar mass {cite:p}`GarnBest_2010MNRAS.409..421G` with the curve of {cite:t}`CalzettiArmusBohlin_2000ApJ...533..682C` ({py:func}`~ggah_mod.sectors.photometry.a_v_garn_best10`), and the quenched ones without dust, which lowers the two samples by 21 and 27 per cent.
 
 ```python
 from ggah_mod.sectors import FluxSelection

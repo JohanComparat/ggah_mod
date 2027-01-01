@@ -48,6 +48,14 @@ The centrals of `budget_stellar_mass` never carried `fc`, but the satellites of 
 At the defaults and $z = 0.1$ the satellite stars rise by 38 per cent, the stellar fraction by 15-27 per cent from $10^{13}$ to $10^{15}\,h^{-1}M_\odot$, and the hot-gas fraction of the closure falls by 1 to 3.5 per cent.
 The stellar-mass function of `GalaxySector` and the occupations are unchanged: there `fc` belongs to the sample.
 
+### Dust in the light of the centrals
+
+**`CentralPhotometry.rest_seds`, `rest_magnitudes` and `log10_mass_to_light` take an optional `a_v`, the V-band attenuation of the stellar continuum [mag], scalar or one per central, and see the spectrum through a screen with the starburst curve of Calzetti et al. (2000, Eqs. 2, 4 and 5; `calzetti00_k`, `dust_transmission`); `None`, the default, is no dust, bit for bit.**
+`a_v_garn_best10` gives the median attenuation of star-forming galaxies from their stellar mass: the H-alpha attenuation of Garn & Best (2010, Eq. 5, Table 4), carried to the stellar continuum with $E_s(B-V) = 0.44\,E(B-V)_{\rm gas}$ (Calzetti et al. 2000, Eq. 3), so $A_V = 0.535\,A_{\rm H\alpha}$: 0.18, 0.49 and 0.91 mag at $10^9$, $10^{10}$ and $10^{11}\,M_\odot$.
+`FluxSelection(dust="garn_best10")` sees the star-forming population through it and the quenched one without dust; it lowers the galaxies with $r < 17.77$ by 21 per cent and those with $r < 19.8$ by 27 per cent.
+The option is off by default because, with the light per unit mass of the mean star-formation histories, it puts the luminosity functions of the model at 0.36--0.52 of those of GAMA (Driver et al. 2012) at $M_*$ in $u$, $g$ and $r$.
+Tests: `tests/test_photometry.py` (the curve against DSPS, the attenuation of Garn & Best, zero attenuation equal to none, the dimming from $u$ to $K_s$), `tests/test_flux_selection.py`.
+
 ### The spectrum of a type-1 quasar
 
 **The new module `sectors.qso_sed` gives the rest-frame spectrum of a type-1 quasar from 891 Å to 30 µm and its AB magnitudes in any speclite band (`QsoSed`, `QsoSedParams`), the model of Temple, Hewett & Banerji (2021).**
