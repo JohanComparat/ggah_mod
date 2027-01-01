@@ -32,6 +32,15 @@ The obscuration changes most: the halo-mass tilt `l_blend_m_amp` is 0.787 and mo
 `log10_mbh_mh_slope` (3), `log10_mbh_mh_dmax` (2), `f_bright_amp` (1) and `l_blend_z_amp` (0) end on a bound of the fit's box, and `sig_bh` is 0.035 dex, so the luminosity functions end at the top of the Eddington-ratio grid ($10^{45.08}$, $10^{44.50}$ and $10^{43.72}$ erg/s at $10^{9.5}$, $10^{10.5}$ and $10^{11.5}\,M_\odot$).
 The docstrings, the reasons of the parameters and `docs/layer3_agn.md`, `docs/layer3_agn_multiband.md` give the new values; the reasons of the radio cavity terms compare them with their priors again.
 
+### The closure's coupling at the run-165a2 black holes
+
+**The defaults of `EnergeticsParams` and of `eps_agn_dpl` are `CLOSURE_REFIT_165A2["snapshot"]`: `eps_sn` 0.0433, `log10_eps_agn_p` $-2.886$, `log10_m_eps_p` 12.0, `a_eps_lo` 8.0 (the upper edge of its box) and `a_eps_hi` 0.587.**
+`energetics.CLOSURE_REFIT_165A2` gives the coupling refitted at the black holes of the run-165a2 AGN defaults, one set per timing of the energy, on the data, masses and errors of `CLOSURE_REFIT_137N` (ggah_cal `scripts/142_closure_coupling_refit.py`, forms A and G with the wide box, and `scripts/144_coupling_tau_refit.py --box mp`, form FF).
+$\chi^2$ = 39.2 at the snapshot, 46.7 along the history and 2.8 with the displaced gas returning on the free-fall time, for 15 masses; at the run-137n black holes the same fits gave 9.9, 14.1 and 0.42.
+The coupling is 0.010, 0.039 and 0.15 at $10^{13}$, $10^{14}$ and $10^{15}\,h^{-1}M_\odot$, against 0.0095, 0.042 and 0.18 before.
+Each set gives back 0.88--1.12 of the DPM's hot gas from $10^{13.5}$ to $10^{14.5}\,h^{-1}M_\odot$ at $z = 0.1$ at its own timing; with the run-137n snapshot set and the run-165a2 black holes the gas fractions of Popesso et al. (2024) within $R_{200c}$ failed the benchmark (rms 0.163 dex), and with this set they pass.
+`CLOSURE_REFIT_137N` stays for the black holes of run 137n_v51d (`tests/agn_137n_v51d.py`).
+
 ### Every satellite star in the closure's budget
 
 **`_every_star` sets the central completeness `fc` to 1, as it sets the stellar-mass threshold to its floor, so the closure's stellar budget no longer depends on how complete a sample is.**

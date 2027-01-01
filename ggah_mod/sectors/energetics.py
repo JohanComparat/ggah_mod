@@ -108,7 +108,7 @@ __all__ = [
     "F_GAS", "make_f_gas", "F_GAS_CALIBRATION",
     "C2_KMS2", "RETURN_FRACTION", "EnergeticsParams",
     "e_agn_soltan", "e_supernova", "binding_energy", "binding_bracket",
-    "BINDING_PROFILES", "CLOSURE_REFIT_137N", "LOG10_M_ETA_EJ", "eta_ej_of_mass",
+    "BINDING_PROFILES", "CLOSURE_REFIT_137N", "CLOSURE_REFIT_165A2", "LOG10_M_ETA_EJ", "eta_ej_of_mass",
     "eta_ej_field", "coupling_at_redshift",
 ]
 
@@ -365,8 +365,8 @@ AGN_ENERGY_MODES = ("eps_dpl", "soltan", "dpl")
 #: (``"history"``); with the memory it switches on below :math:`10^{11.93}`, as
 #: :math:`M^{7}`, and is flat above (``"memory"``).
 #: Passed explicitly, ``EnergeticsParams().replace(**CLOSURE_REFIT_137N[timing])``;
-#: the ``"snapshot"`` set is the default of :class:`EnergeticsParams`, whose
-#: timing is the snapshot.
+#: the ``"snapshot"`` set was the default of :class:`EnergeticsParams` until the
+#: AGN defaults of run 165a2 (:data:`CLOSURE_REFIT_165A2`).
 CLOSURE_REFIT_137N = {
     "snapshot": dict(eps_sn=0.0388, log10_eps_agn_p=-2.967, log10_m_eps_p=12.0,
                      a_eps_lo=8.0, a_eps_hi=0.643),
@@ -376,10 +376,36 @@ CLOSURE_REFIT_137N = {
                    a_eps_lo=6.995, a_eps_hi=0.034),
 }
 
+#: The coupling of the closure refitted at the black holes of the run-165a2 AGN
+#: defaults, the public-data fit of 2026-12-31, one set per timing as
+#: :data:`CLOSURE_REFIT_137N`: the same data, masses and errors (ggah_cal
+#: ``scripts/142_closure_coupling_refit.py``, forms A and G with the wide box, and
+#: ``scripts/144_coupling_tau_refit.py --box mp``, form FF at the free-fall time).
+#: :math:`\chi^2` = 39.2 (``"snapshot"``), 46.7 (``"history"``) and 2.8
+#: (``"memory"``) for 15 masses; at the run-137n black holes the first two were 9.9
+#: and 14.1, so the black holes of run 165a2 follow the energy the census asks for
+#: less well when it is released at the observation or along the history without
+#: decay.
+#: Each set gives back 0.88--1.12 of the DPM's hot gas from :math:`10^{13.5}` to
+#: :math:`10^{14.5}\,h^{-1}M_\odot` at :math:`z = 0.1` at its own timing, and
+#: 1.28--1.29 at :math:`10^{13}`.
+#: The ``"history"`` set lies outside the boxes of ``a_eps_lo`` and ``a_eps_hi``
+#: (19.96 and -1.25), as the run-137n one did for ``a_eps_lo``: passed as an
+#: override, it is not clipped.
+#: The ``"snapshot"`` set is the default of :class:`EnergeticsParams`.
+CLOSURE_REFIT_165A2 = {
+    "snapshot": dict(eps_sn=0.0433, log10_eps_agn_p=-2.886, log10_m_eps_p=12.0,
+                     a_eps_lo=8.0, a_eps_hi=0.587),
+    "history": dict(eps_sn=0.0395, log10_eps_agn_p=-1.257, log10_m_eps_p=10.0,
+                    a_eps_lo=19.957, a_eps_hi=-1.25),
+    "memory": dict(eps_sn=0.0379, log10_eps_agn_p=-1.264, log10_m_eps_p=11.979,
+                   a_eps_lo=7.633, a_eps_hi=-0.447),
+}
+
 
 @jax.jit
-def eps_agn_dpl(m, log10_eps_agn_p=-2.967, log10_m_eps_p=12.0, a_eps_lo=8.0,
-                a_eps_hi=0.643):
+def eps_agn_dpl(m, log10_eps_agn_p=-2.886, log10_m_eps_p=12.0, a_eps_lo=8.0,
+                a_eps_hi=0.587):
     r"""The AGN coupling as a double power law in halo mass.
 
     .. math::
@@ -397,11 +423,11 @@ def eps_agn_dpl(m, log10_eps_agn_p=-2.967, log10_m_eps_p=12.0, a_eps_lo=8.0,
     not hold, through the closure's soft saturation, at
     :math:`\eta_{\rm ej} = 2`, from :math:`10^{11.5}` to
     :math:`10^{15}\,h^{-1}M_\odot` (M_200m, z = 0), at the black holes of the
-    AGN sector's defaults and the energy released at the observation
-    (:data:`CLOSURE_REFIT_137N` ``["snapshot"]``, :math:`\chi^2 = 9.9` for 15
-    masses): :math:`\epsilon_{\rm AGN} = 0.0095`, 0.042 and 0.18 at
-    :math:`10^{13}`, :math:`10^{14}` and :math:`10^{15}`, and a step at
-    :math:`10^{12}` below which the black holes couple nothing.
+    AGN sector's defaults (run 165a2) and the energy released at the
+    observation (:data:`CLOSURE_REFIT_165A2` ``["snapshot"]``,
+    :math:`\chi^2 = 39.2` for 15 masses): :math:`\epsilon_{\rm AGN} = 0.010`,
+    0.039 and 0.15 at :math:`10^{13}`, :math:`10^{14}` and :math:`10^{15}`, and a
+    step at :math:`10^{12}` below which the black holes couple nothing.
 
     Parameters
     ----------
@@ -1094,7 +1120,7 @@ class EnergeticsParams(SectorParams):
 
     # -- the two couplings the section exists to make measurable -------------
     log10_eps_agn: float = -2.0
-    eps_sn: float = 0.0388
+    eps_sn: float = 0.0433
     eps_sn_zslope: float = 0.0
     # -- the AGN channel's conversion factor ---------------------------------
     eps_radiative: float = 0.1
@@ -1116,10 +1142,10 @@ class EnergeticsParams(SectorParams):
     a_agn_lo: float = 3.28
     a_agn_hi: float = 0.97
     # -- the AGN coupling as a law in halo mass (agn_energy = "eps_dpl") ------
-    log10_eps_agn_p: float = -2.967
+    log10_eps_agn_p: float = -2.886
     log10_m_eps_p: float = 12.0
     a_eps_lo: float = 8.0
-    a_eps_hi: float = 0.643
+    a_eps_hi: float = 0.587
     log10_eps_agn_p_zslope: float = 0.0
     # -- the shape of the hot gas against the energy released -----------------
     log10_q_shape: float = -2.5
@@ -1147,16 +1173,17 @@ class EnergeticsParams(SectorParams):
             "Flat and not a prior: this is the number the sector exists to "
             "make measurable", "physical"),
         "eps_sn": Param(
-            0.0388, (0.0, 1.0), Flat(), "",
+            0.0433, (0.0, 1.0), Flat(), "",
             "The default is the joint fit with eps_agn_dpl, at the black holes of "
-            "the AGN sector's defaults (run 137n) and the energy released at the "
+            "the AGN sector's defaults (run 165a2) and the energy released at the "
             "observation, to the binding energy of the baryons the census does "
-            "not hold (CLOSURE_REFIT_137N['snapshot'], chi2 9.9 for 15 masses, "
-            "against 1627 for the 1.7.0 set of 0.0286 at these black holes; "
-            "ggah_cal scripts/142). Unfitted, that set predicts the suppression "
-            "of 18 of 23 hydrodynamical simulations better than the 1.7.0 set and "
-            "the sets of the other timings (total chi2 34318 against 126070; "
-            "ggah_cal i7r3 defaults_vs_sims). The 1.7.0 default was the joint fit with eps_agn_dpl to the "
+            "not hold (CLOSURE_REFIT_165A2['snapshot'], chi2 39.2 for 15 masses; "
+            "ggah_cal scripts/142). At the run-137n black holes the same fit gave "
+            "0.0388 (CLOSURE_REFIT_137N['snapshot'], chi2 9.9), and that set, "
+            "unfitted, predicted the suppression of 18 of 23 hydrodynamical "
+            "simulations better than the 1.7.0 set and the sets of the other "
+            "timings (total chi2 34318 against 126070; ggah_cal i7r3 "
+            "defaults_vs_sims). The 1.7.0 default was the joint fit with eps_agn_dpl to the "
             "energy that expels, through the closure's soft saturation, the "
             "baryons the hot-gas profile, the stars and the neutral gas do not "
             "hold, from 1e11.5 to 1e15 h^-1 Msun at eta_ej = 2 (0.034, "
@@ -1291,35 +1318,38 @@ class EnergeticsParams(SectorParams):
             "energy proportional to the halo mass, and the binding energy "
             "grows as M^(5/3)", "physical"),
         "log10_eps_agn_p": Param(
-            -2.967, (-4.0, 1.0), Flat(), "",
+            -2.886, (-4.0, 1.0), Flat(), "",
             "log10 of the AGN coupling at the break of eps_agn_dpl, read when "
             "agn_energy is 'eps_dpl' (the default since 1.7.0). The default, with "
             "the three other parameters of eps_agn_dpl and eps_sn, is the joint "
             "fit to the binding energy of the baryons the census does not hold at "
-            "the run-137n black holes (CLOSURE_REFIT_137N['snapshot'], chi2 9.9; "
-            "see eps_sn); the 1.7.0 fit at the earlier black holes gave -0.97 "
+            "the run-165a2 black holes (CLOSURE_REFIT_165A2['snapshot'], chi2 "
+            "39.2; see eps_sn); -2.967 at the run-137n black holes; the 1.7.0 fit at the earlier black holes gave -0.97 "
             "(-1.44 to -0.51) marginalised over eta_ej and the black-hole masses",
             "physical"),
         "log10_m_eps_p": Param(
             12.0, (10.0, 15.0), Flat(), "log10(Msun/h)",
-            "the break mass of eps_agn_dpl (M_200m): 12.0 at the run-137n black "
-            "holes (CLOSURE_REFIT_137N['snapshot']; 13.33, 12.96-13.81, in the "
-            "1.7.0 fit). Below it the coupling falls as M^a_eps_lo and the "
-            "supernovae carry the budget. The box reaches 1e10, where the "
-            "refits at the run-137n black holes put the break "
-            "(CLOSURE_REFIT_137N: 10.0 and 11.93 along the history)", "physical"),
+            "the break mass of eps_agn_dpl (M_200m): 12.0 at the run-165a2 and "
+            "run-137n black holes (CLOSURE_REFIT_165A2['snapshot'], "
+            "CLOSURE_REFIT_137N['snapshot']; 13.33, 12.96-13.81, in the 1.7.0 "
+            "fit). Below it the coupling falls as M^a_eps_lo and the supernovae "
+            "carry the budget. The box reaches 1e10, where the refits along the "
+            "history put the break (CLOSURE_REFIT_165A2: 10.0 and 11.98; "
+            "CLOSURE_REFIT_137N: 10.0 and 11.93)", "physical"),
         "a_eps_lo": Param(
             8.0, (0.0, 8.0), Flat(), "",
             "the slope of log eps_AGN against log M below the break of "
-            "eps_agn_dpl: 8.0, on the upper edge of the box, at the run-137n "
-            "black holes (CLOSURE_REFIT_137N['snapshot']): the coupling is a step "
-            "at the break; 1.37 (1.16-1.64) marginalised in the 1.7.0 fit",
+            "eps_agn_dpl: 8.0, on the upper edge of the box, at the run-165a2 "
+            "and run-137n black holes (CLOSURE_REFIT_165A2['snapshot'], "
+            "CLOSURE_REFIT_137N['snapshot']): the coupling is a step at the "
+            "break; 1.37 (1.16-1.64) marginalised in the 1.7.0 fit",
             "physical"),
         "a_eps_hi": Param(
-            0.643, (-1.0, 3.0), Flat(), "",
+            0.587, (-1.0, 3.0), Flat(), "",
             "the slope of log eps_AGN against log M above the break of "
-            "eps_agn_dpl: 0.643 at the run-137n black holes "
-            "(CLOSURE_REFIT_137N['snapshot']; 0.39, 0.23-0.51, marginalised in "
+            "eps_agn_dpl: 0.587 at the run-165a2 black holes "
+            "(CLOSURE_REFIT_165A2['snapshot']; 0.643 at the run-137n ones; 0.39, "
+            "0.23-0.51, marginalised in "
             "the 1.7.0 fit, where a single power law over every mass was "
             "rejected, chi2 54.7 for 15 masses)", "physical"),
         "log10_eps_agn_p_zslope": Param(
